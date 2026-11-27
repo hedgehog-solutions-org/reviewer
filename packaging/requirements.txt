@@ -1,0 +1,3 @@
+# Only for running and building the desktop app; the server itself needs none of these.
+pywebview==6.2.1
+pyinstaller==6.22.3

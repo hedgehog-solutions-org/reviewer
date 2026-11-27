@@ -1,0 +1,62 @@
+// Values that do not change with the theme: brand colours, fonts, sizes, radii, layout.
+// What changes with the theme is in _palette.scss and reaches the page as CSS custom
+// properties (base/_themes.scss), so that the theme can switch without a new style sheet.
+
+// Brand: yellow #FFF338, off-white #F9F9F9, near-black #0B0B0B.
+$brand-yellow: #FFF338;
+$brand-white: #F9F9F9;
+$brand-black: #0B0B0B;
+
+$font-ui: "Gilroy", -apple-system, "Segoe UI", system-ui, sans-serif;
+$font-text: -apple-system, "Segoe UI", system-ui, sans-serif;
+$font-brand: "Cy Grotesk", $font-ui;
+$fonts: "../fonts";
+
+$text-xs: 12px;
+$text-sm: 13px;
+$text-md: 14px;
+$text-base: 15px;
+$text-lg: 16px;
+$line-height: 1.5;
+
+$weight-medium: 500;
+$weight-semibold: 600;
+$weight-brand: 800;
+
+$radius-xs: 3px;
+$radius-sm: 4px;
+$radius-md: 5px;
+$radius-lg: 6px;
+$radius-xl: 8px;
+$radius-dialog: 10px;
+$radius-pill: 9px;
+
+// A button that does the screen's main thing a little lighter on hover.
+$hover-dim: brightness(.94);
+$disabled-opacity: .45;
+
+// Home screen.
+$sidebar-width: 300px;
+$logo-size: 120px;
+
+// Review screen. The scan takes a share of the width that the divider sets; the
+// transcript takes the rest and never gets narrower than its controls need.
+$header-height: 40px;
+$header-logo-size: 26px;
+$divider-width: 6px;
+$scan-pane-min: 200px;
+$text-pane-min: 420px;
+
+// The scan pane is dark in both themes: a scan reads best on a dark ground.
+$scan-ground: #1d1f21;
+$scan-muted: #9aa0a6;
+$scan-bar: rgba(0, 0, 0, .65);
+$scan-bar-text: #ddd;
+$scan-button: #3a3d41;
+$scan-button-hover: #53575c;
+$scan-button-text: #eee;
+$scan-button-on: #e8eaed;
+$scan-button-on-text: #111;
+
+$z-dialog: 10;
+$dialog-width: 440px;

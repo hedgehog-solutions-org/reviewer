@@ -1,0 +1,29 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  font: #{$text-base}/#{$line-height} $font-text;
+  color: var(--text);
+  background: var(--page);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+img,
+button,
+select {
+  @include no-select;
+}

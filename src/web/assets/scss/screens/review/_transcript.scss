@@ -1,0 +1,12 @@
+// The transcript: the parts of the book one after another. The space below the last
+// record lets any record be scrolled to the top.
+.transcript {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px 50vh;
+
+  &__empty {
+    padding: 40px 20px;
+    color: var(--faint);
+  }
+}

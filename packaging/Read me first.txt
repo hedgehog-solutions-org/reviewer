@@ -1,0 +1,57 @@
+REVIEWER
+by Hedgehog Solutions
+
+INSTALLING
+1. Drag Reviewer onto the Applications folder in this window.
+2. Open Reviewer from Applications.
+
+THE FIRST LAUNCH
+macOS does not know this app yet and will refuse to open it the first time.
+This has to be done once.
+
+macOS 15 (Sequoia) or newer:
+1. Open Reviewer. A warning appears: press Done.
+2. Open System Settings > Privacy & Security and scroll down to Security.
+3. Next to "Reviewer was blocked…" press Open Anyway, then confirm.
+
+macOS 12, 13 or 14:
+1. In Applications, right-click (or Control-click) Reviewer and choose Open.
+2. In the warning, press Open.
+
+After that Reviewer opens like any other app.
+
+USING IT
+Press "Open folder…" and choose the folder with the scans and their
+transcript (t.json), or a folder that holds several such folders.
+
+
+------------------------------------------------------------------------
+
+REVIEWER
+від Hedgehog Solutions
+
+ВСТАНОВЛЕННЯ
+1. Перетягніть Reviewer на теку Applications (Програми) у цьому вікні.
+2. Відкрийте Reviewer з теки «Програми».
+
+ПЕРШИЙ ЗАПУСК
+macOS ще не знає цієї програми і першого разу відмовиться її відкрити.
+Це треба зробити один раз.
+
+macOS 15 (Sequoia) або новіша:
+1. Відкрийте Reviewer. З'явиться попередження: натисніть «Готово».
+2. Відкрийте «Системні параметри» > «Приватність і безпека» і прокрутіть
+   до розділу «Безпека».
+3. Біля повідомлення про те, що Reviewer заблоковано, натисніть
+   «Усе одно відкрити» і підтвердьте.
+
+macOS 12, 13 або 14:
+1. У теці «Програми» клацніть Reviewer правою кнопкою (або з клавішею
+   Control) і виберіть «Відкрити».
+2. У попередженні натисніть «Відкрити».
+
+Після цього Reviewer відкривається як будь-яка інша програма.
+
+ЯК КОРИСТУВАТИСЯ
+Натисніть «Open folder…» і виберіть теку зі сканами та їхнім транскриптом
+(t.json), або теку, в якій лежить кілька таких тек.

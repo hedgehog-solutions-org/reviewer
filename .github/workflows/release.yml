@@ -1,0 +1,54 @@
+name: Release
+
+# Run by hand after src/reviewer/version.py and CHANGELOG.md are updated on main.
+# Builds the app, tags v<version> and publishes a GitHub release with the dmg.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest   # Apple silicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Version and release notes
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(PYTHONPATH=src python -c 'from reviewer.version import VERSION; print(VERSION)')"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is released already: raise the version in src/reviewer/version.py"; exit 1
+          fi
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Tests
+        run: |
+          npm ci --no-audit --no-fund
+          PYTHONPATH=src python -m unittest discover -s tests
+          npm test
+
+      - name: Build
+        run: |
+          packaging/build_mac.sh
+          mv dist/Reviewer.dmg "dist/Reviewer-${{ steps.meta.outputs.version }}-macos-arm64.dmg"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.meta.outputs.version }}" \
+            --title "Reviewer ${{ steps.meta.outputs.version }}" \
+            --notes-file notes.md --target "$GITHUB_SHA" \
+            "dist/Reviewer-${{ steps.meta.outputs.version }}-macos-arm64.dmg"

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.DS_Store
+.ruff_cache/
+node_modules/
+/build/
+/dist/
+packaging/.venv/
+.idea/
+/docs/design/
+# Built from src/web/assets/scss and src/web/assets/ts by `make web` (npm run build).
+/src/web/assets/css/
+/src/web/assets/js/
