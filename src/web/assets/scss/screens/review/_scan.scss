@@ -1,0 +1,68 @@
+// The scan: panned and zoomed by a transform, with its page buttons over it. Dark in
+// both themes: a scan reads best on a dark ground.
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.scan {
+  @include no-select;
+  position: relative;
+  background: $scan-ground;
+  overflow: hidden;
+  cursor: grab;
+
+  &--dragging {
+    cursor: grabbing;
+  }
+
+  &__image {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+    max-width: none;
+    -webkit-user-drag: none;
+  }
+
+  &__empty {
+    @include cover;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: $scan-muted;
+  }
+
+  &__bar {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: $radius-lg;
+    background: $scan-bar;
+    color: $scan-bar-text;
+    font-size: $text-sm;
+    cursor: default;
+  }
+
+  &__page {
+    background: $scan-button;
+    color: $scan-button-text;
+    border: 0;
+    border-radius: $radius-sm;
+    padding: 2px 9px;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: $scan-button-hover;
+    }
+
+    &--on,
+    &--on:hover {
+      background: $scan-button-on;
+      color: $scan-button-on-text;
+    }
+  }
+}

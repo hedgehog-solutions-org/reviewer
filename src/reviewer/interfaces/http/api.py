@@ -1,0 +1,234 @@
+"""The page's API: which request does what, and how the domain's refusals are answered.
+
+Messages are English and fixed: the page translates them by their exact text
+(src/web/assets/ts/i18n), so a change here is a change there.
+
+    GET    /api/state                     what is open, the settings, the recent folders
+    POST   /api/open {path}               open a folder of books
+    POST   /api/close                     back to no folder
+    DELETE /api/recent {path}             forget a recent folder
+    PUT    /api/settings {theme?, language?, split?}
+    PUT    /api/position {book, record}   where the reviewer is
+    GET    /api/books                     the books of the open folder
+    GET    /api/books/<id>                one book, its version and its done marks
+    PUT    /api/books/<id> {version, record, key, value}
+    PUT    /api/books/<id>/status {version, part, status}
+    PUT    /api/books/<id>/done {record, done}
+    GET    /scans/<id>/<scan>             a scan of a book
+"""
+import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from reviewer.application.library import Library
+from reviewer.application.session import NO_FOLDER, Session
+from reviewer.domain.errors import Conflict, Invalid, Unsupported, Unusable
+from reviewer.domain.spec import SPEC_MAJOR
+from reviewer.infrastructure.book_folders import IMAGE_TYPES
+
+MALFORMED = "malformed request"
+NOT_FOUND = "not found"
+
+
+@dataclass
+class Json:
+    status: int
+    payload: object
+
+
+@dataclass
+class File:
+    body: bytes
+    ctype: str
+    cache: str
+
+
+Response = Json | File
+
+
+def error(status: int, message: str) -> Json:
+    return Json(status, {"error": message})
+
+
+def refusal(problem: Exception) -> Json:
+    """The answer to a request on a book that the domain refused."""
+    if isinstance(problem, KeyError):
+        return error(404, "no such book")
+    if isinstance(problem, Conflict):
+        return error(409, str(problem))
+    if isinstance(problem, Invalid):
+        return error(400, str(problem))
+    if isinstance(problem, Unsupported):
+        # With the document's version and the major version the app reads, so that the
+        # page can say it in its own language.
+        return Json(422, {"error": str(problem), "spec": problem.spec, "supported": SPEC_MAJOR})
+    if isinstance(problem, Unusable):
+        # A document the app must not open or write: the reason as a word.
+        return Json(422, {"error": str(problem), "unusable": problem.reason})
+    if isinstance(problem, ValueError):
+        return error(500, "the book file is not valid JSON")
+    return error(500, "the book file is not a valid document")
+
+
+REFUSED = (KeyError, Conflict, Invalid, Unsupported, Unusable, ValueError, TypeError, AttributeError)
+
+
+class Request:
+    """A request's decoded path parts and its JSON body."""
+
+    def __init__(self, parts: list[str], read_body: Callable[[], object]):
+        self.parts = parts
+        self._read_body = read_body
+
+    def body(self) -> dict:
+        """The request's JSON object; raises ValueError if it is not one."""
+        body = self._read_body()
+        if not isinstance(body, dict):
+            raise ValueError("not an object")
+        return body
+
+
+class Api:
+    def __init__(self, session: Session, lock: threading.Lock):
+        self.session = session
+        self.lock = lock  # one change at a time, also across a folder switch
+
+    def get(self, request: Request) -> Response:
+        parts = request.parts
+        if parts == ["api", "state"]:
+            return Json(200, self.session.state())
+        library = self.session.library  # read once: a folder switch cannot split a request in two
+        if library is None and self._needs_library(parts):
+            return error(409, NO_FOLDER)
+        if parts == ["api", "books"]:
+            return Json(200, library.list_books())
+        if len(parts) == 3 and parts[:2] == ["api", "books"]:
+            return self._refusing(lambda: self._book(library, parts[2]))
+        if len(parts) == 3 and parts[0] == "scans":
+            scan = library.scan_path(parts[1], parts[2])
+            if scan is not None:
+                return File(scan.read_bytes(), IMAGE_TYPES[scan.suffix.lower()], "max-age=3600")
+        return error(404, NOT_FOUND)
+
+    def post(self, request: Request) -> Response:
+        if request.parts == ["api", "close"]:
+            with self.lock:
+                self.session.close()
+            return Json(200, self.session.state())
+        if request.parts != ["api", "open"]:
+            return error(404, NOT_FOUND)
+        try:
+            path = request.body()["path"]
+            if not isinstance(path, str) or not path:
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        try:
+            with self.lock:
+                self.session.open(path)
+        except Invalid as problem:
+            return error(400, str(problem))
+        return Json(200, self.session.state())
+
+    def delete(self, request: Request) -> Response:
+        if request.parts != ["api", "recent"]:
+            return error(404, NOT_FOUND)
+        try:
+            path = request.body()["path"]
+            if not isinstance(path, str):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        with self.lock:
+            self.session.settings.remove_recent(path)
+        return Json(200, self.session.state())
+
+    def put(self, request: Request) -> Response:
+        parts = request.parts
+        if parts == ["api", "settings"]:
+            return self._put_settings(request)
+        if parts == ["api", "position"]:
+            return self._put_position(request)
+        library = self.session.library
+        if library is None and self._needs_library(parts):
+            return error(409, NO_FOLDER)
+        if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "done":
+            return self._put_done(library, parts[2], request)
+        if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "status":
+            return self._put_status(library, parts[2], request)
+        if len(parts) != 3 or parts[:2] != ["api", "books"]:
+            return error(404, NOT_FOUND)
+        return self._put_value(library, parts[2], request)
+
+    @staticmethod
+    def _needs_library(parts: list[str]) -> bool:
+        return parts[:2] == ["api", "books"] or parts[:1] == ["scans"]
+
+    @staticmethod
+    def _refusing(answer: Callable[[], Response]) -> Response:
+        try:
+            return answer()
+        except REFUSED as problem:
+            return refusal(problem)
+
+    def _book(self, library: Library, book_id: str) -> Json:
+        book, version = library.load(book_id)
+        return Json(200, {"book": book, "version": version, "done": library.load_done(book_id)})
+
+    def _put_settings(self, request: Request) -> Json:
+        try:
+            body = request.body()
+            with self.lock:
+                self.session.settings.update(body.get("theme"), body.get("language"), body.get("split"))
+        except ValueError:
+            return error(400, MALFORMED)
+        return Json(200, self.session.state())
+
+    def _put_position(self, request: Request) -> Json:
+        if self.session.library is None:
+            return error(409, NO_FOLDER)
+        try:
+            body = request.body()
+            with self.lock:
+                self.session.set_position(body["book"], body["record"])
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        except Invalid as problem:
+            return error(400, str(problem))
+        return Json(200, {})
+
+    def _put_value(self, library: Library, book_id: str, request: Request) -> Json:
+        try:
+            body = request.body()
+            version, record = body["version"], body["record"]
+            key, value = body["key"], body["value"]
+            if not isinstance(version, str) or not isinstance(key, str):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        return self._changing(lambda: {"version": library.save_value(book_id, version, record, key, value)})
+
+    def _put_status(self, library: Library, book_id: str, request: Request) -> Json:
+        try:
+            body = request.body()
+            version, part, status = body["version"], body["part"], body["status"]
+            if not isinstance(version, str) or not isinstance(status, str):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        return self._changing(lambda: {"version": library.set_status(book_id, version, part, status)})
+
+    def _put_done(self, library: Library, book_id: str, request: Request) -> Json:
+        try:
+            body = request.body()
+            record, done = body["record"], body["done"]
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        return self._changing(lambda: {"done": library.set_done(book_id, record, done)})
+
+    def _changing(self, change: Callable[[], dict]) -> Json:
+        """Make one change to a book, under the lock."""
+        def locked():
+            with self.lock:
+                return Json(200, change())
+        return self._refusing(locked)

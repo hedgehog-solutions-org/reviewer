@@ -1,0 +1,21 @@
+// Light is the default; dark applies when the theme is "dark", or "system" on a dark
+// system. Both dark cases come from the one map, so they cannot drift apart.
+@use "../abstracts/palette";
+@use "../abstracts/mixins" as *;
+
+:root {
+  color-scheme: light;
+  @include custom-properties(palette.$light);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  @include custom-properties(palette.$dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    @include custom-properties(palette.$dark);
+  }
+}

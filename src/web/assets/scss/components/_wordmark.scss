@@ -1,0 +1,21 @@
+// The app's name, set in the brand's display face.
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.wordmark {
+  @include no-select;
+  cursor: default;
+  font-family: $font-brand;
+  font-weight: $weight-brand;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+
+  &--large {
+    font-size: 34px;
+    line-height: 1.1;
+  }
+
+  &--small {
+    font-size: $text-md;
+  }
+}

@@ -1,0 +1,82 @@
+"""Reviewer, the desktop app: the review page in its own window.
+
+Starts the local server on a free port and shows its page in a native window. Needs
+pywebview; everything else is the standard library.
+"""
+import os
+import threading
+import time
+import traceback
+from pathlib import Path
+
+import webview
+
+from reviewer.composition import build_session, load_settings
+from reviewer.interfaces.desktop.bridge import HOME_SIZE, Bridge
+from reviewer.interfaces.http.server import make_server
+
+TITLE = "Reviewer"
+MIN_SIZE = (760, 480)
+# Set by the test of a built app (packaging/build.sh) to the path of its log: see smoke_test.
+SMOKE_TEST = "REVIEWER_SMOKE_TEST"
+SMOKE_TIMEOUT = 60.0
+
+
+
+def create(settings_path: Path | None = None):
+    """The server (already serving) and the window (not yet shown)."""
+    session = build_session(load_settings(settings_path), desktop=True)
+    server = make_server(session, 0)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    bridge = Bridge()
+    window = webview.create_window(
+        TITLE, f"http://127.0.0.1:{server.server_address[1]}/", js_api=bridge,
+        width=HOME_SIZE[0], height=HOME_SIZE[1], min_size=MIN_SIZE, text_select=True)
+    bridge._attach(window)
+    return server, window
+
+
+def smoke_test(log: str):
+    """What a built app is tested with: it ends with 0 once the page has drawn itself in the
+    window, which takes the server, the page carried in the build and the system's web view,
+    and with 1 if that has not happened in a minute or the app failed before. A built app
+    has nowhere to print: what went wrong is written to the file `log`."""
+    last = ["the page has not drawn itself"]
+
+    def end(code, said=""):
+        try:
+            Path(log).write_text(said, encoding="utf-8")
+        except OSError:
+            pass
+        os._exit(code)
+
+    def watch(window):
+        while True:
+            try:
+                if window.evaluate_js("!document.querySelector('.home').hidden"):
+                    end(0)
+            except Exception:  # the window is not ready yet: asked again until the minute is over
+                last[0] = traceback.format_exc()
+            time.sleep(0.2)
+
+    timer = threading.Timer(SMOKE_TIMEOUT, lambda: end(1, f"Not in {SMOKE_TIMEOUT:.0f} seconds: {last[0]}"))
+    timer.daemon = True
+    timer.start()
+    try:
+        _, window = create()
+        webview.start(watch, (window,))
+    except BaseException:
+        end(1, traceback.format_exc())
+    end(1, "The window closed before the page drew itself")
+
+
+def main():
+    if os.environ.get(SMOKE_TEST):
+        smoke_test(os.environ[SMOKE_TEST])
+    server, _ = create()
+    webview.start()
+    server.shutdown()
+    server.RequestHandlerClass.lock.acquire()  # let a write that is under way finish
+    # Every edit was written before the window agreed to close. A call from the page that
+    # was still in flight then would wait for the closed window for ever: do not wait.
+    os._exit(0)

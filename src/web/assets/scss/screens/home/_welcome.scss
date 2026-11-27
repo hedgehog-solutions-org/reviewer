@@ -1,0 +1,101 @@
+// The centre of the home screen: the logo, the name, and the button to open a folder.
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+
+  &__centre {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 16px 24px 0;
+    text-align: center;
+  }
+
+  // A 3px ring: black on the light theme, white on the dark one. It is part of the
+  // picture (one file per theme): a ring laid round or behind the logo by the page
+  // leaves a hairline between itself and the logo's soft edge.
+  &__logo {
+    flex: none;
+    width: $logo-size;
+    height: $logo-size;
+  }
+
+  &__logo-image {
+    width: $logo-size;
+    height: $logo-size;
+
+    &--light {
+      display: var(--show-on-light);
+    }
+
+    &--dark {
+      display: var(--show-on-dark);
+    }
+  }
+
+  &__name {
+    margin-top: 16px;
+  }
+
+  &__company {
+    @include no-select;
+    cursor: default;
+    color: var(--muted);
+    font-size: $text-md;
+    margin-top: 6px;
+  }
+
+  &__open {
+    @include brand-button;
+    margin-top: 30px;
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font: $weight-semibold #{$text-base} $font-ui;
+    padding: 10px 22px;
+    border-radius: $radius-xl;
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+  }
+
+  &__open-icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  &__drop-hint,
+  &__busy {
+    @include no-select;
+    cursor: default;
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__busy {
+    height: 20px;
+  }
+
+  &__error {
+    margin-top: 4px;
+    padding: 7px 12px;
+    border-radius: $radius-lg;
+    font-size: $text-sm;
+    max-width: 460px;
+    background: var(--error);
+    border: 1px solid var(--error-line);
+  }
+
+  &__foot {
+    flex: none;
+  }
+}

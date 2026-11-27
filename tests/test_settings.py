@@ -1,0 +1,134 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from fixtures import make_settings
+from reviewer.domain.preferences import LANGUAGES, MAX_RECENT
+
+
+class SettingsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "Reviewer" / "settings.json"
+
+    def test_defaults_when_file_missing(self):
+        s = make_settings(self.path)
+        self.assertEqual(s.theme, "system")
+        self.assertEqual(s.recent, [])
+
+    def test_round_trip(self):
+        s = make_settings(self.path)
+        s.set_theme("dark")
+        s.add_recent("/tmp/Книги 1946/births")
+        again = make_settings(self.path)
+        self.assertEqual(again.theme, "dark")
+        self.assertEqual(again.recent, ["/tmp/Книги 1946/births"])
+        self.assertIn("Книги", self.path.read_text(encoding="utf-8"))
+
+    def test_recent_order_and_dedupe(self):
+        s = make_settings(self.path)
+        for folder in ("/a", "/b", "/a"):
+            s.add_recent(folder)
+        self.assertEqual(s.recent, ["/a", "/b"])
+
+    def test_recent_capped_at_10(self):
+        s = make_settings(self.path)
+        for n in range(12):
+            s.add_recent(f"/f{n}")
+        self.assertEqual(MAX_RECENT, 10)
+        self.assertEqual(s.recent, [f"/f{n}" for n in range(11, 1, -1)])
+
+    def test_remove_recent(self):
+        s = make_settings(self.path)
+        s.add_recent("/a")
+        s.add_recent("/b")
+        s.remove_recent("/a")
+        s.remove_recent("/never-there")
+        self.assertEqual(make_settings(self.path).recent, ["/b"])
+
+    def test_broken_file_gives_defaults(self):
+        self.path.parent.mkdir(parents=True)
+        for text in ("{not json", "[1, 2]", "\xff\xfe"):
+            self.path.write_text(text, encoding="latin-1")
+            s = make_settings(self.path)
+            self.assertEqual((s.theme, s.recent), ("system", []))
+        self.path.write_text(json.dumps({"theme": "pink", "recent": [1, "x", "x", None]}))
+        s = make_settings(self.path)
+        self.assertEqual((s.theme, s.recent), ("system", ["x"]))
+        self.path.write_text(json.dumps({"theme": "dark", "recent": "nope"}))
+        s = make_settings(self.path)
+        self.assertEqual((s.theme, s.recent), ("dark", []))
+
+    def test_unwritable_location_is_ignored(self):
+        blocker = self.path.parent.parent / "file"
+        blocker.write_text("x")
+        s = make_settings(blocker / "sub" / "settings.json")
+        s.add_recent("/a")
+        s.set_theme("light")
+        self.assertEqual((s.theme, s.recent), ("light", ["/a"]))
+
+    def test_language(self):
+        s = make_settings(self.path)
+        self.assertEqual(s.language, "")  # not chosen yet: the page follows the system
+        self.assertEqual(LANGUAGES, ("en", "uk"))
+        s.set_language("uk")
+        s.set_theme("dark")
+        again = make_settings(self.path)
+        self.assertEqual((again.language, again.theme), ("uk", "dark"))
+        with self.assertRaises(ValueError):
+            again.set_language("de")
+        self.path.write_text('{"language": "de"}')
+        self.assertEqual(make_settings(self.path).language, "")
+
+    def test_position_is_remembered_per_folder(self):
+        s = make_settings(self.path)
+        self.assertIsNone(s.position("/a"))
+        s.add_recent("/a")
+        s.add_recent("/Книги")
+        s.set_position("/a", "1946 births", "aaaaaaaaaa12")
+        s.set_position("/Книги", "інше/b2", "bbbbbbbbbb01")
+        s.set_position("/a", "1947", "cccccccccc03")
+        again = make_settings(self.path)
+        self.assertEqual(again.position("/a"), {"book": "1947", "record": "cccccccccc03"})
+        self.assertEqual(again.position("/Книги"), {"book": "інше/b2", "record": "bbbbbbbbbb01"})
+        again.remove_recent("/a")  # forgotten with the folder
+        self.assertIsNone(make_settings(self.path).position("/a"))
+        again.set_position("/never-opened", "x", "x1")  # only folders in the list are kept
+        self.assertIsNone(make_settings(self.path).position("/never-opened"))
+
+    def test_broken_positions_are_ignored(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({"recent": ["/a", "/b", "/c"], "positions": {
+            "/a": {"book": "x", "record": -1}, "/b": "nope", "/c": {"book": "ok", "record": 2}, "/d": {"book": "y", "record": 1}}}))
+        s = make_settings(self.path)
+        self.assertEqual((s.position("/a"), s.position("/b"), s.position("/c"), s.position("/d")), (None, None, None, None))
+        self.path.write_text(json.dumps({"recent": ["/a", "/b", "/c"], "positions": {
+            "/a": {"book": "x", "record": ""}, "/b": {"book": "x", "record": 1.5}, "/c": {"book": "ok", "record": "r1"}}}))
+        s = make_settings(self.path)
+        self.assertEqual((s.position("/a"), s.position("/b")), (None, None))
+        self.assertEqual(s.position("/c"), {"book": "ok", "record": "r1"})
+        self.path.write_text(json.dumps({"positions": [1]}))
+        self.assertIsNone(make_settings(self.path).position("/a"))
+
+    def test_split(self):
+        s = make_settings(self.path)
+        self.assertEqual(s.split, 0.5)
+        s.set_split(0.62)
+        self.assertEqual(make_settings(self.path).split, 0.62)
+        for bad in (0, 1, -0.2, 1.5, "0.5", True, None, float("nan")):
+            with self.assertRaises(ValueError):
+                s.set_split(bad)
+        self.path.write_text('{"split": 7}')
+        self.assertEqual(make_settings(self.path).split, 0.5)
+
+    def test_unknown_theme_rejected(self):
+        s = make_settings(self.path)
+        with self.assertRaises(ValueError):
+            s.set_theme("pink")
+        self.assertEqual(s.theme, "system")
+
+
+if __name__ == "__main__":
+    unittest.main()

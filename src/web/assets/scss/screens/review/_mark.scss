@@ -1,0 +1,32 @@
+// A doubt mark inside a value: __uncertain__, ~~guess~~, [unreadable].
+@use "../../abstracts/variables" as *;
+
+.mark {
+  border-radius: $radius-xs;
+  padding: 0 1px;
+  color: var(--mark-text);
+
+  &--uncertain {
+    background: var(--uncertain);
+  }
+
+  &--guess {
+    background: var(--guess);
+    text-decoration: line-through;
+  }
+
+  &--unreadable {
+    background: var(--unreadable);
+  }
+
+  // The issue the panel's buttons act on.
+  &--current {
+    outline: 2px solid var(--current);
+    outline-offset: 1px;
+  }
+
+  // In a record ticked as done.
+  .record--done & {
+    opacity: .55;
+  }
+}

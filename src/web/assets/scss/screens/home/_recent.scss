@@ -1,0 +1,98 @@
+// The recently opened folders.
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.recent {
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+
+  &__title {
+    @include no-select;
+    cursor: default;
+    flex: none;
+    font: $weight-semibold #{$text-xs} $font-ui;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0;
+    padding: 16px 16px 8px;
+  }
+
+  &__list {
+    flex: 1;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0 6px 8px;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    border-radius: $radius-lg;
+
+    &:hover {
+      background: var(--control-hover);
+    }
+  }
+
+  &__open {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    padding: 7px 4px 7px 10px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  &__item--missing &__open {
+    cursor: default;
+    opacity: $disabled-opacity;
+  }
+
+  &__name {
+    @include ellipsis;
+    display: block;
+    font-weight: $weight-semibold;
+    font-size: $text-md;
+  }
+
+  // Cut from the left when it is too long, so that the folder's own name shows.
+  &__path {
+    @include ellipsis;
+    display: block;
+    color: var(--muted);
+    font-size: $text-xs;
+    direction: rtl;
+    text-align: left;
+  }
+
+  &__forget {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-right: 4px;
+    border: 0;
+    border-radius: $radius-md;
+    background: none;
+    color: var(--muted);
+    font-size: $text-sm;
+    cursor: pointer;
+    visibility: hidden;
+
+    &:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+  }
+
+  &__item:hover &__forget,
+  &__forget:focus {
+    visibility: visible;
+  }
+}

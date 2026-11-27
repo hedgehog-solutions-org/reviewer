@@ -1,0 +1,67 @@
+@use "sass:meta";
+@use "variables" as *;
+
+// Every key of a map as a custom property: (page: #fff) gives --page: #fff.
+@mixin custom-properties($map) {
+  @each $name, $value in $map {
+    --#{$name}: #{meta.inspect($value)};
+  }
+}
+
+// Labels and controls, not content: they are not selected with the text around them.
+@mixin no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@mixin ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+// The plain bordered button of the theme.
+@mixin control($padding, $radius: $radius-md) {
+  padding: $padding;
+  border: 1px solid var(--control-line);
+  border-radius: $radius;
+  background: var(--control);
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--control-hover);
+  }
+}
+
+// The button for the one thing a screen is for, in the brand's yellow.
+@mixin brand-button {
+  background: $brand-yellow;
+  color: $brand-black;
+  border: 1px solid $brand-black;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $brand-yellow;
+    filter: $hover-dim;
+  }
+}
+
+// A marking action, in the colours of what it does to the text.
+@mixin tinted($name, $text: var(--mark-text)) {
+  background: var(--#{$name});
+  border-color: var(--#{$name}-line);
+  color: $text;
+
+  &:hover:not(:disabled) {
+    background: var(--#{$name}-hover);
+  }
+}

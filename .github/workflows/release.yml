@@ -1,0 +1,78 @@
+name: Release
+
+# Run by hand after src/reviewer/version.py and CHANGELOG.md are updated on main.
+# Tests, builds the app for macOS, Windows and Linux, tags v<version> and publishes a GitHub
+# release with the three files and the changelog section.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Version and release notes
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(PYTHONPATH=src python -c 'from reviewer.version import VERSION; print(VERSION)')"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is released already: raise the version in src/reviewer/version.py"; exit 1
+          fi
+          awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: notes.md
+          retention-days: 1
+
+      - name: Tests
+        run: |
+          npm ci --no-audit --no-fund
+          PYTHONPATH=src python -m unittest discover -s tests
+          npm test
+
+  build:
+    needs: check
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: [check, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: Reviewer-*
+          path: dist
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          ls -l dist
+          [ "$(ls dist | wc -l)" -eq 3 ] || { echo "Expected three files to release"; exit 1; }
+          gh release create "v$VERSION" --title "Reviewer $VERSION" \
+            --notes-file notes.md --target "$GITHUB_SHA" dist/*

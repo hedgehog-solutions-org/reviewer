@@ -1,0 +1,29 @@
+// The home screen: the recent folders in a sidebar once there are any, and the welcome.
+@use "../../abstracts/variables" as *;
+
+.home {
+  height: 100vh;
+  display: flex;
+  font-family: $font-ui;
+
+  img {
+    -webkit-user-drag: none;
+    pointer-events: none;
+  }
+
+  &__sidebar {
+    flex: none;
+    width: $sidebar-width;
+  }
+
+  &__main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  // A folder is being dragged over the window.
+  &--dropping &__main {
+    outline: 2px dashed var(--muted);
+    outline-offset: -10px;
+  }
+}

@@ -1,0 +1,25 @@
+{
+  // The page's TypeScript, compiled module for module into src/web/assets/js (not kept
+  // in git): the browser loads those files as they are, with no bundler. ES2021 and the
+  // DOM as Safari 15 has them: the page runs in the system's web view.
+  "compilerOptions": {
+    "target": "es2021",
+    "lib": ["es2021", "dom", "dom.iterable"],
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "rootDir": "src/web/assets/ts",
+    "outDir": "src/web/assets/js",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "exactOptionalPropertyTypes": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/web/assets/ts"]
+}

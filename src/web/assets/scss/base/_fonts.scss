@@ -1,0 +1,15 @@
+@use "../abstracts/variables" as *;
+
+@mixin face($family, $weight, $file) {
+  @font-face {
+    font-family: $family;
+    font-weight: $weight;
+    src: url("#{$fonts}/#{$file}");
+    font-display: swap;
+  }
+}
+
+@include face("Gilroy", 400, "gilroy-regular.ttf");
+@include face("Gilroy", 500, "gilroy-medium.ttf");
+@include face("Gilroy", 600, "gilroy-semibold.ttf");
+@include face("Cy Grotesk", 800, "cy-grotesk-grand-dark.otf");

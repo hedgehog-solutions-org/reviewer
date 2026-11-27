@@ -1,0 +1,31 @@
+// Reviewer's style sheet, compiled to assets/css/main.css (npm run build:css). Every
+// class is BEM: a block (.record), its elements (.record__head) and modifiers
+// (.record--done); one partial per block.
+//   abstracts/   Sass only, no CSS of its own: variables, the theme palettes, mixins
+//   base/        fonts, the theme's custom properties, page-wide rules
+//   components/  blocks used by more than one screen
+//   screens/     the blocks of each screen
+
+@use "base/fonts";
+@use "base/themes";
+@use "base/base";
+
+@use "components/wordmark";
+@use "components/banner";
+@use "components/dialog";
+
+@use "screens/home/home";
+@use "screens/home/recent";
+@use "screens/home/welcome";
+@use "screens/home/home-foot";
+
+@use "screens/review/review";
+@use "screens/review/topbar";
+@use "screens/review/panes";
+@use "screens/review/scan";
+@use "screens/review/panel";
+@use "screens/review/transcript";
+@use "screens/review/part";
+@use "screens/review/record";
+@use "screens/review/value";
+@use "screens/review/mark";
