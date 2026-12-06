@@ -1,0 +1,19 @@
+@use "../abstracts/palette";
+@use "../abstracts/mixins" as *;
+
+:root {
+  color-scheme: light;
+  @include custom-properties(palette.$light);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  @include custom-properties(palette.$dark);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+    @include custom-properties(palette.$dark);
+  }
+}

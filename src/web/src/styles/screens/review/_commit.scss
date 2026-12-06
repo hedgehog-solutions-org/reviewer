@@ -1,0 +1,473 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.commit {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 94vw);
+    max-width: 94vw;
+    height: 82vh;
+    color: var(--text);
+    font-size: $text-sm;
+    text-align: left;
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__close {
+    flex: none;
+    padding: 0 6px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--muted);
+    font-size: $text-lg;
+    line-height: 1.2;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+  }
+
+  &__top {
+    flex: none;
+    max-height: 50%;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--card-line);
+
+    &::after {
+      content: "";
+      display: block;
+      height: 12px;
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__section {
+    margin-top: 8px;
+  }
+
+  &__section-title {
+    margin: 0 0 6px;
+    color: var(--error-text);
+    font-size: $text-sm;
+    font-weight: $weight-semibold;
+  }
+
+  &__fold {
+    padding: 2px 6px;
+    border: none;
+    border-radius: $radius-md;
+    background: none;
+    color: var(--error-text);
+    font: $weight-semibold #{$text-sm} $font-ui;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--chip);
+    }
+  }
+
+  &__middle {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    gap: 12px;
+    padding-top: 8px;
+  }
+
+  &__scroll {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-y: auto;
+    border: 1px solid var(--card-line);
+    border-radius: $radius-md;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -2px;
+    }
+  }
+
+  &__empty {
+    margin: 20px 0;
+    color: var(--faint);
+    text-align: center;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: auto 4px minmax(0, 1fr) minmax(0, 7em) minmax(0, 12em);
+    gap: 8px;
+    align-items: center;
+    padding: 3px 6px 3px 22px;
+    border-top: 1px solid var(--card-line);
+    cursor: default;
+
+    &:first-child {
+      border-top: none;
+    }
+
+    &:hover {
+      background: var(--chip);
+    }
+
+    &--part {
+      grid-template-columns: auto minmax(0, 1fr);
+      padding-left: 6px;
+      font-weight: $weight-semibold;
+    }
+
+    &--selected,
+    &--selected:hover {
+      background: var(--info);
+      box-shadow: inset 2px 0 0 var(--info-line);
+    }
+  }
+
+  &__tick {
+    margin: 0;
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  &__edge {
+    align-self: stretch;
+    border-radius: $radius-xs;
+
+    &--changed {
+      background: var(--edge-changed);
+    }
+
+    &--new {
+      background: var(--edge-new);
+    }
+
+    &--suggested {
+      background: var(--edge-suggested);
+    }
+  }
+
+  &__name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-family: $font-text;
+  }
+
+  &__row--part &__name {
+    font-family: $font-ui;
+  }
+
+  &__kind,
+  &__where {
+    color: var(--muted);
+  }
+
+  &__kind {
+    @include ellipsis;
+  }
+
+  &__where {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__where--held {
+    color: var(--error-text);
+  }
+
+  &__pane {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-y: auto;
+  }
+
+  &__pane-title {
+    margin: 0 0 4px;
+    font-size: $text-md;
+  }
+
+  &__hint {
+    margin: 2px 0 6px;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__foot {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 10px;
+  }
+
+  &__withdrawn {
+    flex: 1;
+    margin: 0;
+    color: var(--muted);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__notice {
+    margin: 8px 0 0;
+    padding: 8px 10px;
+    border-radius: $radius-lg;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+  }
+
+  &__elsewhere {
+    margin: 8px 0 0;
+    color: var(--muted);
+  }
+
+  &__elsewhere-count {
+    color: var(--text);
+    font-weight: $weight-medium;
+  }
+
+  &__problems {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: $radius-lg;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+  }
+
+  &__problems-title {
+    margin: 0 0 4px;
+    font-weight: $weight-medium;
+  }
+
+  &__problem-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: $text-sm;
+  }
+
+  &__card {
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border-radius: $radius-lg;
+    background: var(--card);
+    border: 1px solid var(--card-line);
+
+    &--conflict {
+      border-color: var(--error-line);
+      border-left: 4px solid var(--error-line);
+    }
+
+    &--rejected {
+      border-left: 4px solid var(--error-line);
+    }
+  }
+
+  &__card-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  &__card-title {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font: $weight-semibold #{$text-base} $font-text;
+    color: var(--text);
+
+    &--link {
+      padding: 0;
+      border: none;
+      background: none;
+      text-align: left;
+      cursor: pointer;
+
+      &:hover:not(:disabled) {
+        text-decoration: underline;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--selected-edge);
+        outline-offset: 1px;
+        border-radius: $radius-xs;
+      }
+    }
+  }
+
+  &__badge {
+    padding: 0 7px;
+    border-radius: $radius-pill;
+    font-size: $text-xs;
+    font-weight: $weight-semibold;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    @include change-tones;
+  }
+
+  &__note {
+    margin: 2px 0 4px;
+    padding: 4px 8px;
+    border-left: 3px solid var(--error-line);
+    background: var(--error);
+    color: var(--text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__held {
+    margin: 2px 0 6px;
+    color: var(--error-text);
+    font-size: $text-sm;
+  }
+
+  &__last {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    margin: 0 0 4px;
+    color: var(--faint);
+    font-size: $text-xs;
+  }
+
+  &__last-text {
+    @include ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  &__email {
+    @include line-email;
+  }
+
+  &__refusal {
+    margin: 2px 0 6px;
+    padding: 4px 8px;
+    border-radius: $radius-md;
+    background: var(--error);
+    border: 1px solid var(--error-line);
+    color: var(--error-text);
+    font-size: $text-sm;
+    overflow-wrap: anywhere;
+  }
+
+  &__refusal-line {
+    margin: 0;
+  }
+
+  &__words {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: $text-sm;
+  }
+
+  &__word {
+    margin: 1px 0;
+  }
+
+  &__confirm {
+    margin-top: 6px;
+    padding: 6px 8px;
+    border-radius: $radius-md;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+  }
+
+  &__confirm-text {
+    margin: 0;
+    font-size: $text-sm;
+  }
+
+  &__status,
+  &__moved {
+    margin: 4px 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  &__button,
+  &__toggle {
+    @include control(3px 10px);
+    white-space: nowrap;
+    font: $weight-medium #{$text-sm} $font-ui;
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+  }
+
+  &__button--primary {
+    @include brand-button;
+    border-radius: $radius-md;
+  }
+
+  &__toggle {
+    margin-right: auto;
+    border-color: transparent;
+    background: none;
+    color: var(--muted);
+  }
+
+  &__error {
+    margin: 6px 0 0;
+    padding: 4px 8px;
+    border-radius: $radius-md;
+    background: var(--error);
+    border: 1px solid var(--error-line);
+    color: var(--error-text);
+    font-size: $text-sm;
+  }
+
+  &__error-line {
+    margin: 0;
+  }
+}

@@ -1,6 +1,7 @@
 """Test fixtures shared by the tests: books, and the app put together with a fixed clock."""
 import copy
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 from reviewer.composition import build_session, load_settings, open_library
@@ -55,6 +56,57 @@ BOOK = {
 
 TODAY = "2026-12-01"
 
+# A sync file's content: BOOK as a repository holds it at revision 37, with its two records
+# at positions 1024 and 2048 (R1 accepted, R2 waiting, written by the account a1 this copy
+# last signed in as) and one suggestion still waiting.
+OLENA_REF = {"id": "a1", "name": "Olena"}
+STATE = {
+    "format": 2,
+    "repository": "https://repo.example.org",
+    "book": "b1",
+    "account": "a1",
+    "revision": 37,
+    "header": {key: copy.deepcopy(value) for key, value in BOOK.items() if key != "parts"},
+    "parts": [{key: copy.deepcopy(value) for key, value in BOOK["parts"][0].items() if key != "records"}],
+    "description": {"version": 2, "review": "accepted",
+                    "last": {"at": "2026-11-28T10:00:00.000Z", "by": "Maria", "action": "accepted"}},
+    "statuses": {"births": {"review": "accepted", "last": {"at": "2026-11-27T12:00:00.000Z", "by": "Olena",
+                                                           "action": "created"}}},
+    "records": {
+        R1: {"part": "births", "position": 1024, "version": 1, "review": "accepted",
+             "last": {"at": "2026-11-28T10:00:00.000Z", "by": "Maria", "action": "accepted"},
+             "content": copy.deepcopy(BOOK["parts"][0]["records"][0])},
+        R2: {"part": "births", "position": 2048, "version": 1, "review": "waiting", "author": copy.deepcopy(OLENA_REF),
+             "last": {"at": "2026-11-27T12:00:00.000Z", "by": "Olena", "action": "created"},
+             "content": copy.deepcopy(BOOK["parts"][0]["records"][1])},
+    },
+    "rejected": {},
+    "removed": [],
+    "conflicts": [],
+    "suggestions": [{"id": "s1", "kind": "edit", "record": R1, "part": None, "status": "waiting", "note": None}],
+    "unconfirmed": [],
+}
+
+# The same book in a sync file of format 1: the book's status and whether this account
+# uploaded it, and records without review states.
+STATE_FORMAT_1 = {
+    "format": 1,
+    "repository": "https://repo.example.org",
+    "book": "b1",
+    "revision": 37,
+    "status": "accepted",
+    "uploader": False,
+    "header": {key: copy.deepcopy(value) for key, value in BOOK.items() if key != "parts"},
+    "parts": [{key: copy.deepcopy(value) for key, value in BOOK["parts"][0].items() if key != "records"}],
+    "records": {
+        record["id"]: {"part": "births", "position": position, "version": 1, "content": copy.deepcopy(record)}
+        for position, record in zip((1024, 2048), BOOK["parts"][0]["records"])
+    },
+    "removed": [],
+    "conflicts": [],
+    "suggestions": [{"id": "s1", "kind": "edit", "record": R1, "part": None, "status": "waiting", "note": None}],
+}
+
 
 class FixedClock:
     """Always the same day, so that the dates written into a transcript are known."""
@@ -64,6 +116,10 @@ class FixedClock:
 
     def stamp(self) -> str:
         return "20261201-120000"
+
+    def now(self) -> datetime:
+        """The real present: a fake repository's sessions end a week from it."""
+        return datetime.now(timezone.utc)
 
 
 def open_books(root: Path):
@@ -105,6 +161,18 @@ def make_tree(root: Path) -> Path:
     (second / "page 1.png").write_bytes(PNG)
     (second / "120645240_00316.jpeg").write_bytes(JPEG + b"-other-book")
     return first
+
+
+def publish(folder: Path, book_id: str = "b1") -> Path:
+    """Make the working transcript in `folder` a published one: `<book_id>.json`, with that
+    id inside. Returns the new path."""
+    source = folder / "t.json"
+    book = json.loads(source.read_text(encoding="utf-8"))
+    book["id"] = book_id
+    target = folder / f"{book_id}.json"
+    source.rename(target)
+    target.write_text(dump(book), encoding="utf-8")
+    return target
 
 
 def book_copy() -> dict:

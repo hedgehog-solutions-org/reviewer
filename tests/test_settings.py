@@ -1,5 +1,6 @@
 import json
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -128,6 +129,63 @@ class SettingsTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             s.set_theme("pink")
         self.assertEqual(s.theme, "system")
+
+
+class RepositoriesPreferencesTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "Reviewer" / "settings.json"
+
+    def test_none_by_default(self):
+        self.assertEqual(make_settings(self.path).repositories, [])
+
+    def test_round_trip(self):
+        s = make_settings(self.path)
+        s.add_repository("https://a.example.org", "Архів А")
+        s.add_repository("https://b.example.org", "B")
+        s.remove_repository("https://b.example.org")
+        self.assertEqual(make_settings(self.path).repositories,
+                         [{"address": "https://a.example.org", "name": "Архів А"}])
+
+    def test_a_duplicate_is_refused(self):
+        s = make_settings(self.path)
+        s.add_repository("https://a.example.org", "A")
+        with self.assertRaises(ValueError):
+            s.add_repository("https://a.example.org", "Other")
+
+    def test_what_is_wrong_is_dropped_on_reading(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({"repositories": [
+            {"address": "https://a.example.org", "name": "A"}, {"address": "https://a.example.org", "name": "Again"},
+            {"address": 5, "name": "x"}, {"address": "https://c.example.org"}, "x"]}))
+        self.assertEqual(make_settings(self.path).repositories, [{"address": "https://a.example.org", "name": "A"}])
+        self.path.write_text(json.dumps({"repositories": "no"}))
+        self.assertEqual(make_settings(self.path).repositories, [])
+
+
+    def test_two_threads_changing_settings_lose_nothing(self):
+        s = make_settings(self.path)
+        count = 40
+
+        def add():
+            for n in range(count):
+                s.add_repository(f"https://r{n}.example.org", f"R{n}")
+
+        def switch():
+            for n in range(count):
+                s.set_theme("dark" if n % 2 else "light")
+            s.set_theme("dark")
+        threads = [threading.Thread(target=add), threading.Thread(target=switch)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=30)
+        self.assertFalse(any(thread.is_alive() for thread in threads), "a writer did not finish")
+        again = make_settings(self.path)
+        self.assertEqual(len(again.repositories), count)
+        self.assertEqual(again.theme, "dark")
+        self.assertEqual([p.name for p in self.path.parent.iterdir()], ["settings.json"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,370 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.details {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: $details-width;
+    max-height: calc(100vh - 40px);
+  }
+  &__written {
+    display: flex;
+    flex: none;
+    align-self: flex-start;
+    gap: 4px;
+    max-width: 100%;
+    margin: -4px 0 6px;
+
+    &[hidden] {
+      display: none;
+    }
+
+    &--changed,
+    &--new,
+    &--suggested {
+      padding-left: 6px;
+      border-left: 3px solid var(--edge-changed);
+    }
+
+    &--new {
+      border-left-color: var(--edge-new);
+    }
+
+    &--suggested {
+      border-left-color: var(--edge-suggested);
+    }
+  }
+
+  &__email {
+    @include line-email;
+  }
+
+  &__last {
+    @include ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--faint);
+    font: #{$text-xs} $font-ui;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+  }
+
+  &__about {
+    flex: none;
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: $text-xs;
+    overflow-wrap: anywhere;
+  }
+
+  &__top {
+    @include refusal;
+    flex: none;
+    margin: 0 0 10px;
+
+    &--notice {
+      background: var(--notice);
+      border-color: var(--notice-line);
+      color: var(--notice-text);
+    }
+  }
+
+  &__message {
+    margin: 0;
+  }
+
+  &__problems {
+    margin: 4px 0 0;
+    padding-left: 18px;
+    max-height: 120px;
+    overflow-y: auto;
+  }
+
+  &__reload {
+    margin-top: 8px;
+  }
+
+  &__body {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0 -22px;
+    padding: 0 22px;
+    overflow-y: auto;
+    border-top: 1px solid var(--card-line);
+    border-bottom: 1px solid var(--card-line);
+  }
+
+  &__loading {
+    margin: 14px 0;
+    color: var(--muted);
+    font-size: $text-md;
+  }
+
+  &__section {
+    padding: 12px 0 14px;
+
+    & + & {
+      border-top: 1px solid var(--card-line);
+    }
+  }
+
+  &__heading {
+    @include no-select;
+    cursor: default;
+    margin: 0 0 8px;
+    color: var(--muted);
+    font: $weight-semibold #{$text-xs} $font-ui;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  &__summary {
+    cursor: pointer;
+  }
+
+  &__more:not([open]) &__summary {
+    margin-bottom: 0;
+  }
+
+  &__caption {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+
+    &--three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    &--author {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &--part {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) repeat(2, minmax(0, .8fr));
+    }
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    font-size: $text-sm;
+
+    &--wide {
+      grid-column: 1 / -1;
+    }
+  }
+
+  &__grid--three &__field--wide {
+    grid-column: 1 / -1;
+  }
+
+  &__control {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  &__label {
+    @include no-select;
+    color: var(--muted);
+  }
+
+  &__required {
+    color: var(--error-text);
+  }
+
+  &__input {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 5px 7px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+
+    &::placeholder {
+      color: var(--placeholder);
+    }
+
+    &:focus {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -1px;
+    }
+
+    &[readonly] {
+      background: var(--panel);
+      color: var(--muted);
+    }
+
+    &--long {
+      resize: vertical;
+      min-height: 54px;
+      font-family: $font-ui;
+      line-height: $line-height;
+    }
+  }
+
+  &__license {
+    display: flex;
+    gap: 6px;
+  }
+
+  &__select {
+    flex: none;
+    width: auto;
+    padding: 4px 6px;
+  }
+
+  &__license &__input:not(&__select) {
+    flex: 1;
+  }
+
+  &__field--invalid &__input {
+    border-color: var(--error-line);
+    background: var(--error);
+  }
+
+  &__problem {
+    color: var(--error-text);
+    font-size: $text-xs;
+    white-space: pre-line;
+  }
+
+  &__note {
+    padding: 2px 6px;
+    border-radius: $radius-sm;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+    color: var(--notice-text);
+    font-size: $text-xs;
+    overflow-wrap: anywhere;
+  }
+
+  &__authors,
+  &__parts {
+    margin: 0 0 10px;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__author,
+  &__part {
+    padding: 8px 10px;
+    border: 1px solid var(--card-line);
+    border-radius: $radius-lg;
+    background: var(--panel);
+
+    & + & {
+      margin-top: 6px;
+    }
+
+    &--invalid {
+      border-color: var(--error-line);
+    }
+  }
+
+  &__author-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    margin-top: 6px;
+  }
+
+  &__gap {
+    flex: 1;
+  }
+
+  &__credited {
+    color: var(--muted);
+    font-size: $text-xs;
+  }
+
+  &__author-button {
+    @include control(2px 9px, $radius-lg);
+    font: $weight-medium #{$text-xs} $font-ui;
+  }
+
+  &__part-fields {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: $text-xs;
+    overflow-wrap: anywhere;
+  }
+
+  &__part > &__problem {
+    display: block;
+    margin-top: 4px;
+  }
+
+  &__section > &__problem,
+  &__more > &__problem {
+    display: block;
+    margin: 0 0 8px;
+  }
+
+  &__discard {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 14px;
+    padding: 6px 10px;
+    border-radius: $radius-md;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+  }
+
+  &__discard-question {
+    flex: 1;
+    margin: 0;
+    color: var(--notice-text);
+    font-size: $text-md;
+    font-weight: $weight-medium;
+  }
+
+  &__buttons {
+    flex: none;
+    margin-top: 14px;
+  }
+
+  &--busy {
+    cursor: progress;
+  }
+
+  &--busy &__body {
+    opacity: $disabled-opacity + .3;
+  }
+}
+
+@media (max-width: $details-narrow) {
+  .details__grid--three,
+  .details__grid--part {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,0 +1,52 @@
+import Check from '@components/icons/check';
+import EyeOff from '@components/icons/eye-off';
+import Question from '@components/icons/question';
+import Waves from '@components/icons/waves';
+import { useIssues } from '@contexts/issues';
+import { useReview } from '@contexts/review';
+import Direction from '@domain/direction';
+import { MarkKind } from '@domain/marked-text';
+import ModKey from '@platform/mod-key';
+import { useTranslator } from '@i18n/provider';
+import { countedBooks } from '@models/issue-slots';
+import PanelModel from '../../models/panel-model';
+
+const ICON = 'panel__button panel__button--icon';
+
+const IssueButtons = () => {
+  const i18n = useTranslator();
+  const { books, bookIndex } = useReview();
+
+  const {
+    total, currentMark, canMark, canWrap, goto, dismiss, mark,
+  } = useIssues();
+
+  const none = PanelModel.folderIssues(countedBooks(books, bookIndex, total)) === 0;
+  const unreadable = currentMark?.kind === MarkKind.Unreadable;
+  const keys = (key: string) => ({ keys: ModKey.label(key) });
+
+  return (
+    <>
+      <button className="panel__button panel__button--prev-issue" type="button" title={i18n.t('issuePrev')} disabled={none} onClick={() => goto(Direction.Back)}>
+        ▲
+      </button>
+      <button className="panel__button panel__button--next-issue" type="button" title={i18n.t('issueNext')} disabled={none} onClick={() => goto(Direction.Forward)}>
+        ▼
+      </button>
+      <button className={`${ICON} panel__button--dismiss`} type="button" title={unreadable ? i18n.t('dismissUnreadable') : i18n.t('dismissTitle', keys('D'))} disabled={!currentMark || unreadable} onClick={dismiss}>
+        <Check className="panel__icon" />
+      </button>
+      <button className={`${ICON} panel__button--uncertain`} type="button" title={i18n.t('markUncertainTitle', keys('U'))} disabled={!canWrap} onClick={() => mark(MarkKind.Uncertain)}>
+        <Question className="panel__icon" />
+      </button>
+      <button className={`${ICON} panel__button--guess`} type="button" title={i18n.t('markGuessTitle', keys('G'))} disabled={!canWrap} onClick={() => mark(MarkKind.Guess)}>
+        <Waves className="panel__icon" />
+      </button>
+      <button className={`${ICON} panel__button--unreadable`} type="button" title={i18n.t('markUnreadableTitle', keys('R'))} disabled={!canMark} onClick={() => mark(MarkKind.Unreadable)}>
+        <EyeOff className="panel__icon" />
+      </button>
+    </>
+  );
+};
+
+export default IssueButtons;

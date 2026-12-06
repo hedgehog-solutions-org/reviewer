@@ -3,18 +3,30 @@ import threading
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from reviewer.application.accounts import Accounts
+from reviewer.application.downloads import Downloads
 from reviewer.application.session import Session
+from reviewer.application.syncing import Syncing
 from reviewer.interfaces.http.api import Api
 from reviewer.interfaces.http.handler import Handler
+from reviewer.interfaces.http.repositories_api import RepositoriesApi
 from reviewer.interfaces.http.static import WEB, StaticFiles
+from reviewer.interfaces.http.sync_api import SyncApi
 
 
-def make_server(session: Session, port: int, web_root: Path = WEB) -> ThreadingHTTPServer:
+def make_server(session: Session, port: int, web_root: Path = WEB,
+                accounts: Accounts | None = None, syncing: Syncing | None = None,
+                downloads: Downloads | None = None) -> ThreadingHTTPServer:
     """A server for `session` on 127.0.0.1:`port` (0: any free port), not yet serving.
-    Its handler class holds the lock every change is made under."""
-    lock = threading.Lock()
+    `accounts` are the repositories the page may use, `syncing` the pulling and pushing of the
+    open folder's books (composition.build_syncing), `downloads` the searching and downloading
+    of repositories' books (composition.build_downloads, with the same lock). Its handler class holds the lock every
+    change is made under: the one `syncing` reads and writes the books' files under."""
+    lock = syncing.lock if syncing is not None else threading.Lock()
+    repositories = RepositoriesApi(accounts, downloads) if accounts else None
+    sync = SyncApi(syncing) if syncing is not None else None
     handler = type("ReviewHandler", (Handler,), {
-        "api": Api(session, lock), "static": StaticFiles(web_root), "lock": lock})
+        "api": Api(session, lock, repositories, sync), "static": StaticFiles(web_root), "lock": lock})
     server = ThreadingHTTPServer(("127.0.0.1", port), handler)
     server.daemon_threads = True
     return server

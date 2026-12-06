@@ -1,40 +1,61 @@
 """Reviewer in a browser, for development; the app itself is started by app.py.
 
-    python3 server.py [folder] [--port 8765] [--no-open]
+    python3 server.py [folder] [--port 8765] [--no-open] [--settings FILE]
 
 `folder` is a folder of scans with a transcript (t.json) in it, or a folder that holds
 such folders anywhere beneath it; without it the page starts on its home screen. Serves
 the page, the scans and the transcripts, and writes edits back to t.json and the Done
 ticks to .done.json. Listens on localhost only.
+
+The page is the Vite build in build/web (`npm run build`). `--settings FILE` keeps the
+preferences (and the repositories' tokens, beside them) in FILE instead of the user's own; the
+end-to-end tests run the server with it.
 """
 import argparse
+import sys
 import webbrowser
 from pathlib import Path
 
-from reviewer.composition import build_session, load_settings
+from reviewer.composition import build_accounts, build_downloads, build_session, build_syncing, load_settings
 from reviewer.domain.errors import Invalid
 from reviewer.interfaces.http.server import make_server
+from reviewer.interfaces.http.static import NOT_BUILT, WEB
 
 
-def main(argv=None):
+def build_server(argv=None):
+    """The server the command line `argv` asks for, not yet serving, and whether to open the
+    browser on it."""
     parser = argparse.ArgumentParser(description="Reviewer in a browser, for development.")
     parser.add_argument("folder", nargs="?", type=Path,
                         help="a folder of scans with t.json in it, or a folder of such folders")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-open", action="store_true", help="do not open the browser")
+    parser.add_argument("--settings", type=Path, help="keep the preferences in this file, not the user's own")
     args = parser.parse_args(argv)
 
-    session = build_session(load_settings())
+    settings = load_settings(args.settings)
+    accounts = build_accounts(settings, args.settings)
+    session = build_session(settings, accounts=accounts)
     if args.folder is not None:
         try:
             session.open(str(args.folder))
         except Invalid as error:
             parser.error(f"{args.folder}: {error}")
         print(f"{len(session.library.folders)} book(s) under {session.library.root}")
-    server = make_server(session, args.port)
-    url = f"http://localhost:{args.port}"
+    syncing = build_syncing(session, accounts)
+    server = make_server(session, args.port, accounts=accounts, syncing=syncing,
+                         downloads=build_downloads(session, accounts, syncing.lock))
+    return server, not args.no_open
+
+
+def main(argv=None):
+    if not (WEB / "index.html").is_file():
+        print(f"Reviewer: {NOT_BUILT}", file=sys.stderr)
+        raise SystemExit(2)
+    server, open_browser = build_server(argv)
+    url = f"http://localhost:{server.server_address[1]}"
     print(f"Reviewer: {url}  (Ctrl+C to stop)", flush=True)
-    if not args.no_open:
+    if open_browser:
         webbrowser.open(url)
     try:
         server.serve_forever()

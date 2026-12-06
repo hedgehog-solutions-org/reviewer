@@ -1,0 +1,14 @@
+.review {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+
+  &__topbar {
+    flex: none;
+  }
+
+  &__panes {
+    flex: 1;
+    min-height: 0;
+  }
+}

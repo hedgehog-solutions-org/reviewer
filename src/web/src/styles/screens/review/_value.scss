@@ -1,0 +1,27 @@
+@use "../../abstracts/variables" as *;
+
+.value {
+  outline: none;
+  border-radius: $radius-xs;
+  padding: 0 2px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+
+  &:hover {
+    background: var(--value-hover);
+  }
+
+  &:focus {
+    background: var(--value-focus);
+  }
+
+  &:empty {
+    display: inline-block;
+    min-width: 3em;
+  }
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: var(--placeholder);
+  }
+}

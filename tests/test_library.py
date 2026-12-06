@@ -1,13 +1,17 @@
+import copy
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 
-from fixtures import B2, JPEG, PNG, R1, R2, R3, book_copy, dump, make_tree, open_books, three_parts
+from fixtures import B2, BOOK, JPEG, PNG, R1, R2, R3, STATE, book_copy, dump, make_tree, open_books, publish, three_parts
+from reviewer.application.library import DetailsInvalid
 from reviewer.domain.document import all_records, find_part, find_record
 from reviewer.domain.errors import Conflict, Invalid, Unsupported, Unusable
 from reviewer.domain.markers import count_issues
 from reviewer.domain.spec import SPEC_MAJOR, check_spec
+from reviewer.domain.sync import SyncState
 from reviewer.vendor.gds_validate import BOOK_ORDER, RECORD_ORDER
 
 BIRTHS = {"id": "births", "title": "Народження", "status": "draft", "records": 2, "done": 0}
@@ -30,11 +34,131 @@ class LibraryTest(unittest.TestCase):
     def test_finds_every_folder_with_a_transcript(self):
         self.assertEqual(self.store.list_books(), [
             {"id": "0", "name": "Книга 1946", "title": "Тестова книга", "issues": 3,
-             "records": 2, "done": 0, "status": "draft", "error": False, "parts": [BIRTHS]},
+             "records": 2, "done": 0, "status": "draft", "error": False, "repository": None, "parts": [BIRTHS]},
             {"id": "1", "name": "інше/b2", "title": "Друга книга", "issues": 0,
-             "records": 1, "done": 0, "status": "draft", "error": False,
+             "records": 1, "done": 0, "status": "draft", "error": False, "repository": None,
              "parts": [{**BIRTHS, "records": 1}]},
         ])
+
+    def test_a_published_book_is_found_by_its_id_file(self):
+        path = publish(self.folder)
+        library = open_books(self.root)
+        self.assertEqual(library.book_names(), ["Книга 1946", "інше/b2"])
+        book, version = library.load("0")
+        self.assertEqual(book["id"], "b1")
+        library.save_value("0", version, R1, "no", "77")
+        self.assertFalse((self.folder / "t.json").exists())
+        self.assertIn('"no": "77"', path.read_text(encoding="utf-8"))
+        self.assertEqual([p.name for p in (self.folder / ".backup").iterdir()], ["b1.20261201-120000.json"])
+
+    def test_a_json_file_that_is_not_a_transcript_is_not_a_book(self):
+        for name, text in (("entries.json", '{"id": "other"}'), ("list.json", "[1]"),
+                           ("broken.json", "{"), ("nameless.json", '{"title": "x"}')):
+            folder = self.root / "stray" / name
+            folder.mkdir(parents=True)
+            (folder / name).write_text(text, encoding="utf-8")
+        self.assertEqual(open_books(self.root).book_names(), ["Книга 1946", "інше/b2"])
+
+    def test_t_json_wins_over_an_id_file_beside_it(self):
+        other = book_copy()
+        other["id"], other["title"] = "zz", "Not this one"
+        (self.folder / "zz.json").write_text(dump(other), encoding="utf-8")
+        library = open_books(self.root)
+        self.assertEqual(len(library.folders), 2)
+        self.assertEqual(library.load("0")[0]["title"], "Тестова книга")
+
+    def test_a_root_that_is_a_published_book_is_one_book(self):
+        publish(self.folder)
+        library = open_books(self.folder)
+        self.assertEqual(library.book_names(), ["Книга 1946"])
+
+    def test_a_conflict_names_the_published_file(self):
+        path = publish(self.folder)
+        library = open_books(self.root)
+        version = library.load("0")[1]
+        path.write_text(dump(book_copy() | {"id": "b1"}), encoding="utf-8")
+        os.utime(path, ns=(1, 1))
+        with self.assertRaises(Conflict) as caught:
+            library.save_value("0", version, R1, "no", "9")
+        self.assertEqual(str(caught.exception), "Книга 1946/b1.json changed on disk")
+
+    def test_a_published_book_keeps_its_sync_state(self):
+        publish(self.folder)
+        library = open_books(self.root)
+        self.assertIsNone(library.sync_state("0"))
+        self.assertIsNone(library.list_books()[0]["repository"])
+        library.save_sync_state("0", SyncState.from_dict(STATE))
+        self.assertEqual(open_books(self.root).sync_state("0").to_dict(), STATE)
+        self.assertEqual(open_books(self.root).list_books()[0]["repository"],
+                         {"address": "https://repo.example.org", "revision": 37})
+        self.assertTrue((self.folder / ".repository.json").is_file())
+
+    def test_a_sync_file_that_does_not_fit_the_book_is_ignored_and_kept(self):
+        path = self.folder / ".repository.json"
+        for text in ("{", "[1]", json.dumps(STATE | {"book": "zz"})):  # the last: another book's
+            path.write_text(text, encoding="utf-8")
+            library = open_books(self.root)
+            self.assertIsNone(library.sync_state("0"))
+            self.assertFalse(library.list_books()[0]["error"])
+            self.assertEqual(path.read_text(encoding="utf-8"), text)
+        publish(self.folder, "other-id")
+        self.assertIsNone(open_books(self.root).sync_state("0"))  # the state says b1
+
+    def test_a_state_that_would_not_read_back_is_never_written(self):
+        publish(self.folder)
+        library = open_books(self.root)
+        library.save_sync_state("0", SyncState.from_dict(STATE))
+        state = SyncState.from_dict(STATE)
+        state.suggestions.append(copy.deepcopy(state.suggestions[0]))  # one id twice: no reader takes it
+        with self.assertRaises(Invalid):
+            library.save_sync_state("0", state)
+        self.assertEqual(open_books(self.root).sync_state("0").to_dict(), STATE)
+
+    def test_a_state_for_another_book_is_refused(self):
+        publish(self.folder, "other-id")
+        with self.assertRaises(Invalid):
+            open_books(self.root).save_sync_state("0", SyncState.from_dict(STATE))
+
+    def test_a_damaged_published_book_is_listed_not_lost(self):
+        path = publish(self.folder)
+        open_books(self.root).save_sync_state("0", SyncState.from_dict(STATE))
+        path.write_text("{", encoding="utf-8")
+        library = open_books(self.root)
+        self.assertEqual(library.book_names(), ["Книга 1946", "інше/b2"])
+        self.assertTrue(library.list_books()[0]["error"])
+        self.assertEqual(library.transcript_name("0"), "b1.json")
+
+    def test_a_stray_json_named_after_its_id_is_not_a_book(self):
+        (self.root / "manifest.json").write_text('{"id": "manifest", "name": "x"}', encoding="utf-8")
+        self.assertEqual(open_books(self.root).book_names(), ["Книга 1946", "інше/b2"])
+
+    def test_an_odd_json_file_does_not_stop_a_folder_from_opening(self):
+        (self.root / "deep.json").write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+        modules = self.root / "node_modules" / "pkg"
+        modules.mkdir(parents=True)
+        (modules / "t.json").write_text(dump(book_copy()), encoding="utf-8")
+        self.assertEqual(open_books(self.root).book_names(), ["Книга 1946", "інше/b2"])
+
+    def test_an_open_book_stays_the_file_it_was(self):
+        path = publish(self.folder)
+        library = open_books(self.root)
+        version = library.load("0")[1]
+        other = book_copy() | {"id": "aa", "title": "Another"}
+        (self.folder / "aa.json").write_text(dump(other), encoding="utf-8")
+        path.write_text(dump(book_copy() | {"id": "changed"}), encoding="utf-8")
+        self.assertEqual(library.transcript_name("0"), "b1.json")
+        self.assertEqual(library.load("0")[0]["id"], "changed")
+        path.unlink()
+        with self.assertRaises((KeyError, OSError)):
+            library.save_value("0", version, R1, "no", "9")
+        self.assertFalse((self.folder / "t.json").exists())
+        self.assertFalse((self.folder / "b1.json").exists())
+
+    def test_a_working_file_with_the_issued_id_has_its_sync_state(self):
+        # A publication whose rename did not happen: the id is in, the name is still t.json.
+        library = open_books(self.root)
+        library.save_sync_state("0", SyncState.from_dict(STATE))
+        self.assertEqual(open_books(self.root).sync_state("0").to_dict(), STATE)
 
     def test_list_counts_the_done_records(self):
         self.store.set_done("0", R2, True)
@@ -441,5 +565,218 @@ class LibraryTest(unittest.TestCase):
         self.assertEqual(self.store.set_done("0", R2, True), [R2])
 
 
+class DetailsTest(unittest.TestCase):
+    """The book's details read and written through the library: checked by the validator and
+    by the file's version, nothing written when either refuses."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.folder = make_tree(self.root)
+        self.path = self.folder / "t.json"
+        book = book_copy()
+        book["x-note"] = "the book's own"
+        self.path.write_text(dump(book), encoding="utf-8")
+        self.store = open_books(self.root)
+
+    def header(self) -> dict:
+        return self.store.details("0")["header"]
+
+    def test_what_the_form_is_given(self):
+        found = self.store.details("0")
+        self.assertEqual(found["version"], self.store.load("0")[1])
+        self.assertEqual(found["header"]["title"], "Тестова книга")
+        self.assertEqual([p["id"] for p in found["parts"]], ["births"])
+        self.assertEqual(found["readOnly"]["id"], "b1")
+        self.assertEqual(found["credited"], [])  # a local book: no repository credited anyone
+
+    def test_a_write_and_what_it_keeps(self):
+        version = self.store.details("0")["version"]
+        new = self.store.set_details("0", version, self.header() | {"title": "Нова назва"},
+                                     {"births": {"title": "Народження", "yearFrom": 1946, "yearTo": 1946}})
+        book, current = self.store.load("0")
+        self.assertEqual(new, current)
+        self.assertNotEqual(new, version)
+        self.assertEqual((book["title"], book["parts"][0]["yearFrom"]), ("Нова назва", 1946))
+        for key in ("id", "createdAt", "updatedAt", "x-note"):
+            self.assertEqual(book[key], (BOOK | {"x-note": "the book's own"})[key], key)
+        self.assertEqual(book["parts"][0]["records"], BOOK["parts"][0]["records"])
+        self.assertEqual([p.name for p in (self.folder / ".backup").iterdir()], ["t.20261201-120000.json"])
+
+    def test_the_same_details_write_nothing(self):
+        found = self.store.details("0")
+        self.assertEqual(self.store.set_details("0", found["version"], found["header"], {}), found["version"])
+        self.assertFalse((self.folder / ".backup").exists())
+
+    def refused(self, header: dict, parts: dict | None = None) -> list[str]:
+        before = self.path.read_bytes()
+        with self.assertRaises(DetailsInvalid) as refused:
+            self.store.set_details("0", self.store.details("0")["version"], header, parts or {})
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertFalse((self.folder / ".backup").exists())
+        return refused.exception.problems
+
+    def test_an_emptied_title_is_refused_with_the_validator_s_line(self):
+        self.assertEqual(self.refused(self.header() | {"title": ""}), ["title must be non-empty text"])
+
+    def test_years_the_wrong_way_round_are_refused(self):
+        self.assertIn("yearFrom is after yearTo", self.refused(self.header() | {"yearFrom": 1947}))
+
+    def test_years_that_leave_a_record_outside_are_refused(self):
+        self.assertEqual(self.refused(self.header() | {"yearFrom": 1950, "yearTo": 1950}), [
+            "part 'births', record 1: year 1946 is outside the book's years",
+            "part 'births', record 2: year 1946 is outside the book's years"])
+
+    def with_problem(self, change) -> None:
+        book = json.loads(self.path.read_text(encoding="utf-8"))
+        change(book)
+        self.path.write_text(dump(book), encoding="utf-8")
+        self.store = open_books(self.root)
+
+    def test_a_problem_already_in_the_book_does_not_stop_a_save_and_the_form_is_told_of_it(self):
+        # A record still being worked on: its first field not filled.
+        self.with_problem(lambda book: book["parts"][0]["records"][1].update(fields={"father": "X"}))
+        found = self.store.details("0")
+        self.assertEqual(found["problems"], ["part 'births', record 2: first field 'child' is empty"])
+        self.store.set_details("0", found["version"], found["header"] | {"title": "Нова"}, {})
+        self.assertEqual(self.store.load("0")[0]["title"], "Нова")
+
+    def test_only_what_the_edit_adds_is_refused(self):
+        self.with_problem(lambda book: book["parts"][0]["records"][1].update(fields={"father": "X"}))
+        self.assertEqual(self.refused(self.header() | {"title": ""}), ["title must be non-empty text"])
+
+    def test_an_edit_that_makes_a_problem_worse_is_refused(self):
+        # Record 1 is outside the book's years already; narrower years put record 2 outside too.
+        self.with_problem(lambda book: book["parts"][0]["records"][0].update(year=1950))
+        self.assertEqual(self.store.details("0")["problems"], ["part 'births', record 1: year 1950 is outside the book's years"])
+        self.assertEqual(self.refused(self.header() | {"yearFrom": 1947, "yearTo": 1947}),
+                         ["part 'births', record 2: year 1946 is outside the book's years"])
+
+    def test_a_published_file_is_checked_against_its_name(self):
+        publish(self.folder)
+        self.store = open_books(self.root)
+        self.store.set_details("0", self.store.details("0")["version"], self.header() | {"title": "Інша"}, {})
+        self.assertEqual(self.store.load("0")[0]["title"], "Інша")
+
+    def test_an_old_version_is_refused_and_nothing_is_written(self):
+        version = self.store.details("0")["version"]
+        self.store.save_value("0", version, R1, "no", "77")
+        before = self.path.read_bytes()
+        with self.assertRaises(Conflict):
+            self.store.set_details("0", version, self.header() | {"title": "Нова назва"}, {})
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_what_the_form_does_not_edit_is_refused(self):
+        version = self.store.details("0")["version"]
+        for header, parts in ((self.header() | {"id": "zz"}, {}), (self.header(), {"nowhere": {"title": "x"}}),
+                              (self.header(), {"births": {"status": "done"}})):
+            with self.assertRaises(Invalid):
+                self.store.set_details("0", version, header, parts)
+        self.assertFalse((self.folder / ".backup").exists())
+
+    def test_the_editors_the_repository_credited(self):
+        publish(self.folder)
+        editor = {"name": "Maria", "email": "Maria@Example.org", "role": "editor"}
+        state = SyncState.from_dict(STATE)
+        state.header["authors"] = state.header["authors"] + [editor, {"name": "Gone", "email": "gone@example.org",
+                                                                     "role": "editor"}]
+        book = json.loads((self.folder / "b1.json").read_text(encoding="utf-8"))
+        book["authors"] += [editor | {"email": "maria@example.org"}, {"name": "Maria too", "email": "MARIA@example.org"}]
+        (self.folder / "b1.json").write_text(dump(book), encoding="utf-8")
+        self.store = open_books(self.root)
+        self.store.save_sync_state("0", state)
+        # Positions in the document's authors: no address is told, and both of one address are covered.
+        self.assertEqual(self.store.details("0")["credited"], [1, 2])
+
+    def test_a_value_that_cannot_be_written_is_refused_before_any_backup(self):
+        for header in (self.header() | {"title": "Книга \ud800"}, self.header() | {"place": "a\x00b"},
+                       self.header() | {"title": "к" * 2001}):
+            before = self.path.read_bytes()
+            with self.assertRaises(Invalid):
+                self.store.set_details("0", self.store.details("0")["version"], header, {})
+            self.assertEqual(self.path.read_bytes(), before)
+            self.assertFalse((self.folder / ".backup").exists())
+            self.assertEqual(sorted(p.name for p in self.folder.iterdir()),
+                             ["120645240_00316.jpeg", "t.json"])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class OneStepWritesTest(unittest.TestCase):
+    """Every file the app writes in one step goes through a temporary file of a name of its
+    own: two writers never share one, a stale one is in nobody's way, and none is left behind."""
+
+    def setUp(self):
+        from reviewer.infrastructure.book_folders import DoneFiles, SyncFiles, TranscriptFiles
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.folder = self.root / "Книга"
+        self.folder.mkdir()
+        (self.folder / "t.json").write_text(dump(book_copy()), encoding="utf-8")
+        self.transcripts = TranscriptFiles(self.root, lambda: "stamp")
+        self.transcripts.books()
+        self.sync, self.done = SyncFiles(), DoneFiles()
+
+    def writes(self):
+        _, version = self.transcripts.read(self.folder)
+        return [lambda: self.sync.write(self.folder, {"a": 1}), lambda: self.sync.write_mark(self.folder, {"a": {}}),
+                lambda: self.done.write(self.folder, [R1]),
+                lambda: self.transcripts.write(self.folder, book_copy(), version)]
+
+    def leftovers(self) -> list[str]:
+        return sorted(str(p.relative_to(self.folder)) for p in self.folder.rglob("*.tmp"))
+
+    def test_a_stale_temporary_file_of_the_old_name_is_in_nobody_s_way(self):
+        (self.folder / ".backup").mkdir()
+        for name in (".repository.json.tmp", ".publishing.json.tmp", ".done.json.tmp", ".backup/t.json.tmp"):
+            (self.folder / name).mkdir()  # a folder: nothing can be written in its place
+        for write in self.writes():
+            write()
+        self.assertEqual(json.loads((self.folder / ".repository.json").read_text(encoding="utf-8")), {"a": 1})
+        self.assertEqual(json.loads((self.folder / ".done.json").read_text(encoding="utf-8")), [R1])
+
+    def test_nothing_is_left_when_the_last_step_fails(self):
+        from unittest import mock
+        for write in self.writes():
+            with mock.patch("os.replace", side_effect=OSError(28, "No space left on device")), \
+                    self.assertRaises(OSError):
+                write()
+        self.assertEqual(self.leftovers(), [])
+
+
+class NestedTooDeepTest(unittest.TestCase):
+    def test_a_sync_file_or_marker_nested_too_deep_is_unreadable(self):
+        from reviewer.infrastructure.book_folders import DoneFiles, SyncFiles
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            deep = "[" * 100000 + "]" * 100000
+            for name in (".repository.json", ".publishing.json", ".done.json"):
+                (folder / name).write_text(deep, encoding="utf-8")
+            self.assertEqual((SyncFiles().read(folder), SyncFiles().read_mark(folder), DoneFiles().read(folder)),
+                             (None, None, None))
+
+
+class OneStepModesTest(unittest.TestCase):
+    """A file written in one step has the mode it would have had written in place: the umask's
+    for a new one, its own for one replaced."""
+
+    def test_new_and_replaced_files(self):
+        from reviewer.infrastructure.files import replace_text
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            old = os.umask(0o027)
+            try:
+                replace_text(folder / "new.json", "{}\n")
+                existing = folder / "existing.json"
+                existing.write_text("{}\n", encoding="utf-8")
+                existing.chmod(0o604)
+                replace_text(existing, "[]\n")
+            finally:
+                os.umask(old)
+            self.assertEqual(((folder / "new.json").stat().st_mode & 0o777, existing.stat().st_mode & 0o777),
+                             (0o640, 0o604))
+            self.assertEqual(existing.read_text(encoding="utf-8"), "[]\n")

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from fixtures import R1, book_copy, dump, make_tree, open_books, three_parts
+from fixtures import R1, STATE, book_copy, dump, make_tree, open_books, publish, three_parts
 from reviewer.application.book_check import check_book
 from reviewer.interfaces.cli import check_books
 from reviewer.vendor.gds_validate import BOOK_ORDER
@@ -28,6 +28,24 @@ class CheckBooksTest(unittest.TestCase):
         book = book_copy()
         change(book)
         (self.first / "t.json").write_text(dump(book), encoding="utf-8")
+
+    def test_a_published_book_is_checked_under_its_name(self):
+        self.rewrite(lambda book: book["parts"][0]["records"].pop())
+        publish(self.first)
+        self.assertEqual(self.run_main(), (0, "2 books, 2 records, 3 issues OK\n"))
+        library = open_books(self.root)
+        self.assertEqual(library.transcript_name("0"), "b1.json")
+        self.assertEqual(library.transcript_name("1"), "t.json")
+        with self.assertRaises(KeyError):
+            library.transcript_name("7")
+
+    def test_a_published_book_that_cannot_be_read_is_reported(self):
+        path = publish(self.first)
+        (self.first / ".repository.json").write_text(json.dumps(STATE), encoding="utf-8")
+        path.write_text("{", encoding="utf-8")
+        code, text = self.run_main()
+        self.assertEqual(code, 1)
+        self.assertIn("Книга 1946: not valid JSON", text)
 
     def test_the_fixture_is_sound(self):
         self.rewrite(lambda book: book["parts"][0]["records"].pop())  # its second record names no scan file

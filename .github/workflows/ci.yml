@@ -42,12 +42,31 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - name: The page builds (the Python tests serve it)
+        run: npm run build
       - name: Python tests
         run: python -m unittest discover -s tests
         env:
           PYTHONPATH: src
-      - name: TypeScript tests
+          REVIEWER_REQUIRE_BUILD: "1"
+      - name: The page's tests
         run: npm test
+
+  e2e:
+    runs-on: macos-15-intel   # not macos-latest: see build.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install webkit
+      - name: The page in WebKit
+        run: npm run e2e
 
   build:
     # The app is built and tested on every change, for each system, so a broken build is

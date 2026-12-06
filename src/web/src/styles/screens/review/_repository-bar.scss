@@ -1,0 +1,136 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.repository-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  min-width: 0;
+  max-width: 60%;
+  font-size: $text-sm;
+  @include no-select;
+
+  &__name {
+    @include ellipsis;
+    color: var(--muted);
+    max-width: 180px;
+  }
+
+  &__count {
+    flex: none;
+    font-weight: $weight-semibold;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    &--incoming {
+      color: var(--info-text);
+    }
+
+    &--outgoing {
+      color: var(--ok-strong);
+    }
+  }
+
+  &__notice {
+    @include ellipsis;
+    min-width: 0;
+    max-width: 280px;
+    padding: 1px 7px;
+    border-radius: $radius-pill;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+
+    &--wide {
+      max-width: none;
+    }
+  }
+
+  &__offline {
+    flex: none;
+    color: var(--muted);
+    font-weight: $weight-medium;
+    white-space: nowrap;
+  }
+
+  &__button {
+    @include control(3px 10px);
+    flex: none;
+    font: inherit;
+    font-weight: $weight-medium;
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+
+    &--icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      background: none;
+      border-color: transparent;
+      color: var(--muted);
+
+      &:hover:not(:disabled) {
+        background: var(--control-hover);
+        color: var(--text);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--selected-edge);
+        outline-offset: 1px;
+      }
+    }
+
+    &--pull#{&}--ready {
+      color: var(--info-text);
+    }
+
+    &--push#{&}--ready {
+      color: var(--ok-strong);
+    }
+
+    &--push#{&}--conflict {
+      color: var(--error-text);
+    }
+
+    &--busy {
+      opacity: $disabled-opacity;
+      cursor: progress;
+    }
+
+    &--publish {
+      @include brand-button;
+      border-radius: $radius-md;
+      padding: 3px 10px;
+    }
+  }
+
+  &__icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  &--busy {
+    cursor: progress;
+  }
+
+  &--wide {
+    max-width: 66%;
+  }
+}
+
+@media (max-width: $topbar-narrow) {
+  .repository-bar {
+    max-width: calc(100% - 180px);
+    gap: 4px;
+
+    &__name {
+      display: none;
+    }
+  }
+}

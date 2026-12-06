@@ -1,0 +1,74 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.publish {
+  &__box {
+    width: $dialog-width + 80px;
+  }
+
+  &__repositories {
+    margin: 0 0 14px;
+  }
+
+  &__repository {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 3px 0;
+    font-size: $text-md;
+  }
+
+  &__question {
+    margin: 0 0 12px;
+    font-size: $text-md;
+  }
+
+  &__books,
+  &__problems {
+    margin: 0 0 12px;
+    padding: 0;
+    max-height: 260px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__book {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid var(--card-line);
+    border-radius: $radius-lg;
+    background: var(--panel);
+
+    & + & {
+      margin-top: 6px;
+    }
+  }
+
+  &__adopt {
+    @include control(4px 10px, $radius-lg);
+    flex: none;
+    font: $weight-medium #{$text-sm} $font-ui;
+  }
+
+  &__problem {
+    padding: 2px 0;
+    color: var(--error-text);
+    font-size: $text-sm;
+  }
+
+  &__error {
+    margin: 0 0 12px;
+    padding: 6px 10px;
+    border-radius: $radius-md;
+    background: var(--error);
+    border: 1px solid var(--error-line);
+    color: var(--error-text);
+    font-size: $text-sm;
+  }
+
+  &--busy {
+    cursor: progress;
+  }
+}

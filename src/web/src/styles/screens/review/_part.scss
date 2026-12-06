@@ -1,0 +1,162 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.part {
+  &__head {
+    @include no-select;
+    position: sticky;
+    top: 0;
+    z-index: $z-part-head;
+    box-sizing: border-box;
+    min-height: $part-head-height;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 2px 6px 8px;
+    background: var(--card);
+    border-bottom: 1px solid var(--card-line);
+    cursor: pointer;
+
+    &::before {
+      content: '▸';
+      color: var(--muted);
+      width: 12px;
+      flex: none;
+    }
+
+    &--open::before {
+      content: '▾';
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 2px;
+    }
+  }
+
+  &__edge {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    left: 0;
+    width: 4px;
+    border-radius: $radius-lg;
+    background: var(--edge-changed);
+
+    &--new {
+      background: var(--edge-new);
+    }
+
+    &--suggested {
+      background: var(--edge-suggested);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &:first-child {
+    margin-top: 8px;
+  }
+
+  &__title {
+    font-size: $text-lg;
+    font-weight: $weight-semibold;
+  }
+
+  &__head:hover &__title {
+    text-decoration: underline;
+  }
+
+  &__sync {
+    flex: none;
+    align-self: center;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: $radius-pill;
+    font: $weight-semibold #{$text-xs} $font-ui;
+    line-height: 1.5;
+    white-space: nowrap;
+    cursor: pointer;
+    @include change-tones;
+
+    &:hover {
+      filter: $hover-dim;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+  }
+
+  &__meta {
+    @include ellipsis;
+    flex: 1;
+    min-width: 0;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__written {
+    display: flex;
+    flex: 0 1 auto;
+    gap: 4px;
+    min-width: 0;
+    max-width: 50%;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__email {
+    @include line-email;
+  }
+
+  &__last {
+    @include ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--faint);
+    font: #{$text-xs} $font-ui;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+
+  }
+
+  &__status {
+    flex: none;
+    font: inherit;
+    font-weight: $weight-semibold;
+    padding: 2px 4px;
+    border-radius: $radius-md;
+
+    &--done {
+      background: var(--ok);
+      color: var(--ok-text);
+    }
+  }
+
+  &__body {
+    padding-top: $part-body-gap;
+  }
+
+  &__empty {
+    padding: 4px 10px 10px;
+    color: var(--faint);
+  }
+}

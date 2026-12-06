@@ -47,6 +47,9 @@ A book is a folder that holds the scans and a transcript named `t.json`:
   t.json
 ```
 
+A transcript from a published collection is named after its id, `<id>.json`, and opens
+the same way; the scans are optional.
+
 Press **Open folder…** and choose it, or a folder that contains several such folders.
 
 <p align="center"><img src="docs/screenshot-home.png" width="640" alt="The home screen: recent folders on the left, the Open folder button in the middle, theme and language at the bottom"></p>
@@ -57,10 +60,31 @@ Press **Open folder…** and choose it, or a folder that contains several such f
 | `~~Сират~~` | barely legible, the text is a guess | red, struck through |
 | `[unreadable]` | nothing could be read | red |
 
-Click a value and type to correct it. **▼ ▲** move between doubtful places, **✓ Dismiss**
+Click a value and type to correct it. **▼ ▲** move between doubtful places, **Dismiss**
 accepts a reading, and the **Done** box marks a record as checked.
 
-Keys, what the app writes and where, and the known limits are in
+### Repositories
+
+A transcript can be shared through a transcription repository, a server of the
+[Genealogical Repository Protocol](https://github.com/hedgehog-solutions-org/genealogical-document-spec/blob/main/PROTOCOL.md):
+**Find a book or a record…** finds a book by its title or a record by a name in it and
+downloads the book into a folder; **Book details** edits a book's details, the first step
+of **Publish…**, which sends one of yours; **Pull** and **Push** bring in what others wrote
+and what the moderators decided, and send your own changes. A repository reviews a book
+record by record: what you wrote stays yours to correct, going in at once, until a moderator
+accepts it; a change of anything accepted or written by someone else is a suggestion for a
+moderator. Every record shows a line (when, what was done, who wrote it, with the address),
+its whole history one click away, and the document icon in the top bar opens the book's
+log, everything anyone did in it; the bar counts what a pull would bring (↓) and what a push
+would send (↑). **Push** opens a commit dialog, where you see every local change and choose
+which to send. Names and e-mail addresses are public beside what people did, as in a public
+repository. The app knows the Hedgehog
+Solutions Repository from the start; others are added by address in **Settings**. Only
+transcripts travel: the scans stay on your computer. What the app keeps beside a book from a
+repository is `.repository.json`; the sign-in sessions are in `tokens.json`, readable only
+by you.
+
+Keys, what the app writes and where, working with a repository, and the known limits are in
 [the manual](docs/manual.md).
 
 `t.json` follows the
@@ -70,28 +94,46 @@ To make one from scans with Claude Code, see
 
 ## Development
 
-The app is a small local web server (Python, standard library only) and an HTML page,
-shown in a native window by pywebview and packed by PyInstaller. The page is TypeScript,
-compiled module for module to native ES modules (no bundler), with a Sass style sheet.
-You need Python 3.10+ and, to build, lint and test the page, Node 20+.
+The app is a small local web server (Python, standard library only) and a web page, shown
+in a native window by pywebview and packed by PyInstaller. The page is a Preact app in
+TypeScript with a Sass style sheet, bundled by Vite into `build/web`, which the server and
+the app serve. You need Python 3.10+ and Node 22.12+, 24 or 26+ (the versions Vitest runs on).
 
 ```
-make setup    # the tools: ruff; eslint, typescript, sass
-make lint     # ruff for Python; tsc and eslint (Airbnb's rules) for the page
-make test     # Python and TypeScript tests
-make web      # build the page: src/web/assets/css and src/web/assets/js
-make run      # the page in a browser: make run FOLDER=path/to/books
-make app      # the app window, from source
-make build    # the app for this system, tested: dist/Reviewer.dmg (macOS), .zip (Windows), .tar.gz (Linux)
+make setup     # the tools: ruff; Vite, TypeScript, ESLint, Vitest, Playwright
+make lint      # ruff for Python; tsc and ESLint (Airbnb's rules and the project's own) for the page
+make test      # builds the page, then the Python tests and the page's tests (Vitest)
+make web       # build the page into build/web
+make e2e-page  # the page in WebKit (Playwright); `npx playwright install webkit` once
+make run       # the page in a browser: make run FOLDER=path/to/books
+make app       # the app window, from source
+make build     # the app for this system, tested: dist/Reviewer.dmg (macOS), .zip (Windows), .tar.gz (Linux)
 ```
 
-- In a browser the Open folder… button is disabled: pass the folder with `FOLDER=`.
+While working on the page, run the server and Vite's dev server side by side:
+
+```
+python3 server.py path/to/books --no-open   # the API and the scans on localhost:8765
+npm run dev                                  # the page on localhost:5173, redrawn as you edit
+```
+
+Vite sends `/api/…` and `/scans/…` on to the server (`vite.config.ts`), as from the
+server's own page, so the page under `npm run dev` reads and saves as the built one does.
+`--settings FILE` keeps the server's preferences in a file of your choice instead of your
+own.
+
+- In a browser the Open folder… button is disabled: pass the folder with `FOLDER=` (or to
+  `server.py`).
 - `REVIEWER_ARCH=universal2 make build` builds one app for Apple silicon and Intel, if
   your Python is a universal one.
-- The page runs in the system's web view (WebKit on macOS), so it must work in Safari 15.
-- The built page (`src/web/assets/css`, `src/web/assets/js`) is not kept in git: `make
-  run`, `make app` and `make build` build it; `npm run watch:css` and `npm run watch:ts`
-  rebuild it as you edit.
+- The page runs in the system's web view (WebKit on macOS), so it must work in Safari 15:
+  Vite builds for `safari15`.
+- The built page (`build/web`) is not kept in git: `make run`, `make app`, `make test` and
+  `make build` build it. The server serves `build/web` when it runs from this repository,
+  and the app the copy PyInstaller puts beside its package. `server.py` does not start
+  before the page is built, and a Python-only `python -m unittest` skips the two tests that
+  serve it (`make test` and CI build first and set `REVIEWER_REQUIRE_BUILD`, which fails them
+  instead).
 - Python's tests need the package on the path: `PYTHONPATH=src` (the Makefile sets it).
 - `src/reviewer/vendor/gds_validate.py` is a copy of the spec's reference validator;
   change it in the spec repository and copy it again.
@@ -109,25 +151,174 @@ infrastructure, interfaces):
 | `src/reviewer/version.py` | the version number and spec version, shown in the app and written into the build |
 | `app.py`, `server.py`, `check_books.py` | entry points: the app, the page in a browser, the transcript checker |
 
-The page is classes, one per file, each given what it works with in its constructor. A
-fixed set of values is an enum, never a union of literals (the linter refuses one).
-Classes in the HTML and the style sheet are BEM: a block (`.record`), its elements
-(`.record__head`) and modifiers (`.record--done`); the scripts find elements by them.
+### The page
+
+The page's code is under `src/web/src`, in layers; ESLint refuses an import a layer may not
+make. Each folder has one job:
 
 | Path | Role |
 |---|---|
-| `src/web/index.html` | the page |
-| `src/web/assets/ts/main.ts` | `ReviewerApp`: builds the page and moves between the screens |
-| `src/web/assets/ts/api/` | `ReviewerApi` (one method per endpoint), `HttpClient`, `Answer`, the types the server sends |
-| `src/web/assets/ts/domain/` | the transcript (`BookDocument`, `RecordValues`) and its doubt marks (`MarkedText`), no DOM |
-| `src/web/assets/ts/i18n/` | `Translator`, and the strings in English and Ukrainian |
-| `src/web/assets/ts/platform/` | `DesktopBridge`: the app window around the page |
-| `src/web/assets/ts/screens/home/` | `HomeScreen` |
-| `src/web/assets/ts/screens/review/` | `ReviewScreen`, which builds the review screen's parts (one class each: loading books, rendering, saving, issues, the scan, the divider, shortcuts…); `views/` wraps one drawn element each |
-| `src/web/assets/scss/` | the style sheet, one partial per BEM block: `abstracts/` (variables, theme palettes, mixins), `base/`, `components/`, `screens/` |
-| `src/web/assets/fonts/`, `src/web/assets/img/` | fonts and the logo |
+| `domain/` | the types and pure rules of books, records, doubt marks, repositories and their histories; imports nothing else |
+| `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
+| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, sync, details, publish, commit, history, the log, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
+| `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
+| `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
+| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary |
+| `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`) |
+| `i18n/` | the translator, and the strings in English and Ukrainian |
+| `platform/` | the desktop window around the page (`window.pywebview.api`), the clipboard, the platform's modifier key |
+| `app/` | `<App/>`, its providers, the sign-in question they draw, and the switch between the pages |
+| `styles/` | the style sheet, one partial per BEM block: `abstracts/` (variables, theme palettes, mixins), `base/`, `components/`, `screens/` |
+| `src/web/public/assets/` | fonts and the logo, served as they are at `/assets/fonts/…` and `/assets/img/…` |
+
+A new feature's files go where their job is: its rules in `domain/` or a model, its
+requests in an `api/` class, its state and actions in a context, and what the person sees
+under the page that shows it (`pages/<page>/components/<feature>/`), or in `components/`
+once two pages use it. Classes in the markup and the style sheet are BEM: a block
+(`.record`), its elements (`.record__head`) and modifiers (`.record--done`).
+
+A dialog is `components/dialog`'s `<Dialog>`. It is drawn through a portal into the body,
+so a test finds it with `screen`, not inside the container. A dialog that answers a
+question is asked with `useAsk` (`hooks/use-ask.ts`), whose promise ends when the person
+answers or cancels; leaving the page cancels every open dialog through
+`dialogStack.cancelAll`. Two worked examples: `contexts/sign-in` asks a question the app
+draws (`app/sign-in-question.tsx`), and `contexts/details` with
+`pages/review/components/details-dialog` is a form.
+
+#### How the contexts fit together
+
+Each context is three files: `<x>-context.ts` declares its interface and the Preact
+context, `use-<x>-value.ts` builds the value (its state, requests and actions), and
+`index.tsx` holds the provider and the `use<X>()` hook that reads it. Small ones (the app,
+the notice) keep all three in `index.tsx`. A value that other contexts use as well as the
+page is declared in two parts, the view the page reads and the seams the contexts beneath
+use (`ReviewView` and `ReviewSeams`, `EditingControls` and `EditingSeams`).
+
+The review page's providers are nested in one order (`pages/review/index.tsx`), and each
+reads only those above it:
+
+| Context | Reads |
+|---|---|
+| Notice | — |
+| Review | App, Notice |
+| Editing | Review, Notice |
+| Sync | Review, Editing, Notice, SignIn |
+| Details | Sync |
+| Publish | Details, Sync, SignIn |
+| Commit | Review, Editing, Sync, Details, Notice |
+| History | Review, the sync view |
+| BookLog | Review |
+| Issues | Review, Editing, Notice |
+
+Three idioms recur:
+
+- **A counter as a signal.** A value that only says "this happened again" is a number
+  that goes up: `redrawn`, `landed`, `revealed`, `requestPush`, the app's `drops`, a
+  focus request's `tick`. An effect that depends on it runs once more, even when nothing
+  else changed.
+- **Stable openers.** What only opens a dialog (`useCommitOpen`, `useHistoryOpen`,
+  `useBookLogOpen`) is its own context whose value never changes, so a card that can open
+  one is not drawn again when the dialog's state changes.
+- **Registering upward.** A context lower down hands a function to one above it, which
+  calls it later: Publish gives Sync its publisher (`setPublisher`), Editing gives Review
+  its check before a book is left (`setBookLeaveCheck`), which Review gives the app, and
+  Sync listens to typing through Editing's `onTyped`.
+
+**An answer applies only to the book it was asked for.** A request remembers the book it
+was sent for (`openNow()`, an `OpenBook`), and its answer is applied only while
+`isOpen()` says that book is still the one open; otherwise it is dropped, or said as late
+where the person must know.
+
+The project's own lint rules, beside Airbnb's:
+
+- The layers import only what the design allows (`import-x/no-restricted-paths`), and models
+  import nothing of Preact.
+- No comments in the page's code but single-line `// WHY: <reason>` ones, for what neither
+  the code nor its test can say (`eslint/why-comments.js`, with its own test).
+- A function is an arrow function held in a const, and a default export is a line of its
+  own after it (`eslint/arrow-functions.js`, with its own test; `eslint --fix` rewrites a
+  declaration). Airbnb's own rule asks for a declaration, so this one replaces it.
+- A component file (`.tsx`) is at most 150 lines, and does one job.
+- A fixed set of values is an enum, never a union of literal types.
+- Every `if`, `else` and loop has braces, also around a single statement (`curly`, where
+  Airbnb lets a one-line body go without; `eslint --fix` adds them).
+- A statement of several lines (an `if`, a `try`, a loop, a function or a call that spans
+  lines) and a `return` have a blank line on each side
+  (`@stylistic/padding-line-between-statements`; `eslint --fix` adds them).
+
+The tests are kept apart from the code, under `tests/`: the test of `src/web/src/x.ts` is
+`tests/web/x.test.ts`, and it imports the code by its folder's alias, as `@domain/x`
+(`@<folder>` is `src/web/src/<folder>`; the code imports another folder the same way, and its
+own folder by a relative path). `tests/web/support/` holds the tests' helpers: `fakeHttp` (a
+faked `HttpClient` with the requests it was sent), `renderApp` (a page or a probe under every
+app provider), `mountReview` and the other `mount…` helpers (the review page's providers over a
+book), `deferred` (an answer given when the test says), `flush`, and fixtures. The lint rules'
+tests are in `tests/eslint/`. Each test's name states one rule in plain words:
+
+- **Vitest** (`npm test`) is where the business rules are written down: rule tests of the
+  domain and the models, flow tests of the contexts against a faked `HttpClient` (what is
+  asked of the server, when, and what becomes of the answer), and component tests (with
+  Testing Library, in jsdom) of what the person sees and can do.
+- **Playwright** (`npm run e2e`, `tests/e2e/`, in WebKit) runs the built page against this
+  repository's own server, with its own settings, over a folder of books copied from a
+  fixture, for what only a browser shows: typing, the caret around doubt marks, focus,
+  scrolling, the scan's zoom and the divider. Every spec runs through one test fixture
+  (`tests/e2e/repository-guard.ts`) that fails it on any request that would reach a
+  repository; each spec puts back the folder, settings and book text it changed, so the
+  specs pass in any order.
+- **Python** (`make test`, `tests/test_*.py`) tests the server, the domain and the use
+  cases; `tests/test_end_to_end.py` is below.
+
+| Path | Role |
+|---|---|
+| `src/web/index.html` | the page Vite starts from; the server fills in its `{{theme}}` |
+| `vite.config.ts`, `tsconfig.json` | the page's build, dev server and Vitest; its TypeScript |
+| `playwright.config.ts`, `tsconfig.e2e.json`, `tests/e2e/` | the page in WebKit |
+| `eslint.config.js`, `eslint/` | the lint rules |
 | `packaging/` | PyInstaller recipe, build script (`build.sh`, for macOS, Windows and Linux), the dmg's read-me, the icons |
-| `tests/` | Python tests (`test_*.py`, with `fixtures.py`) and the page's tests (`*.test.ts`) |
+| `tests/` | the Python tests (`test_*.py`, with `fixtures.py`), `web/` (the page's tests and their helpers), `eslint/` (the lint rules' tests) and `e2e/` |
+
+### The end-to-end test
+
+`tests/test_end_to_end.py` runs the app against a real repository server on this computer:
+two people, each with an app of their own, sign in for the first time (a name, then
+consent), edit a book's details and publish it, correct their own records (in at once) and
+accepted ones (suggestions), add, move and remove records, mark a part done, have records
+and suggestions accepted, approved and rejected by the admin, rework, send again and remove
+a rejected record, settle conflicts both ways, read the histories of a record, a part's
+status and the description, change the description, find records by name (a spelling
+variant, a word with a doubt mark) and download or open a book at one, meet the push limit,
+keep a book the admin removed as a local one, and sign out. Each scenario checks the files
+on disk as well as the answers. It is skipped unless `REPOSITORY_URL` is set, and refuses an
+address that is not this computer's own: it publishes and moderates, so it must never reach
+a repository people use.
+
+Start the reference server,
+[genealogical-repository](https://github.com/hedgehog-solutions-org/genealogical-repository),
+checked out beside this repository, on fresh local state each time (its default environment
+is the local one: `MAIL_MODE` is `log`, so sign-in codes are written to its output, and
+`ADMIN_EMAIL` is `admin@example.org`; never pass `--remote` or `--env production`):
+
+```
+cd ../genealogical-repository && npm install
+STATE=$(mktemp -d)
+npx wrangler d1 migrations apply repository --local --persist-to "$STATE"
+npm run build:page
+npx wrangler dev --local --persist-to "$STATE" --ip 127.0.0.1 --port 8787 --test-scheduled > /tmp/repository.log 2>&1
+```
+
+and, in another terminal,
+
+```
+make e2e REPOSITORY_URL=http://127.0.0.1:8787 REPOSITORY_LOG=/tmp/repository.log
+```
+
+`REPOSITORY_LOG` is the file the server's output goes to, where the test reads the sign-in
+codes; `REPOSITORY_ADMIN` names another admin address if the server has one.
+`--test-scheduled` lets the test run the server's indexing job of record search once
+(`/__scheduled`), as its cron would. The server mails at most five codes an hour to one
+address and an account publishes at most ten books a day, and the test signs the admin in
+on every run: start the server on fresh state for each run.
 
 ### Releasing
 
@@ -140,7 +331,7 @@ Classes in the HTML and the style sheet are BEM: a block (`.record`), its elemen
 
 ## Licence
 
-The code is under the [MIT licence](LICENSE). The fonts in `src/web/assets/fonts` (Gilroy,
+The code is under the [MIT licence](LICENSE). The fonts in `src/web/public/assets/fonts` (Gilroy,
 Cy Grotesk) and the Hedgehog Solutions logo are not: they are licensed to Hedgehog
 Solutions and may not be reused in other projects.
 

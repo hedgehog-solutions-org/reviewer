@@ -1,0 +1,44 @@
+@use "../abstracts/variables" as *;
+
+.book-summary {
+  flex: 1;
+  min-width: 0;
+
+  &__title {
+    font-weight: $weight-semibold;
+    font-size: $text-md;
+    overflow-wrap: anywhere;
+  }
+
+  &__line {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+
+    &--normal {
+      font-size: $text-sm;
+    }
+
+    &--small {
+      margin-top: 1px;
+      font-size: $text-xs;
+    }
+  }
+
+  &__status {
+    padding: 0 5px;
+    border-radius: $radius-pill;
+    border: 1px solid transparent;
+
+    &--unreviewed {
+      background: var(--notice);
+      border-color: var(--notice-line);
+      color: var(--text);
+    }
+
+    &--accepted {
+      background: var(--ok);
+      border-color: var(--ok-line);
+      color: var(--ok-text);
+    }
+  }
+}

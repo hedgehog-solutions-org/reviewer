@@ -1,0 +1,59 @@
+import type { ComponentChildren } from 'preact';
+import type { HttpClient } from '@api/http-client';
+import type { AppState } from '@domain/app';
+import { AppProvider, Page, useApp } from '@contexts/app';
+import { SignInProvider } from '@contexts/sign-in';
+import { ServicesProvider } from '@contexts/services';
+import { I18nProvider } from '@i18n/provider';
+import HomePage from '@pages/home';
+import ReviewPage from '@pages/review';
+import type { DesktopBridge } from '@platform/desktop-bridge';
+import SignInQuestion from './sign-in-question';
+import DesktopWindow from './window';
+
+interface ProvidersProps {
+  http?: HttpClient | undefined;
+  desktop?: DesktopBridge | undefined;
+  state?: AppState | undefined;
+  children: ComponentChildren;
+}
+
+const Localized = ({ children }: { children: ComponentChildren }) => {
+  const { state } = useApp();
+
+  return <I18nProvider language={state.language}>{children}</I18nProvider>;
+};
+
+export const AppProviders = ({
+  http, desktop, state, children,
+}: ProvidersProps) => (
+  <ServicesProvider http={http} desktop={desktop}>
+    <AppProvider state={state}>
+      <Localized>
+        <SignInProvider>
+          {children}
+          <SignInQuestion />
+        </SignInProvider>
+      </Localized>
+    </AppProvider>
+  </ServicesProvider>
+);
+
+export const Screen = () => {
+  const { page } = useApp();
+
+  return (
+    <>
+      <DesktopWindow />
+      {page === Page.Review ? <ReviewPage /> : <HomePage />}
+    </>
+  );
+};
+
+const App = () => (
+  <AppProviders>
+    <Screen />
+  </AppProviders>
+);
+
+export default App;

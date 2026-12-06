@@ -1,0 +1,43 @@
+import { useTranslator } from '@i18n/provider';
+
+interface Props {
+  title: string;
+  held: boolean;
+  busy: boolean;
+  downloading: boolean;
+  onOpen(): void;
+  onDownload(): void;
+}
+
+const DownloadBar = ({
+  title, held, busy, downloading, onOpen, onDownload,
+}: Props) => {
+  const i18n = useTranslator();
+
+  return (
+    <div className="browse__actions">
+      <button
+        className="dialog__button browse__open"
+        type="button"
+        title={i18n.t('openHereTitle')}
+        hidden={!held}
+        disabled={busy}
+        onClick={onOpen}
+      >
+        {i18n.t('openHere')}
+      </button>
+
+      <button
+        className="dialog__button browse__download"
+        type="button"
+        title={title}
+        disabled={busy}
+        onClick={onDownload}
+      >
+        {i18n.t(downloading ? 'downloading' : 'download')}
+      </button>
+    </div>
+  );
+};
+
+export default DownloadBar;

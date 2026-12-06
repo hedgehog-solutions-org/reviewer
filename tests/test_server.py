@@ -1,6 +1,9 @@
 import contextlib
+import http.client
 import io
 import json
+import os
+import re
 import shutil
 import socket
 import tempfile
@@ -8,13 +11,44 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
+from unittest import mock
 
-from fixtures import B2, JPEG, PNG, R1, R2, dump, make_session, make_settings, make_tree
+from fake_repository import FakeRepository
+from fixtures import B2, JPEG, PNG, R1, R2, FixedClock, dump, make_session, make_settings, make_tree
+from reviewer.application.accounts import SessionNotRemoved, SignInNeeded
+from reviewer.application.publishing import NotNoted
+from reviewer.application.repository import RepositoryError
+from reviewer.application.syncing import Refused
+from reviewer.composition import build_accounts, build_downloads, build_syncing
 from reviewer.domain.spec import SPEC_MAJOR
+from reviewer.infrastructure.http_repository import HttpRepository
+from reviewer.interfaces.cli.dev_server import build_server, main
+from reviewer.interfaces.http.api import Request
+from reviewer.interfaces.http.repositories_api import RepositoriesApi
 from reviewer.interfaces.http.server import make_server
+from reviewer.interfaces.http.static import NOT_BUILT, WEB, web_folder
+from reviewer.interfaces.http.sync_api import SyncApi
 from reviewer.version import SPEC, VERSION
+from test_syncing import download
+
+TIMEOUT = 30  # seconds: a request the server never answers fails the test instead of hanging it
+
+
+def needs_the_built_page(test):
+    """A test of the real built page: skipped, saying why, while it is not built (a Python-only
+    run); failed instead when REVIEWER_REQUIRE_BUILD is set, as `make test` and CI set it."""
+    def run(self, *args):
+        if not (WEB / "index.html").is_file():
+            if os.environ.get("REVIEWER_REQUIRE_BUILD"):
+                self.fail(NOT_BUILT)
+            self.skipTest(NOT_BUILT)
+        return test(self, *args)
+    run.__name__ = test.__name__
+    run.__doc__ = test.__doc__
+    return run
 
 
 class ServerCase(unittest.TestCase):
@@ -26,11 +60,18 @@ class ServerCase(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.settings_path = self.tmp / "config" / "settings.json"
         self.session = make_session(self.settings_path)
-        self.server = make_server(self.session, 0)
+        accounts = self.accounts()
+        syncing = build_syncing(self.session, accounts, FixedClock()) if accounts else None
+        downloads = build_downloads(self.session, accounts, syncing.lock) if accounts else None
+        self.server = make_server(self.session, 0, accounts=accounts, syncing=syncing, downloads=downloads)
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
+
+    def accounts(self):
+        """The repositories the page may use; none unless a test says."""
+        return None
 
     def tree(self, name):
         root = self.tmp / name
@@ -43,7 +84,7 @@ class ServerCase(unittest.TestCase):
         data = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.base + path, data=data, method=method)
         try:
-            with urllib.request.urlopen(request) as response:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 return response.status, response.headers.get("Content-Type"), response.read()
         except urllib.error.HTTPError as error:
             return error.code, error.headers.get("Content-Type"), error.read()
@@ -72,7 +113,7 @@ class ServerTest(ServerCase):
     def test_request_for_another_host_is_refused(self):
         request = urllib.request.Request(self.base + "/api/books", headers={"Host": "evil.example"})
         with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(request)
+            urllib.request.urlopen(request, timeout=TIMEOUT)
         self.assertEqual(caught.exception.code, 403)
 
     def test_write_from_another_origin_is_refused(self):
@@ -81,11 +122,37 @@ class ServerTest(ServerCase):
             request = urllib.request.Request(self.base + "/api/books/0", data=body, method="PUT",
                                              headers={"Origin": origin})
             try:
-                with urllib.request.urlopen(request) as response:
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                     status = response.status
             except urllib.error.HTTPError as error:
                 status = error.code
             self.assertEqual(status, expected, origin)
+
+    def test_a_page_of_another_port_on_this_computer_is_another_origin(self):
+        port = self.server.server_address[1]
+        for origin, expected in ((f"http://127.0.0.1:{port + 1}", 403), (f"http://localhost:{port + 1}", 403),
+                                 ("http://127.0.0.1", 403), (f"https://127.0.0.1:{port}", 403), ("null", 403),
+                                 (f"http://localhost:{port}", 200), (f"http://127.0.0.1:{port}", 200)):
+            body = json.dumps({"version": self.version(), "record": R1, "key": "no", "value": origin}).encode()
+            request = urllib.request.Request(self.base + "/api/books/0", data=body, method="PUT",
+                                             headers={"Origin": origin})
+            try:
+                with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                    status = response.status
+            except urllib.error.HTTPError as error:
+                status = error.code
+                error.close()
+            self.assertEqual(status, expected, origin)
+        for method, path in (("POST", "/api/close"), ("POST", "/api/repositories"), ("POST", "/api/books/0/push"),
+                             ("POST", "/api/repositories/download"), ("POST", "/api/repositories/open"),
+                             ("DELETE", "/api/repositories/session")):
+            request = urllib.request.Request(self.base + path, data=b"{}", method=method,
+                                             headers={"Origin": f"http://localhost:{port + 1}"})
+            with self.assertRaises(urllib.error.HTTPError) as refused:
+                urllib.request.urlopen(request, timeout=TIMEOUT)
+            self.assertEqual(refused.exception.code, 403, path)
+            refused.exception.close()
+        self.assertIsNotNone(self.session.library)  # the close was refused
 
     def test_books_list(self):
         status, ctype, body = self.call("GET", "/api/books")
@@ -93,11 +160,11 @@ class ServerTest(ServerCase):
         self.assertIn("application/json", ctype)
         self.assertEqual(json.loads(body),
                          [{"id": "0", "name": "Книга 1946", "title": "Тестова книга", "issues": 3,
-                           "records": 2, "done": 0, "status": "draft", "error": False,
+                           "records": 2, "done": 0, "status": "draft", "error": False, "repository": None,
                            "parts": [{"id": "births", "title": "Народження", "status": "draft",
                                       "records": 2, "done": 0}]},
                           {"id": "1", "name": "інше/b2", "title": "Друга книга", "issues": 0,
-                           "records": 1, "done": 0, "status": "draft", "error": False,
+                           "records": 1, "done": 0, "status": "draft", "error": False, "repository": None,
                            "parts": [{"id": "births", "title": "Народження", "status": "draft",
                                       "records": 1, "done": 0}]}])
 
@@ -244,8 +311,9 @@ class ServerTest(ServerCase):
         for path in ("/server.py", "/reviewer/composition.py", "/t.json", "/nothing", "/index.html"):
             self.assertEqual(self.call("GET", path)[0], 404, path)
 
+    @needs_the_built_page
     def test_page(self):
-        status, ctype, body = self.call("GET", "/")  # the real page, web/index.html
+        status, ctype, body = self.call("GET", "/")  # the real page, build/web/index.html
         self.assertEqual(status, 200)
         self.assertIn("text/html", ctype)
         self.assertIn(b"<html", body)
@@ -263,6 +331,87 @@ class ServerTest(ServerCase):
         self.assertEqual(self.call("PUT", "/api/books/0/done", {"record": R1})[0], 400)
         self.assertEqual(self.call("PUT", "/api/books/7/done", {"record": R1, "done": True})[0], 404)
         self.assertEqual(self.call("PUT", "/api/books/0/other", {"record": R1, "done": True})[0], 404)
+
+    def details(self):
+        status, found = self.json("GET", "/api/books/0/details")
+        self.assertEqual(status, 200)
+        return found
+
+    def put_details(self, header, parts=None, version=None):
+        return self.json("PUT", "/api/books/0/details", {
+            "version": version or self.details()["version"], "header": header, "parts": parts or {}})
+
+    def test_details_round_trip(self):
+        found = self.details()
+        self.assertEqual(list(found), ["header", "parts", "readOnly", "version", "credited", "problems"])
+        self.assertEqual((found["header"]["title"], found["readOnly"]["id"], found["credited"]),
+                         ("Тестова книга", "b1", []))
+        self.assertEqual(found["parts"][0]["id"], "births")
+        header = found["header"] | {"title": "Нова назва", "archive": found["header"]["archive"] | {"file": "165"}}
+        status, answer = self.put_details(header, {"births": {"title": "Народження", "place": "Діївка"}})
+        self.assertEqual((status, list(answer)), (200, ["version"]))
+        self.assertEqual(answer["version"], self.version())
+        found = self.details()
+        self.assertEqual((found["header"]["title"], found["header"]["archive"]["file"], found["parts"][0]["place"]),
+                         ("Нова назва", "165", "Діївка"))
+        saved = json.loads((self.folder / "t.json").read_text(encoding="utf-8"))
+        self.assertEqual((saved["id"], saved["createdAt"], saved["updatedAt"]), ("b1", "2026-11-20", "2026-11-21"))
+
+    def refused_details(self, header):
+        path = self.folder / "t.json"
+        before = path.read_bytes()
+        status, answer = self.put_details(header)
+        self.assertEqual(path.read_bytes(), before)
+        return status, answer
+
+    def test_details_the_validator_refuses_are_422_and_nothing_is_written(self):
+        header = self.details()["header"]
+        self.assertEqual(self.refused_details(header | {"title": ""}),
+                         (422, {"error": "the details are not valid", "problems": ["title must be non-empty text"]}))
+        status, answer = self.refused_details(header | {"yearFrom": 1947})
+        self.assertEqual((status, answer["error"], answer["problems"][0]),
+                         (422, "the details are not valid", "yearFrom is after yearTo"))
+        status, answer = self.refused_details(header | {"yearFrom": 1950, "yearTo": 1950})
+        self.assertEqual((status, answer["problems"][0]),
+                         (422, "part 'births', record 1: year 1946 is outside the book's years"))
+
+    def test_details_of_an_old_version_are_409_and_nothing_is_written(self):
+        version = self.version()
+        self.put(version=version, record=R1, key="no", value="77")
+        path = self.folder / "t.json"
+        before = path.read_bytes()
+        status, answer = self.put_details(self.details()["header"] | {"title": "Нова"}, version=version)
+        self.assertEqual((status, answer), (409, {"error": "Книга 1946/t.json changed on disk"}))
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_malformed_details_are_400(self):
+        header, version = self.details()["header"], self.version()
+        for body in (b"not json", b"[1]", {"header": header, "parts": {}}, {"version": version, "parts": {}},
+                     {"version": version, "header": header}, {"version": 1, "header": header, "parts": {}},
+                     {"version": version, "header": [], "parts": {}},
+                     {"version": version, "header": header, "parts": []},
+                     {"version": version, "header": header, "parts": {"births": "x"}}):
+            self.assertEqual(self.json("PUT", "/api/books/0/details", body), (400, {"error": "malformed request"}), body)
+        for header_, parts, message in (
+                (header | {"id": "zz"}, {}, "the details name a key the form does not edit"),
+                (header, {"nowhere": {"title": "x"}}, "the details name a part the book does not have"),
+                (header, {"births": {"status": "done"}}, "the details name a key of a part the form does not edit")):
+            self.assertEqual(self.put_details(header_, parts), (400, {"error": message}))
+        path = self.folder / "t.json"
+        before = path.read_bytes()
+        for header_, message in ((header | {"title": "Книга \ud800"}, "the details hold a character that cannot be written"),
+                                 (header | {"place": "a\x1bb"}, "the details hold a control character"),
+                                 (header | {"title": "к" * 2001}, "a value of the details is too long")):
+            self.assertEqual(self.put_details(header_), (400, {"error": message}))
+        self.assertEqual(path.read_bytes(), before)
+        self.assertFalse((self.folder / ".backup").exists())
+        # A carriage return (text pasted from elsewhere) is taken, as a newline.
+        self.assertEqual(self.put_details(header | {"description": "один\r\nдва"})[0], 200)
+        self.assertEqual(self.details()["header"]["description"], "один\nдва")
+        self.assertEqual(self.json("GET", "/api/books/9/details"), (404, {"error": "no such book"}))
+        self.assertEqual(self.json("PUT", "/api/books/9/details", {"version": version, "header": header, "parts": {}}),
+                         (404, {"error": "no such book"}))
+        self.assertEqual(self.json("POST", "/api/books/0/details", {})[0], 404)
 
 
 class SessionTest(ServerCase):
@@ -308,7 +457,7 @@ class SessionTest(ServerCase):
         (self.tmp / "empty").mkdir()
         status, body = self.json("POST", "/api/open", {"path": str(self.tmp / "empty")})
         self.assertEqual((status, body),
-                         (400, {"error": "No t.json in this folder or in any folder beneath it."}))
+                         (400, {"error": "No transcript in this folder or in any folder beneath it."}))
         self.assertEqual(self.json("GET", "/api/state")[1]["recent"], [])
 
     def test_open_malformed_request(self):
@@ -440,12 +589,55 @@ class SessionTest(ServerCase):
         errors = io.StringIO()
         with contextlib.redirect_stderr(errors):
             for _ in range(3):
-                with socket.create_connection(("127.0.0.1", port)) as sock:
+                with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as sock:
                     sock.sendall(b"GET /scans/0/big HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
                     sock.recv(1)
             time.sleep(0.3)
             self.assertEqual(self.call("GET", "/api/state")[0], 200)
         self.assertEqual(errors.getvalue(), "")
+
+
+class WebFolderTest(unittest.TestCase):
+    """Where the page is served from: the Vite build in a checkout, web/ in the built app."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+
+    def test_in_a_checkout_the_page_is_served_from_build_web(self):
+        repo = self.tmp / "repo"
+        repo.mkdir()
+        (repo / "package.json").write_text("{}", encoding="utf-8")
+        module = repo / "src" / "reviewer" / "interfaces" / "http" / "static.py"
+        self.assertEqual(web_folder(module), repo / "build" / "web")
+
+    def test_in_the_built_app_the_page_is_served_from_web_beside_the_package(self):
+        bundle = self.tmp / "Reviewer.app" / "Contents" / "Frameworks"
+        module = bundle / "reviewer" / "interfaces" / "http" / "static.py"
+        self.assertEqual(web_folder(module), bundle / "web")
+
+    def test_this_checkout_serves_its_build(self):
+        self.assertEqual(WEB, Path(__file__).resolve().parents[1] / "build" / "web")
+
+
+class UnbuiltPageTest(ServerCase):
+    """A web folder with no page in it: the page was not built, or went since."""
+
+    def setUp(self):
+        super().setUp()
+        web = self.tmp / "web"
+        web.mkdir()
+        self.server = make_server(self.session, 0, web_root=web)
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def test_a_page_not_built_is_said_so_in_plain_words(self):
+        status, ctype, body = self.call("GET", "/")
+        self.assertEqual((status, ctype), (500, "text/plain; charset=utf-8"))
+        self.assertEqual(body.decode("utf-8"), NOT_BUILT)
 
 
 class StaticTest(ServerCase):
@@ -455,6 +647,8 @@ class StaticTest(ServerCase):
     FILES = {
         "index.html": b'<html data-theme="{{theme}}"></html>',
         "assets/js/main.js": b"// main",
+        "assets/index-Il7ocHsl.js": b"// built",
+        "assets/index-ClGqsJwo.css": b"body {}",
         "assets/js/domain/markers.js": b"// markers",
         "assets/css/main.css": b"body {}",
         "assets/img/logo.svg": b"<svg/>",
@@ -489,6 +683,8 @@ class StaticTest(ServerCase):
     def test_assets(self):
         for path, ctype, cache in (
                 ("/assets/js/main.js", "text/javascript; charset=utf-8", "no-store"),
+                ("/assets/index-Il7ocHsl.js", "text/javascript; charset=utf-8", "no-store"),
+                ("/assets/index-ClGqsJwo.css", "text/css; charset=utf-8", "no-store"),
                 ("/assets/js/domain/markers.js", "text/javascript; charset=utf-8", "no-store"),
                 ("/assets/css/main.css", "text/css; charset=utf-8", "no-store"),
                 ("/assets/img/logo.svg", "image/svg+xml", "no-store"),
@@ -497,7 +693,7 @@ class StaticTest(ServerCase):
                 ("/assets/fonts/cy-grotesk.otf", "font/otf", "max-age=86400"),
                 ("/assets/fonts/x.woff2", "font/woff2", "max-age=86400")):
             request = urllib.request.Request(self.base + path)
-            with urllib.request.urlopen(request) as response:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
                 self.assertEqual((response.status, response.headers["Content-Type"], response.headers["Cache-Control"]),
                                  (200, ctype, cache), path)
                 self.assertEqual(response.read(), self.FILES[path[1:]], path)
@@ -515,8 +711,842 @@ class StaticTest(ServerCase):
         for path in ("/", "/assets/js/main.js"):
             request = urllib.request.Request(self.base + path, headers={"Host": "evil.example"})
             with self.assertRaises(urllib.error.HTTPError, msg=path) as caught:
-                urllib.request.urlopen(request)
+                urllib.request.urlopen(request, timeout=TIMEOUT)
             self.assertEqual(caught.exception.code, 403)
+
+
+class DevServerTest(unittest.TestCase):
+    """server.py's --settings and --no-open: the e2e tests run the page with preferences of their
+    own, and no browser is opened for them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name).resolve()
+        self.home = self.tmp / "home"
+        self.home.mkdir()
+        patch = mock.patch.dict(os.environ, {"HOME": str(self.home), "XDG_CONFIG_HOME": "", "APPDATA": ""})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def serve(self, *argv):
+        server, _ = build_server(["--port", "0", "--no-open", *argv])
+        self.base = f"http://127.0.0.1:{server.server_address[1]}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+    def get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=TIMEOUT) as response:
+            return response.read()
+
+    def put_settings(self, **body):
+        request = urllib.request.Request(self.base + "/api/settings", data=json.dumps(body).encode(), method="PUT")
+        with urllib.request.urlopen(request, timeout=TIMEOUT):
+            pass
+
+    def test_settings_are_kept_in_the_given_file(self):
+        settings = self.tmp / "own" / "settings.json"
+        self.serve("--settings", str(settings))
+        self.put_settings(theme="dark")
+        self.assertEqual(json.loads(settings.read_text(encoding="utf-8"))["theme"], "dark")
+
+    def test_the_users_own_settings_are_left_alone_with_the_given_file(self):
+        self.serve("--settings", str(self.tmp / "own" / "settings.json"))
+        self.put_settings(theme="dark", language="uk")
+        self.assertEqual(list(self.home.rglob("*")), [])
+
+    def test_the_settings_given_are_read_on_start(self):
+        settings = self.tmp / "settings.json"
+        settings.write_text(json.dumps({"theme": "light"}), encoding="utf-8")
+        self.serve("--settings", str(settings))
+        self.assertEqual(json.loads(self.get("/api/state"))["theme"], "light")
+
+    @needs_the_built_page
+    def test_the_built_page_is_served(self):
+        self.serve("--settings", str(self.tmp / "settings.json"))
+        self.assertIn(b"<html", self.get("/"))
+
+    def test_the_server_does_not_start_while_the_page_is_not_built(self):
+        stderr = io.StringIO()
+        with mock.patch("reviewer.interfaces.cli.dev_server.WEB", self.tmp / "web"), \
+                contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit):
+            main(["--port", "0", "--no-open", "--settings", str(self.tmp / "settings.json")])
+        self.assertIn(NOT_BUILT, stderr.getvalue())
+
+    def test_the_browser_is_opened_unless_told_not_to(self):
+        for argv, opens in ((["--port", "0"], True), (["--port", "0", "--no-open"], False)):
+            server, open_browser = build_server([*argv, "--settings", str(self.tmp / "settings.json")])
+            server.server_close()
+            self.assertEqual(open_browser, opens, argv)
+
+
+class RepositoriesTest(ServerCase):
+    """The routes of the repositories, against a fake on 127.0.0.1 that is the built-in one."""
+
+    def accounts(self):
+        self.fake = FakeRepository()
+        self.address = self.fake.start()
+        self.addCleanup(self.fake.stop)
+        return build_accounts(self.session.settings, self.settings_path, built_in_address=self.address)
+
+    def setUp(self):
+        super().setUp()
+        self.email = "olena@example.org"
+
+    def code(self):
+        self.assertEqual(self.json("POST", "/api/repositories/code",
+                                   {"repository": self.address, "email": self.email}), (200, {}))
+        return self.fake.code_for(self.email)
+
+    def session_body(self, **more):
+        return {"repository": self.address, "email": self.email, "code": self.code(), **more}
+
+    def test_the_list(self):
+        status, body = self.json("GET", "/api/repositories")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"repositories": [{"address": self.address, "name": "Hedgehog Solutions Repository",
+                                                  "builtIn": True, "account": None}]})
+
+    def test_add_and_remove(self):
+        with FakeRepository() as other:
+            other.name = "Other"
+            status, body = self.json("POST", "/api/repositories", {"address": other.address + "/"})
+            self.assertEqual(status, 200)
+            self.assertEqual([r["name"] for r in body["repositories"]], ["Hedgehog Solutions Repository", "Other"])
+            self.assertEqual(self.json("POST", "/api/repositories", {"address": other.address})[0], 400)
+            status, body = self.json("DELETE", "/api/repositories", {"address": other.address})
+            self.assertEqual((status, len(body["repositories"])), (200, 1))
+        self.assertEqual(self.json("DELETE", "/api/repositories", {"address": self.address})[0], 400)
+        self.assertEqual(self.json("DELETE", "/api/repositories", {"address": "http://127.0.0.1:9"}),
+                         (400, {"error": "no such repository"}))
+
+    def test_adding_what_is_no_repository_or_not_there(self):
+        with FakeRepository() as other:
+            other.answer_html = True
+            self.assertEqual(self.json("POST", "/api/repositories", {"address": other.address}),
+                             (502, {"error": "this address does not answer as a repository"}))
+        self.assertEqual(self.json("POST", "/api/repositories", {"address": other.address}),
+                         (502, {"error": "the repository cannot be reached"}))
+        status, body = self.json("POST", "/api/repositories", {"address": "ftp://x"})
+        self.assertEqual(status, 400)
+        self.assertIn("error", body)
+
+    def test_a_first_sign_in(self):
+        status, body = self.json("POST", "/api/repositories/session", self.session_body())
+        self.assertEqual((status, body["need"]), (422, "name"))
+        self.assertEqual(body["error"], "A first sign-in needs a name.")
+        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена"))
+        self.assertEqual((status, body["need"]), (422, "consent"))
+        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.assertEqual(status, 200)
+        self.assertEqual(set(body), {"account"})
+        self.assertEqual(set(body["account"]), {"id", "name", "role"})
+        listed = self.json("GET", "/api/repositories")[1]["repositories"][0]
+        self.assertEqual(listed["account"], body["account"])
+
+    def test_a_wrong_code(self):
+        self.code()
+        status, body = self.json("POST", "/api/repositories/session",
+                                 {"repository": self.address, "email": self.email, "code": "000000"})
+        self.assertEqual((status, body["code"]), (401, "wrong_code"))
+
+    def test_sign_out(self):
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
+                         (200, {"sessionEnded": True}))
+        self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["account"])
+
+    def test_sign_out_when_the_repository_is_gone(self):
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.fake.refuse_connections = True
+        self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
+                         (200, {"sessionEnded": False}))
+        self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["account"])
+
+    def test_a_repository_that_cannot_be_reached(self):
+        self.fake.refuse_connections = True
+        self.assertEqual(self.json("POST", "/api/repositories/code", {"repository": self.address, "email": self.email}),
+                         (502, {"error": "the repository cannot be reached"}))
+        self.assertEqual(self.json("GET", "/api/repositories")[0], 200)  # the list works offline
+
+    def test_no_request_reaches_a_repository_not_in_the_list(self):
+        with FakeRepository() as other:
+            for method, path, body in (
+                    ("POST", "/api/repositories/code", {"repository": other.address, "email": self.email}),
+                    ("POST", "/api/repositories/session", {"repository": other.address, "email": self.email, "code": "1"}),
+                    ("DELETE", "/api/repositories/session", {"repository": other.address})):
+                self.assertEqual(self.json(method, path, body), (400, {"error": "no such repository"}))
+            self.assertEqual(other.requests, [])
+
+    def test_malformed_requests(self):
+        for method, path, body in (
+                ("POST", "/api/repositories", {}), ("POST", "/api/repositories", {"address": 5}),
+                ("POST", "/api/repositories/code", {"repository": self.address}),
+                ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": 1}),
+                ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": "1",
+                                                       "consent": "yes"}),
+                ("DELETE", "/api/repositories/session", {}), ("POST", "/api/repositories", b"not json")):
+            self.assertEqual(self.json(method, path, body), (400, {"error": "malformed request"}), (method, path, body))
+        self.assertEqual(self.json("GET", "/api/repositories/nothing")[0], 404)
+
+    def test_no_secret_in_any_answer_or_file(self):
+        answers = []
+        answers.append(self.call("POST", "/api/repositories/code", {"repository": self.address, "email": self.email}))
+        code = self.fake.code_for(self.email)
+        answers.append(self.call("POST", "/api/repositories/session", {
+            "repository": self.address, "email": self.email, "code": code, "name": "Олена", "consent": True}))
+        answers.append(self.call("GET", "/api/repositories"))
+        answers.append(self.call("GET", "/api/state"))
+        with FakeRepository() as other:
+            self.json("POST", "/api/repositories", {"address": other.address})  # the settings are written
+        token = json.loads(self.settings_path.with_name("tokens.json").read_text())[self.address]["token"]
+        for _, _, data in answers:
+            for secret in (token, code, self.email):
+                self.assertNotIn(secret.encode(), data)
+        self.assertNotIn(token, self.settings_path.read_text(encoding="utf-8"))
+        self.assertNotIn(self.email, self.settings_path.read_text(encoding="utf-8"))
+
+
+    def test_a_repository_route_is_refused_with_a_foreign_host_or_origin(self):
+        for method, path in (("GET", "/api/repositories"), ("POST", "/api/repositories/code"),
+                             ("DELETE", "/api/repositories/session")):
+            connection = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=TIMEOUT)
+            connection.request(method, path, body=b"{}", headers={"Host": "evil.example"})
+            self.assertEqual(connection.getresponse().status, 403)
+            connection.close()
+            request = urllib.request.Request(self.base + path, data=b"{}", method=method,
+                                             headers={"Origin": "https://evil.example"})
+            with self.assertRaises(urllib.error.HTTPError) as refused:
+                urllib.request.urlopen(request, timeout=TIMEOUT)
+            self.assertEqual(refused.exception.code, 403)
+            refused.exception.close()
+        self.assertEqual(self.fake.requests, [])
+
+    def test_a_repository_that_refuses_is_passed_on_with_its_code_and_details(self):
+        class Refusing:
+            def list(self):
+                raise RepositoryError("invalid_document", "The document is not valid.", 422, {"problems": ["x"]})
+
+            def sign_in(self, *args):
+                raise SignInNeeded("http://127.0.0.1:9")
+
+            def add(self, address):
+                raise RepositoryError("forbidden", "No.", 403)
+
+        api = RepositoriesApi(Refusing())
+        parts = ["api", "repositories"]
+        answer = api.answer("GET", Request(parts, dict))
+        self.assertEqual((answer.status, answer.payload), (422, {
+            "error": "The document is not valid.", "code": "invalid_document", "details": {"problems": ["x"]}}))
+        answer = api.answer("POST", Request(parts, lambda: {"address": "http://127.0.0.1:9"}))
+        self.assertEqual((answer.status, answer.payload), (403, {"error": "No.", "code": "forbidden"}))
+        answer = api.answer("POST", Request(parts + ["session"], lambda: {"repository": "a", "email": "b", "code": "c"}))
+        self.assertEqual((answer.status, answer.payload), (409, {
+            "error": "sign in first", "code": "sign_in_needed", "repository": "http://127.0.0.1:9"}))
+
+
+class SyncRoutesCase(ServerCase):
+    """A book's sync routes, its repository a fake on 127.0.0.1 that is the built-in one. Book 0
+    is downloaded from it; book 1 is a local one."""
+
+    def accounts(self):
+        self.fake = FakeRepository()
+        self.address = self.fake.start()
+        self.addCleanup(self.fake.stop)
+        self.repositories = build_accounts(self.session.settings, self.settings_path, FixedClock(),
+                                           built_in_address=self.address)
+        return self.repositories
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.tree("books")
+        self.folder = self.root / "Книга 1946"
+        self.book = self.fake.seed(json.loads((self.folder / "t.json").read_text(encoding="utf-8")))
+        download(self.fake, self.book, self.folder)
+        self.session.open(str(self.root))
+
+    def sign_in(self):
+        self.repositories.request_code(self.address, "olena@example.org")
+        self.repositories.sign_in(self.address, "olena@example.org", self.fake.code_for("olena@example.org"),
+                                  "Олена", True)
+
+    def edit(self, child):
+        version = json.loads(self.call("GET", "/api/books/0")[2])["version"]
+        return self.call("PUT", "/api/books/0", {"version": version, "record": R1, "key": "fields.child", "value": child})
+
+    def their_edit_approved(self, child):
+        repo = HttpRepository(self.address, timeout=5)
+        repo.request_code("bohdan@example.org")
+        token = repo.open_session("bohdan@example.org", self.fake.code_for("bohdan@example.org"), "Богдан", True)["token"]
+        row = next(r for r in repo.changes(self.book, 0, None)["records"] if r["id"] == R2)
+        content = row["content"] | {"fields": {"child": child}}
+        [taken] = repo.push(token, self.book, [{"kind": "edit", "record": R2, "version": row["version"],
+                                                "content": content}])["results"]
+        self.fake.approve(taken["suggestion"])
+
+
+class SyncRoutesTest(SyncRoutesCase):
+    def test_the_view_of_a_downloaded_book_and_of_a_local_one(self):
+        status, view = self.json("GET", "/api/books/0/sync")
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(view), sorted([
+            "repository", "revision", "incoming", "changes", "conflicts", "canPush", "signedIn", "problems", "needsPull",
+            "elsewhere", "withdrawals", "shadowed", "unreadableLink", "progress", "account", "review", "last", "written",
+            "rejected", "bookRemoved", "rebasing", "rebaseNeedsSignIn", "throttled", "changedHere", "pullCutShort"]))
+        self.assertEqual({key: view[key] for key in view if key not in ("review", "last", "written")}, {
+            "repository": {"address": self.address, "name": "Hedgehog Solutions Repository"}, "revision": 1,
+            "incoming": None, "changes": [], "conflicts": [], "canPush": False, "signedIn": False, "problems": [],
+            "needsPull": False, "elsewhere": 0, "withdrawals": 0, "shadowed": None, "unreadableLink": False,
+            "progress": {"records": 2, "accepted": 0}, "account": None, "rejected": [], "bookRemoved": None,
+            "rebasing": False, "rebaseNeedsSignIn": False, "throttled": None,
+            "changedHere": {"records": [], "parts": [], "description": False}, "pullCutShort": False})
+        self.assertEqual(view["review"]["records"][R1], {"state": "waiting", "author": "Seed", "own": False})
+        self.assertEqual(view["last"]["records"][R1]["action"], "created")
+        self.assertEqual(self.json("GET", "/api/books/1/sync")[1]["repository"], None)
+        for path in ("/api/books/1/pull", "/api/books/1/push", "/api/books/1/sync/check"):
+            self.assertEqual(self.json("POST", path), (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("POST", "/api/books/1/sync/undo", {"record": R1}),
+                         (409, {"error": "this book does not belong to a repository"}))
+
+    def test_edit_push_approve_check_pull(self):
+        self.sign_in()
+        self.edit("Дунай Володимир")
+        answers = [self.call("POST", "/api/books/0/push")]
+        pushed = json.loads(answers[0][2])
+        self.assertEqual((answers[0][0], pushed["pushed"]), (200, {"sent": 1, "applied": 0, "refused": [], "withdrawn": 0,
+                                                                   "needsPull": False, "unknown": 0, "reread": True}))
+        self.assertEqual([c["state"] for c in pushed["changes"]], ["waiting"])
+        [suggestion] = self.fake.suggestions
+        self.fake.approve(suggestion)
+        answers.append(self.call("POST", "/api/books/0/sync/check"))
+        self.assertEqual(json.loads(answers[-1][2])["incoming"], 1)
+        answers.append(self.call("POST", "/api/books/0/pull"))
+        pulled = json.loads(answers[-1][2])
+        self.assertEqual((pulled["pulled"], pulled["revision"], pulled["changes"]),
+                         ({"updated": 0, "conflicts": 0, "statusReset": [], "kept": {"header": [], "parts": []},
+                           "superseded": 0, "accepted": 0, "rejected": [], "restored": []}, 2, []))
+        token = self.repositories.token(self.address)
+        for _, _, data in answers:
+            self.assertNotIn(token.encode(), data)
+            # An address is only the repository's, in the lines of who acted (`email`).
+            self.assertNotIn(b"@", re.sub(rb'"email": "[^"]*"', b"", data))
+
+    def test_a_push_takes_the_changes_chosen(self):
+        self.sign_in()
+        self.edit("Дунай Володимир")
+        status, view = self.json("POST", "/api/books/0/push", {"only": []})
+        self.assertEqual((status, view["pushed"]["sent"], [c["key"] for c in view["changes"]]), (200, 0, [f"record:{R1}"]))
+        sent = len(self.fake.requests)
+        for body in ({"only": "record:" + R1}, {"only": [1]}, {"only": {"a": "b"}}, {"onlly": []}, {"only": None},
+                     {"only": [], "x": 1}, {"x": 1}, [], ["record:" + R1]):
+            self.assertEqual(self.json("POST", "/api/books/0/push", body), (400, {"error": "malformed request"}), body)
+        self.assertEqual(len(self.fake.requests), sent)  # none of them went out
+        status, view = self.json("POST", "/api/books/0/push", {"only": [f"record:{R1}"]})
+        self.assertEqual((status, view["pushed"]["sent"]), (200, 1))
+
+    def test_a_push_needs_a_session(self):
+        self.edit("Дунай Володимир")
+        self.assertEqual(self.json("POST", "/api/books/0/push"), (409, {
+            "error": "sign in first", "code": "sign_in_needed", "repository": self.address}))
+
+    def test_a_repository_out_of_reach(self):
+        self.sign_in()
+        self.edit("Дунай Володимир")
+        self.fake.refuse_connections = True
+        for path in ("/api/books/0/push", "/api/books/0/pull"):
+            self.assertEqual(self.json("POST", path), (502, {"error": "the repository cannot be reached"}))
+        status, view = self.json("POST", "/api/books/0/sync/check")
+        self.assertEqual((status, view["incoming"], view["unreachable"]), (200, None, True))
+
+    def test_undo_and_resolve(self):
+        self.edit("Дунай Володимир")
+        status, view = self.json("POST", "/api/books/0/sync/undo", {"record": R1})
+        self.assertEqual((status, view["changes"]), (200, []))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/undo", {"record": R1}),
+                         (400, {"error": "there is no change to undo there"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/undo", {"description": True}),
+                         (400, {"error": "there is no change to undo there"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/resolve", {"record": R1, "keep": "both"}),
+                         (400, {"error": "keep must be mine or theirs"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/resolve", {"record": R1, "keep": "mine"}),
+                         (400, {"error": "that record is not in conflict"}))
+
+    def test_details_written_are_a_change_of_the_header_that_undo_takes_back(self):
+        found = self.json("GET", "/api/books/0/details")[1]
+        status, _ = self.json("PUT", "/api/books/0/details", {
+            "version": found["version"], "header": found["header"] | {"title": "Нова назва"},
+            "parts": {"births": {"title": "Народження", "yearFrom": 1946, "yearTo": 1946}}})
+        self.assertEqual(status, 200)
+        [change] = self.json("GET", "/api/books/0/sync")[1]["changes"]
+        self.assertEqual((change["kind"], change["after"]),
+                         ("description", {"title": "Нова назва", "parts": {"births": {"yearFrom": 1946, "yearTo": 1946}}}))
+        status, view = self.json("POST", "/api/books/0/sync/undo", {"description": True})
+        self.assertEqual((status, view["changes"]), (200, []))
+        self.assertEqual(self.json("GET", "/api/books/0/details")[1]["header"], found["header"])
+
+    def test_details_tell_the_editors_the_repository_credited_and_no_secret(self):
+        self.sign_in()
+        self.their_edit_approved("Їхнє")
+        self.assertEqual(self.json("POST", "/api/books/0/pull")[0], 200)
+        answers = [self.call("GET", "/api/books/0/details")]
+        found = json.loads(answers[0][2])
+        self.assertEqual(found["credited"], [1])
+        self.assertEqual([a.get("role") for a in found["header"]["authors"]], [None, "editor"])
+        answers.append(self.call("PUT", "/api/books/0/details", {
+            "version": found["version"], "header": found["header"] | {"title": ""}, "parts": {}}))
+        answers.append(self.call("PUT", "/api/books/0/details", {
+            "version": found["version"], "header": found["header"] | {"title": "Нова"}, "parts": {}}))
+        self.assertEqual([status for status, _, _ in answers], [200, 422, 200])
+        token = self.repositories.token(self.address)
+        for _, _, data in answers:
+            self.assertNotIn(token.encode(), data)
+            rest = json.loads(data)
+            rest.get("header", {}).pop("authors", None)  # the document's own: the only place for an address
+            self.assertNotIn("@", json.dumps(rest, ensure_ascii=False))
+
+    def test_a_conflict_resolved_over_the_routes(self):
+        self.edit("Моє")
+        version = json.loads(self.call("GET", "/api/books/0")[2])["version"]
+        self.call("PUT", "/api/books/0", {"version": version, "record": R2, "key": "fields.child", "value": "Моє"})
+        self.their_edit_approved("Їхнє")
+        status, view = self.json("POST", "/api/books/0/pull")
+        self.assertEqual((status, [c["record"] for c in view["conflicts"]]), (200, [R2]))
+        self.assertEqual(self.json("POST", "/api/books/0/push"), (409, {"error": "resolve the conflicts first"}))
+        status, view = self.json("POST", "/api/books/0/sync/resolve", {"record": R2, "keep": "theirs"})
+        self.assertEqual((status, view["conflicts"], [c["record"] for c in view["changes"]]), (200, [], [R1]))
+
+    def test_malformed_and_unknown(self):
+        for path, body in (("/api/books/0/sync/undo", {"record": 5}), ("/api/books/0/sync/undo", b"not json"),
+                           ("/api/books/0/sync/undo", {"description": "yes"}),
+                           ("/api/books/0/sync/resolve", {"record": R1}),
+                           ("/api/books/0/sync/resolve", {"record": R1, "keep": 1})):
+            self.assertEqual(self.json("POST", path, body), (400, {"error": "malformed request"}), (path, body))
+        self.assertEqual(self.json("GET", "/api/books/9/sync"), (404, {"error": "no such book"}))
+        self.assertEqual(self.json("GET", "/api/books/0/pull")[0], 404)
+        self.assertEqual(self.json("POST", "/api/books/0/sync/other")[0], 404)
+        self.json("POST", "/api/close")
+        self.assertEqual(self.json("GET", "/api/books/0/sync"), (409, {"error": "no folder open"}))
+        self.assertEqual(self.json("POST", "/api/books/0/pull"), (409, {"error": "no folder open"}))
+
+    def test_a_records_history(self):
+        self.their_edit_approved("Їхнє")
+        status, answer = self.json("GET", f"/api/books/0/records/{R2}/history")
+        self.assertEqual(status, 200)
+        self.assertEqual([(e["by"], e["action"]) for e in answer["entries"]],
+                         [("Seed", "created"), ("Богдан", "suggested"), ("Admin", "approved")])
+        self.assertEqual(self.json("GET", "/api/books/1/records/{R1}/history".replace("{R1}", R1)),
+                         (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("GET", "/api/books/0/records/unknown1/history")[0], 404)
+        self.assertEqual(self.json("GET", "/api/books/0/records/unknown1/history")[1]["code"], "not_found")
+        for record in ("..", "a%2Fb", "Not-an-id", "a" * 33):
+            self.assertEqual(self.json("GET", f"/api/books/0/records/{record}/history"),
+                             (400, {"error": "that is not a record's id"}), record)
+        self.assertEqual(self.json("POST", f"/api/books/0/records/{R2}/history")[0], 404)
+        self.assertEqual(self.json("GET", f"/api/books/0/records/{R2}/other")[0], 404)
+        self.fake.refuse_connections = True
+        self.assertEqual(self.json("GET", f"/api/books/0/records/{R2}/history"),
+                         (502, {"error": "the repository cannot be reached"}))
+
+    def changes_asked(self) -> int:
+        return sum(1 for r in self.fake.requests if r["path"].startswith(f"/v1/books/{self.book}/changes"))
+
+    def test_a_second_pull_while_one_runs(self):
+        self.fake.delay = 1.0
+        asked = self.changes_asked()  # downloading asked once already
+        answer = {}
+        pulling = threading.Thread(target=lambda: answer.update(pull=self.json("POST", "/api/books/0/pull")))
+        pulling.start()
+        deadline = time.monotonic() + 5
+        while self.changes_asked() == asked and time.monotonic() < deadline:
+            time.sleep(0.02)
+        self.assertEqual(self.json("POST", "/api/books/0/pull"),
+                         (409, {"error": "another pull or push of this book is still running"}))
+        pulling.join(5)
+        self.assertEqual(answer["pull"][0], 200)
+
+    def test_an_answer_the_pull_cannot_take(self):
+        self.fake.fail_next(200, {"revision": 0, "records": []})
+        self.assertEqual(self.json("POST", "/api/books/0/pull"), (502, {
+            "error": "the repository answered something this app cannot use", "code": "bad_answer"}))
+
+    def test_editing_goes_on_while_a_pull_waits_for_the_repository(self):
+        self.their_edit_approved("Стадник Віктор")
+        self.fake.delay = 1.0
+        asked = self.changes_asked()
+        answer = {}
+        pulling = threading.Thread(target=lambda: answer.update(pull=self.json("POST", "/api/books/0/pull")))
+        pulling.start()
+        deadline = time.monotonic() + 5
+        while self.changes_asked() == asked and time.monotonic() < deadline:
+            time.sleep(0.02)
+        started = time.monotonic()
+        self.assertEqual(self.edit("Змінено під час pull")[0], 200)
+        self.assertLess(time.monotonic() - started, 0.8)  # the page's lock is not held over the network
+        pulling.join(5)
+        status, body = answer["pull"]
+        self.assertEqual(status, 409)
+        self.assertIn("changed on disk", body["error"])
+        self.fake.delay = 0
+        status, view = self.json("POST", "/api/books/0/pull")
+        self.assertEqual((status, view["revision"]), (200, 2))
+        book = json.loads(self.call("GET", "/api/books/0")[2])["book"]
+        self.assertEqual([r["fields"]["child"] for r in book["parts"][0]["records"]],
+                         ["Змінено під час pull", "Стадник Віктор"])
+
+
+    def test_a_session_that_cannot_be_removed_has_a_fixed_sentence_and_the_path_apart(self):
+        class Stuck:
+            def sign_out(self, address):
+                raise SessionNotRemoved("/some/tokens.json")
+
+        answer = RepositoriesApi(Stuck()).answer("DELETE", Request(["api", "repositories", "session"],
+                                                                   lambda: {"repository": "a"}))
+        self.assertEqual((answer.status, answer.payload), (500, {
+            "error": "the session could not be removed from this computer", "details": {"path": "/some/tokens.json"}}))
+
+
+class ItemRoutesTest(SyncRoutesCase):
+    """The histories of a part's status and of the description, sending a rejected record again,
+    and keeping a book its repository removed."""
+
+    def test_a_parts_and_the_descriptions_history(self):
+        self.sign_in()
+        status, answer = self.json("GET", "/api/books/0/parts/births/history")
+        self.assertEqual((status, [e["action"] for e in answer["entries"]]), (200, ["created"]))
+        status, answer = self.json("GET", "/api/books/0/description/history")
+        self.assertEqual((status, [(e["by"], e["action"], e["version"]) for e in answer["entries"]]),
+                         (200, [("Seed", "created", 1)]))
+        token = self.repositories.token(self.address)
+        asked = [r for r in self.fake.requests if r["path"].endswith("/history")]
+        self.assertEqual([r["headers"].get("Authorization") for r in asked], [f"Bearer {token}"] * 2)
+        for path in ("/api/books/0/parts/births/history", "/api/books/0/description/history", "/api/books/0/sync",
+                     f"/api/books/0/records/{R1}/history"):
+            data = self.call("GET", path)[2]
+            self.assertNotIn(token.encode(), data)
+        for path in ("/api/books/0/parts/births/history", "/api/books/0/description/history"):
+            self.assertEqual(self.json("GET", path)[1]["entries"][0]["email"], "seed@fake.invalid")
+
+    def test_the_books_log(self):
+        self.their_edit_approved("Їхнє")
+        status, answer = self.json("GET", "/api/books/0/log")
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(answer), ["entries", "next"])
+        self.assertEqual(answer["next"], None)
+        top = answer["entries"][0]
+        self.assertEqual((top["by"], top["action"], top["email"], top["item"], top["record"], top["part"], top["title"]),
+                         ("Admin", "approved", "admin@example.org", "record", R2, "births", "Їхнє"))
+        self.assertEqual(answer["entries"][-1]["action"], "created")
+        self.fake.fail_next(200, {"entries": [], "next": "bG9nMg"})
+        self.assertEqual(self.json("GET", "/api/books/0/log?before=b2xk"), (200, {"entries": [], "next": "bG9nMg"}))
+        self.assertIn("before=b2xk", self.fake.requests[-1]["path"])
+        self.assertEqual(self.json("GET", "/api/books/0/log?before=nowhere")[0], 400)
+
+    def test_the_log_asks_with_the_token_and_refuses_a_local_book(self):
+        self.sign_in()
+        self.json("GET", "/api/books/0/log")
+        self.assertEqual(self.fake.requests[-1]["headers"].get("Authorization"),
+                         f"Bearer {self.repositories.token(self.address)}")
+        self.assertEqual(self.json("GET", "/api/books/1/log"),
+                         (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("GET", "/api/books/9/log"), (404, {"error": "no such book"}))
+        self.assertEqual(self.json("POST", "/api/books/0/log")[0], 404)
+
+    def test_their_refusals(self):
+        for part in ("nopart", "..", "a%2Fb"):
+            self.assertEqual(self.json("GET", f"/api/books/0/parts/{part}/history"),
+                             (400, {"error": "that is not a part of this book"}), part)
+        self.assertEqual(self.json("GET", "/api/books/1/parts/births/history"),
+                         (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("GET", "/api/books/9/description/history"), (404, {"error": "no such book"}))
+        self.assertEqual(self.json("POST", "/api/books/0/description/history")[0], 404)
+        self.assertEqual(self.json("POST", "/api/books/0/parts/births/history")[0], 404)
+        self.fake.refuse_connections = True
+        for path in ("/api/books/0/parts/births/history", "/api/books/0/description/history"):
+            self.assertEqual(self.json("GET", path), (502, {"error": "the repository cannot be reached"}))
+
+    def test_send_again(self):
+        self.assertEqual(self.json("POST", "/api/books/0/sync/send-again", {"record": R1}),
+                         (400, {"error": "that is not a rejected record of yours"}))
+        for body in ({}, {"record": 5}, {"part": 5}, {"description": "yes"}, b"not json"):
+            self.assertEqual(self.json("POST", "/api/books/0/sync/send-again", body), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/send-again", {"part": "births"}),
+                         (400, {"error": "there is no rejected suggestion to send again there"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/send-again", {"description": True}),
+                         (400, {"error": "there is no rejected suggestion to send again there"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/send-again", {"record": R1, "part": "births"}),
+                         (400, {"error": "name one record, one part or the description to send again"}))
+        self.assertEqual(self.json("POST", "/api/books/1/sync/send-again", {"record": R1}),
+                         (409, {"error": "this book does not belong to a repository"}))
+
+    def test_a_rejected_record_of_ones_own_sent_again(self):
+        self.sign_in()
+        own = self.fake.seed(json.loads((self.root / "інше" / "b2" / "t.json").read_text(encoding="utf-8")),
+                             uploader="olena@example.org")
+        folder = self.root / "інше" / "b2"
+        (folder / "t.json").unlink()
+        download(self.fake, own, folder, self.repositories.token(self.address), self.fake.account_id("olena@example.org"))
+        self.session.open(str(self.root))
+        self.fake.reject_items(own, "Ні.", records=[B2])
+        status, view = self.json("POST", "/api/books/1/pull")
+        self.assertEqual((status, [r["record"] for r in view["rejected"]]), (200, [B2]))
+        status, view = self.json("POST", "/api/books/1/sync/send-again", {"record": B2})
+        self.assertEqual((status, [(c["record"], c["goes"]) for c in view["changes"]]), (200, [(B2, "direct")]))
+
+    def test_an_own_rejected_record_removed(self):
+        self.assertEqual(self.json("POST", "/api/books/0/sync/remove", {"record": R1}),
+                         (400, {"error": "that is not a rejected record of yours"}))
+        for body in ({}, {"record": 5}, {"record": None}, b"not json"):
+            self.assertEqual(self.json("POST", "/api/books/0/sync/remove", body), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("POST", "/api/books/1/sync/remove", {"record": R1}),
+                         (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("GET", "/api/books/0/sync/remove")[0], 404)
+        self.sign_in()
+        own = self.fake.seed(json.loads((self.root / "інше" / "b2" / "t.json").read_text(encoding="utf-8")),
+                             uploader="olena@example.org")
+        folder = self.root / "інше" / "b2"
+        (folder / "t.json").unlink()
+        download(self.fake, own, folder, self.repositories.token(self.address), self.fake.account_id("olena@example.org"))
+        self.session.open(str(self.root))
+        self.fake.reject_items(own, "Ні.", records=[B2])
+        self.json("POST", "/api/books/1/pull")
+        status, view = self.json("POST", "/api/books/1/sync/remove", {"record": B2})
+        self.assertEqual((status, [(c["kind"], c["record"], c["goes"]) for c in view["changes"]]),
+                         (200, [("remove", B2, "direct")]))
+        self.assertNotIn(B2, (folder / "t.json").read_text(encoding="utf-8"))
+
+    def test_a_removed_book_kept_as_a_local_one(self):
+        self.assertEqual(self.json("POST", "/api/books/0/sync/unlink"), (409, {"error": "this book is still in its repository"}))
+        self.fake.remove_book(self.book, "Друга копія.")
+        status, view = self.json("POST", "/api/books/0/pull")
+        self.assertEqual((status, view["bookRemoved"]), (200, {"note": "Друга копія."}))
+        status, view = self.json("POST", "/api/books/0/sync/unlink")
+        self.assertEqual((status, view["repository"], view["bookRemoved"]), (200, None, None))
+        self.assertTrue((self.folder / ".repository.removed.json").is_file())
+        self.assertFalse((self.folder / ".repository.json").exists())
+        books = json.loads(self.call("GET", "/api/books")[2])
+        self.assertEqual(books[0]["repository"], None)
+        self.assertEqual(self.json("POST", "/api/books/0/sync/unlink"), (409, {"error": "this book does not belong to a repository"}))
+
+    def test_undo_takes_the_description_and_nothing_older(self):
+        self.assertEqual(self.json("POST", "/api/books/0/sync/undo", {"description": True}),
+                         (400, {"error": "there is no change to undo there"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/undo", {"header": True}),
+                         (400, {"error": "name one record or one part to undo"}))
+        self.assertEqual(self.json("POST", "/api/books/0/sync/undo", {"description": "yes"}), (400, {"error": "malformed request"}))
+
+
+class PublishRoutesTest(SyncRoutesCase):
+    """Publishing book 1, a local one, and the duplicate check before it."""
+
+    def test_duplicates(self):
+        path = "/api/books/1/duplicates?repository=" + urllib.parse.quote(self.address)
+        status, found = self.json("GET", path)
+        self.assertEqual(status, 200)
+        self.assertEqual([b["id"] for b in found["books"]], [self.book])  # book 0 is of the same archive file
+        self.assertEqual(self.json("GET", "/api/books/1/duplicates"), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("GET", "/api/books/1/duplicates?repository=https://elsewhere.example.org"),
+                         (400, {"error": "no such repository"}))
+
+    def test_publish(self):
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {"repository": self.address}),
+                         (409, {"error": "sign in first", "code": "sign_in_needed", "repository": self.address}))
+        self.sign_in()
+        status, view = self.json("POST", "/api/books/1/publish", {"repository": self.address})
+        self.assertEqual(status, 200)
+        book_id = view["published"]["id"]
+        self.assertEqual(view["published"], {"id": book_id, "finished": True})
+        self.assertEqual((view["review"]["description"]["own"], view["changes"]), (True, []))
+        self.assertTrue((self.root / "інше" / "b2" / f"{book_id}.json").is_file())
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {"repository": self.address}),
+                         (409, {"error": "this book already belongs to a repository"}))
+        books = json.loads(self.call("GET", "/api/books")[2])
+        self.assertEqual(books[1]["repository"]["address"], self.address)
+
+    def test_a_book_that_is_not_valid(self):
+        self.sign_in()
+        path = self.root / "інше" / "b2" / "t.json"
+        book = json.loads(path.read_text(encoding="utf-8"))
+        del book["title"]
+        path.write_text(dump(book), encoding="utf-8")
+        status, answer = self.json("POST", "/api/books/1/publish", {"repository": self.address})
+        self.assertEqual((status, answer["error"]), (422, "the book is not a valid document"))
+        self.assertTrue(answer["problems"])
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {}), (400, {"error": "malformed request"}))
+
+    def test_a_lost_answer_then_adopt_or_force(self):
+        self.sign_in()
+        self.fake.fail_next(503)  # as an answer that never came: the outcome is not known
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {"repository": self.address})[0], 503)
+        self.fake.seed(json.loads((self.root / "інше" / "b2" / "t.json").read_text(encoding="utf-8")))
+        [_, mine] = list(self.fake.books)
+        status, answer = self.json("POST", "/api/books/1/publish", {"repository": self.address})
+        self.assertEqual((status, answer["error"], answer["code"]),
+                         (409, "an earlier publication of this book may have reached the repository", "publication_unknown"))
+        self.assertIn(mine, [b["id"] for b in answer["books"]])
+        self.assertEqual(self.json("POST", "/api/books/1/publish/adopt", {"repository": self.address, "book": self.book}),
+                         (409, {"error": "that book is not this one", "code": "not_the_same"}))
+        status, view = self.json("POST", "/api/books/1/publish/adopt", {"repository": self.address, "book": mine})
+        self.assertEqual((status, view["published"], view["shadowed"]), (200, {"id": mine, "finished": True}, None))
+        self.assertEqual(len(self.fake.books), 2)  # the seeded one and book 0's: none made by publishing
+        self.assertEqual(self.json("POST", "/api/books/1/publish/adopt", {"repository": self.address}),
+                         (400, {"error": "malformed request"}))
+
+    def test_force(self):
+        self.sign_in()
+        self.fake.fail_next(503)
+        self.json("POST", "/api/books/1/publish", {"repository": self.address})
+        status, view = self.json("POST", "/api/books/1/publish", {"repository": self.address, "force": True})
+        self.assertEqual((status, view["published"]["finished"]), (200, True))
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {"repository": self.address, "force": "yes"}),
+                         (400, {"error": "malformed request"}))
+
+    def test_a_publication_that_could_not_be_recorded(self):
+        class Unrecorded:
+            def publish(self, book, address, force=False):
+                raise NotNoted("k3f9x2m7qa", "https://repo.example.org", "Read-only file system")
+        answer = SyncApi(Unrecorded()).answer("POST", Request(["api", "books", "1", "publish"],
+                                                              lambda: {"repository": "https://repo.example.org"}))
+        self.assertEqual((answer.status, answer.payload), (500, {
+            "error": "the repository took the book, but this could not be recorded in the folder: do not publish it "
+                     "again; make the folder writable and open it again",
+            "details": {"id": "k3f9x2m7qa", "repository": "https://repo.example.org", "reason": "Read-only file system"}}))
+
+    def test_a_repository_out_of_reach(self):
+        self.sign_in()
+        self.fake.refuse_connections = True
+        self.assertEqual(self.json("POST", "/api/books/1/publish", {"repository": self.address}),
+                         (502, {"error": "the repository cannot be reached"}))
+
+    def test_a_push_that_failed_after_writing_the_book_says_so_with_its_error(self):
+        pulled = {"updated": 1, "conflicts": 0, "statusReset": []}
+
+        def failing(problem):
+            class Failing:
+                def push(self, book, only=None):
+                    problem.written = {"reread": True, "pulledFirst": pulled}
+                    raise problem
+            return SyncApi(Failing()).answer("POST", Request(["api", "books", "0", "push"], dict))
+        answer = failing(RepositoryError("unreachable", "down", None))
+        self.assertEqual((answer.status, answer.payload),
+                         (502, {"error": "the repository cannot be reached", "reread": True, "pulledFirst": pulled}))
+        answer = failing(RepositoryError("internal", "Something broke.", 500))
+        self.assertEqual((answer.status, answer.payload),
+                         (500, {"error": "Something broke.", "code": "internal", "reread": True, "pulledFirst": pulled}))
+        answer = failing(SignInNeeded("https://repo.example.org"))
+        self.assertEqual((answer.status, answer.payload["code"], answer.payload["reread"]), (409, "sign_in_needed", True))
+        answer = failing(Refused("resolve the conflicts first"))
+        self.assertEqual((answer.status, answer.payload),
+                         (409, {"error": "resolve the conflicts first", "reread": True, "pulledFirst": pulled}))
+
+
+class DownloadRoutesTest(ServerCase):
+    def accounts(self):
+        self.fake = FakeRepository()
+        self.address = self.fake.start()
+        self.addCleanup(self.fake.stop)
+        return build_accounts(self.session.settings, self.settings_path, FixedClock(), built_in_address=self.address)
+
+    def setUp(self):
+        super().setUp()
+        root = self.tree("books")
+        self.book = self.fake.seed(json.loads((root / "Книга 1946" / "t.json").read_text(encoding="utf-8")))
+        self.folder = self.tmp / "Завантажена"
+        self.folder.mkdir()
+
+    def test_search(self):
+        path = "/api/repositories/books?repository=" + urllib.parse.quote(self.address) + "&q=" + urllib.parse.quote(" Тестова ")
+        status, found = self.json("GET", path)
+        self.assertEqual((status, [b["id"] for b in found["books"]], found["next"]), (200, [self.book], None))
+        self.assertEqual(self.json("GET", path + "&cursor=nonsense")[0], 400)  # the repository's own refusal
+        self.assertEqual(self.json("GET", path + "a" * 200), (400, {"error": "the search text is too long"}))
+        self.assertEqual(self.json("GET", "/api/repositories/books"), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("GET", "/api/repositories/books?repository=https://elsewhere.example.org"),
+                         (400, {"error": "no such repository"}))
+
+    def download(self, **body):
+        return self.json("POST", "/api/repositories/download",
+                         {"repository": self.address, "book": self.book, "folder": str(self.folder)} | body)
+
+    def test_download(self):
+        status, state = self.download()
+        self.assertEqual((status, state["folder"], state["recent"][0]["path"]), (200, str(self.folder), str(self.folder)))
+        self.assertEqual(json.loads(self.call("GET", "/api/books")[2])[0]["repository"]["address"], self.address)
+        self.assertEqual(self.json("GET", "/api/books/0/sync")[1]["changes"], [])
+
+    def test_download_at_a_record(self):
+        status, state = self.download(record=R1)
+        self.assertEqual((status, state["position"]), (200, {"book": "Завантажена", "record": R1}))
+        self.assertEqual(self.download(record=5)[0], 400)
+
+    def test_a_book_already_here_is_found_and_opened(self):
+        held = "/api/repositories/held?repository=" + urllib.parse.quote(self.address)
+        self.assertEqual(self.json("GET", held + f"&books={self.book},zzzzzzzzzz"), (200, {"held": []}))
+        self.download()
+        self.session.close()
+        self.assertEqual(self.json("GET", held + f"&books={self.book},zzzzzzzzzz"), (200, {"held": [self.book]}))
+        self.assertEqual(self.json("GET", "/api/repositories/held"), (400, {"error": "malformed request"}))
+        status, state = self.json("POST", "/api/repositories/open", {"repository": self.address, "book": self.book,
+                                                                     "record": R1})
+        self.assertEqual((status, state["folder"], state["position"]), (200, str(self.folder),
+                                                                       {"book": "Завантажена", "record": R1}))
+        self.assertEqual(self.json("POST", "/api/repositories/open", {"repository": self.address, "book": "zzzzzzzzzz"}),
+                         (400, {"error": "this book is in none of your recent folders"}))
+        self.assertEqual(self.json("POST", "/api/repositories/open", {"repository": self.address, "book": 5})[0], 400)
+
+    def records(self, query: str):
+        return self.json("GET", "/api/repositories/records?repository=" + urllib.parse.quote(self.address) + query)
+
+    def test_record_search(self):
+        status, found = self.records("&q=" + urllib.parse.quote(" Дунай "))
+        self.assertEqual(status, 200)
+        [hit] = found["hits"]
+        self.assertEqual((hit["book"]["id"], hit["record"]["id"], hit["values"][0]["value"], found["next"]),
+                         (self.book, R1, "Дунай __Володя__", None))
+        self.assertEqual(sorted(hit), ["book", "last", "part", "record", "review", "values", "written"])
+        # An address is public: the line of who acted and of who wrote carry it.
+        self.assertEqual(sorted(hit["last"]), ["action", "at", "by", "email"])
+        self.assertEqual(sorted(hit["written"]), ["action", "at", "by", "email"])
+        self.assertNotIn("@", re.sub(r'"email": "[^"]*"', "", json.dumps(found, ensure_ascii=False)))
+
+    def test_record_search_counts_words_as_the_repository_folds_them(self):
+        # An apostrophe joins a word (step 1 of the fold), so these are 5 words, not 10.
+        status, found = self.records("&q=" + urllib.parse.quote(" ".join(["Ду`най"] * 5)))
+        self.assertEqual(status, 200, found)
+        self.assertEqual([hit["record"]["id"] for hit in found["hits"]], [R1])
+
+    def test_record_search_refusals(self):
+        before = len(self.fake.requests)
+        for query, sentence in (("", "type a word of two letters or more"), ("&q=a", "type a word of two letters or more"),
+                                ("&q=" + urllib.parse.quote("а б в"), "type a word of two letters or more"),
+                                ("&q=" + urllib.parse.quote(" ".join(["слово"] * 9)), "type at most 8 words"),
+                                ("&q=" + urllib.parse.quote("а" * 101), "the search text is too long")):
+            self.assertEqual(self.records(query), (400, {"error": sentence}), query)
+        self.assertEqual(len(self.fake.requests), before)  # none of them went out
+        self.assertEqual(self.json("GET", "/api/repositories/records?q=abc"), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("GET", "/api/repositories/records?q=abc&repository=https://elsewhere.example.org"),
+                         (400, {"error": "no such repository"}))
+        dunai = "&q=" + urllib.parse.quote("Дунай")
+        self.assertEqual(self.records(dunai + "&cursor=nonsense")[0], 400)  # the repository's own refusal
+        self.fake.fail_next(429, {"error": {"code": "too_many_requests", "message": "Slow down."}})
+        status, answer = self.records(dunai)
+        self.assertEqual((status, answer["code"], answer["details"]), (429, "too_many_requests", {"retryAfter": 60}))
+        self.fake.fail_next(410, {"error": {"code": "book_removed", "message": "Removed.", "note": "Ні."}})
+        status, answer = self.records(dunai)
+        self.assertEqual((status, answer["code"], answer["details"]), (410, "book_removed", {"note": "Ні."}))
+        self.fake.refuse_connections = True
+        self.assertEqual(self.records(dunai), (502, {"error": "the repository cannot be reached"}))
+
+    def test_refusals(self):
+        (self.folder / "t.json").write_text("{}", encoding="utf-8")
+        self.assertEqual(self.download(), (409, {"error": "this folder already holds a book"}))
+        self.assertEqual(self.download(folder=str(self.tmp / "gone")), (400, {"error": "that folder no longer exists"}))
+        self.assertEqual(self.download(book="../x"), (502, {"error": "the repository answered something this app cannot use",
+                                                            "code": "bad_answer"}))
+        self.assertEqual(self.download(folder=""), (400, {"error": "malformed request"}))
+        self.assertEqual(self.download(book=5), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("GET", "/api/state")[1]["folder"], None)
 
 
 if __name__ == "__main__":

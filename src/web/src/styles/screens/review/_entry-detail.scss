@@ -1,0 +1,61 @@
+@use "../../abstracts/variables" as *;
+
+.entry-detail {
+  padding-left: 8px;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &__version {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  &__note {
+    margin: 2px 0 0;
+    color: var(--muted);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__diff {
+    display: grid;
+    grid-template-columns: minmax(60px, max-content) minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 2px 6px;
+    margin: 4px 0 2px;
+    align-items: baseline;
+  }
+
+  &__proposed {
+    grid-column: 1 / -1;
+    color: var(--info-text);
+    font-size: $text-xs;
+  }
+
+  &__label {
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  &__arrow {
+    color: var(--faint);
+  }
+
+  &__value {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &--before {
+      color: var(--muted);
+      text-decoration: line-through;
+      text-decoration-color: var(--faint);
+    }
+
+    &--absent,
+    &--before#{&}--absent {
+      color: var(--faint);
+      text-decoration: none;
+    }
+  }
+}

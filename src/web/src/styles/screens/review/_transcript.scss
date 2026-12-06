@@ -1,0 +1,22 @@
+@use "../../abstracts/variables" as *;
+
+.transcript {
+  flex: 1;
+  overflow-y: auto;
+  scroll-padding-top: $part-head-height + $part-body-gap;
+  padding: 0 12px 50vh;
+
+  &__empty {
+    padding: 40px 20px;
+    color: var(--faint);
+  }
+
+  &--busy {
+    cursor: progress;
+
+    .value {
+      cursor: progress;
+      opacity: .6;
+    }
+  }
+}

@@ -14,19 +14,28 @@ A book is a folder that holds the scans and a transcript named `t.json`:
 
 Press **Open folder…** and choose such a folder, or drag the folder from Finder onto
 the window. To review several books in one sitting,
-choose a folder that contains such folders at any depth; each folder with a `t.json` is
-one book, and you move between them in the book list.
+choose a folder that contains such folders at any depth; each folder with a transcript
+is one book, and you move between them in the book list.
+
+A transcript that is being worked on is named `t.json`. One that belongs to a published
+collection is named after the `id` inside it, `<id>.json`, and opens the same way. A
+folder holds one transcript; with both in it, `t.json` is the one opened. The scans are
+optional: a book opens without them.
 
 - Folders you have opened are listed in the **Recent** sidebar, the last ten, newest
   first. Click one to open it again. ✕ (shown when the pointer is over an entry) takes it
   off the list and does not touch the folder. A folder that no longer exists is greyed.
 - Opening a folder again brings you back to the book and the record you were on.
 - **← Folders** in the header of the review screen goes back to this screen.
-- At the bottom right: the **theme** (Light, Dark, or System, which follows the
-  computer's setting) and the **language** of the interface (English or Ukrainian; until
-  you choose, it follows the computer's language). The version is at the bottom left,
-  with the highest version of the spec this version of the app reads.
-- The window is small on this screen and grows when a folder is opened.
+- **Settings**, at the bottom right, has the **theme** under Appearance (Light, Dark, or
+  System, which follows the computer's setting), the **language** of the interface
+  (English or Ukrainian; until you choose, it follows the computer's language), and the
+  **repositories** the app knows (see
+  [The repositories, and the address beside each](#the-repositories-and-the-address-beside-each)).
+  A theme or a language takes effect as soon as you choose it. The version is at the
+  bottom left, with the highest version of the spec this version of the app reads.
+- The window is small on this screen and grows to nearly the whole screen when a folder is
+  opened.
 
 ## Reviewing
 
@@ -44,14 +53,19 @@ Click any value and type to correct it. Enter, or leaving the field, saves; Esc 
 | Action | Button | Keys |
 |---|---|---|
 | Next / previous issue | ▼ ▲ | Alt+↓ / Alt+↑, or F7 / Shift+F7 |
-| Dismiss: the reading is right, remove the mark | ✓ Dismiss | Alt+Enter |
-| Next / previous book | ▶ ◀ | Alt+] / Alt+[ |
-| Mark the selected text as uncertain | Mark uncertain | |
-| Mark the selected text as a guess from a few strokes | Mark guess | |
-| Insert `[unreadable]` at the caret, or in place of the selected text | Mark unreadable | |
+| Dismiss: the reading is right, remove the mark | the tick | ⌘D (Ctrl+D) |
+| Next record not reviewed yet (a book from a repository) | | Alt+N |
+| Mark the selected text as uncertain | the question mark | ⌘U (Ctrl+U on Windows) |
+| Mark the selected text as a guess from a few strokes | the wave | ⌘G (Ctrl+G) |
+| Insert `[unreadable]` at the caret, or in place of the selected text | the crossed eye | ⌘R (Ctrl+R) |
+| Pull / open Push (a book from a repository) | ↓ ↑ in the top bar | ⌘F / ⌘K (Ctrl+F / Ctrl+K) |
 | Previous / next scan of the current record | 1 2 | Ctrl+← / Ctrl+→, or Alt+1, Alt+2 |
 | Zoom the scan in / out | | Ctrl+Plus / Ctrl+Minus |
 | Fit the scan to the pane | | Ctrl+0, or a double click on the scan |
+
+Alt+N goes to the next record that no moderator has
+accepted yet, after the one you are on, and round to the start of the book; see
+[Not reviewed and accepted](#not-reviewed-and-accepted).
 
 On a Mac, Cmd works in place of Ctrl for the scan keys, and is the one to use where
 macOS keeps Ctrl+← / Ctrl+→ for switching desktops. Cmd+← / Cmd+→ therefore do not jump
@@ -74,7 +88,10 @@ Unticking brings it back. A done record can still be edited.
   go back to the edit or discard it.
 - A book is shown part by part (births, marriages, deaths; or its one part), each under
   a heading with the part's title, its place and years when the part has its own, and
-  how many of its records are ticked as done («5 / 182»).
+  how many of its records are ticked as done («5 / 182»). The heading of the part you are
+  in stays at the top while its records scroll under it, so that you always see which part
+  it is and can fold it; a part that is folded, or that you have scrolled past, does not
+  stick, and headings never pile up.
 - Parts are folded when a book is opened: only the headings show. Click a heading (or
   press Enter on it) to unfold or fold its records. A part also unfolds by itself when
   you land in it: ▼ / ▲ to an issue, the next record after a Done tick, or the place
@@ -84,26 +101,543 @@ Unticking brings it back. A done record can still be edited.
   record of the part is checked. A book whose parts are all done has a ✓ in the book
   list. It is your statement, not a count: the tool does not change it when you tick
   records.
-- The panel shows how many records of the book are ticked as done out of all of them
-  («12 / 47 done», green when the book is finished), and how many issues are left in the
-  book and in all books. The book list shows the same two numbers for every book.
+- The panel's first row has the **book select**, where you move to another book, and the
+  gear of **Book details** beside it. Its second row shows how many records of the book are ticked
+  as done out of all of them («12 / 47 done», green when the book is finished), with ▲ ▼
+  for the issues and the four marking buttons, each an icon whose title says what it does and
+  its key. The book select lists every book with its done count and its issues.
+
+## Working with a repository
+
+A repository is a shared collection of transcripts on the internet. Anyone can find a book
+there, find a record in it by a name, and download it; people who sign in can publish their
+own books, correct them, add records and suggest corrections to any book; the repository's
+moderators review what was written. The app knows one repository from the start, the
+Hedgehog Solutions Repository, and you can add others. While it knows only that one, its
+name is not shown anywhere.
+
+Your scans never leave your computer. A repository keeps only transcripts.
+
+### Not reviewed and accepted
+
+A repository reviews a book piece by piece, not as a whole. Each record is reviewed on its
+own, and so is each part's Draft / Done and the book's description (its title, place,
+years, archive, authors and the rest of its details, with the parts' titles and fields).
+Each of these is in one of three states:
+
+- **not reviewed**: it is in the book and anyone can read and download it, but no moderator
+  has looked at it yet. It has an **author**, the person who wrote this text. Everything a
+  book has when it is published is not reviewed, its publisher the author; so is every
+  record someone adds later.
+- **accepted**: a moderator has read it and accepted it, or approved a correction of it. It
+  stays accepted for good.
+- **rejected** (records only): a moderator refused it, with a note saying why. It leaves
+  the book: nobody downloads it, and only its author sees it, to rework it.
+
+Only the repository's moderators decide; the app shows what they decided. A part marked
+Draft needs no review: only a Done waits for a moderator, since Done says someone checked
+every record of the part.
+
+### What goes in at once, and what is a suggestion
+
+When you push, each of your changes goes one of two ways. The commit dialog does not say
+which; the line after the push does:
+
+- **At once**: a change of something you wrote that is still not reviewed (a record
+  you published or added, your own book's description, your own part's Done set back to
+  Draft), a record you add, and a rework of a record of yours a moderator rejected. The
+  repository's text changes at once; the item stays not reviewed, you its author.
+- **As a suggestion**: a change of anything already accepted, or of
+  anything someone else wrote. The repository keeps its text until a moderator approves
+  your suggestion; your copy keeps your version meanwhile.
+
+So a book you have just published is yours to correct freely: every record of it goes in at
+once, record by record, until a moderator accepts that record. From then on your change of
+it is a suggestion like anyone's. If a moderator accepts a record just as you push a change
+of it, nothing is lost: the change is taken as a suggestion instead, and the line after the
+push says so.
+
+A moved record of yours that is not reviewed yet goes in at once with its new place, within
+its part or to another. Anything else cannot be moved by a push: the commit dialog shows
+the move as not sent («only its author can move a record that is not reviewed; the order
+stays here») and **Undo** puts the record back. If its content changed too, that content is
+sent as a suggestion all the same.
+
+A record a moderator rejected belongs to its author: nobody else can change it, directly or
+by a suggestion.
+
+### Finding and downloading a book
+
+On the home screen, press **Find a book or a record…**, and choose the repository at the
+top. With **Books**, type part of a title, a place or a description: the list follows as
+you type, newest first, with **Load more** at the bottom when there is more. Each book
+shows its place and years, its archive reference, how many records it has, how many of
+them are accepted («38 / 121 accepted»), and who published it.
+
+Press **Download…** beside a book and choose a folder: an empty one, or the folder that
+already holds this book's scans. The transcript is written there under the book's own name
+(`<id>.json`), and the folder opens. If you have the scans, put them in that folder; the
+book works without them too. A book that is already in one of your recent folders also
+has **Open**, which opens it there.
+
+The app refuses a folder that already holds a book, or another book's `.repository.json`
+or `.publishing.json`. It also refuses a folder with book folders inside it («this folder
+holds other books; choose an empty folder inside it») and a folder inside another book's
+folder («this folder is inside another book's folder»): either way two books would become
+one.
+
+### Finding a record
+
+With **Records**, type a name, or a few words of one, «Бугай Марія»: the app lists the
+records of every book of the repository whose values hold every word you typed, each word
+the start of a word there. The records are grouped by book, each with its number, date
+and type (none for «other»), its line (date, what was done, who wrote it), and the values the search found, the matching words marked; a
+record no moderator has accepted yet says **not reviewed**. **Download…** beside a record
+downloads its book and opens it at that record; **Open** does the same for a book already
+in one of your recent folders. A search shows at most 200 records: past them, the list says
+to narrow the search.
+
+What matches is the spelling, not the form of a name. Old and new spellings, and the letters
+that sound or look alike, are the same to the search: «Сергій» finds «Сергей», and «Иван»
+finds «Іванъ» and «Йван». Case, apostrophes («Мар'ян» and «Марян») and the doubt marks
+(«Хлиборо__б__» is found as «хлибороб») make no difference either. Different forms of one
+name stay apart: «Марья» does not find «Мария», and «Микола» does not find «Николай». Try
+each form you know.
+
+Only the values of the records are searched: not their numbers or dates, not the book's
+title or place, and not suggestions. A record added or changed in the repository is found a
+few minutes later, once the repository has indexed it.
+
+### The repositories, and the address beside each
+
+**Settings** at the bottom of the home screen lists, under Repositories, the repositories
+the app knows.
+To add one, type its address (`https://…`) and press **Add**. A repository chooses its own
+name, so its address is shown beside the name: it is the address, not the name, that tells
+you which repository you are dealing with. Check it when you add one, and whenever two
+repositories have similar names. **Remove** takes an added repository off the list; books
+downloaded from it stay on your disk but cannot be pulled or pushed until you add it again.
+The built-in repository cannot be removed.
+
+### Signing in
+
+Reading needs no account. Publishing and sending changes do: press **Sign in** beside a
+repository, or simply press Push or Publish, and the app asks when it needs to. There is
+no password. Type your e-mail address and press **Send code**; the repository mails you a
+six-digit code, which you type under **Code from the e-mail**. A code works for ten
+minutes, and a repository mails at most a few codes an hour to one address. **Send a new
+code** asks for another; **Use another address** goes back.
+
+The first time you sign in to a repository it asks two things more:
+
+- **Your name, as others will see it**: it is shown with everything you write, suggest and
+  decide, and your e-mail address stands beside it.
+- Your agreement, by ticking the box, to what the repository does with your name and
+  address (see [What is sent, and what never is](#what-is-sent-and-what-never-is)).
+
+After that the list says **Signed in as** your name, with your role: **contributor**, or
+**moderator** or **admin** if the repository has made you one. A session ends by itself
+a fixed time after you signed in, however much you use it (a week, at the Hedgehog Solutions
+Repository); the app then asks you to sign in again, which is normal. **Sign out** ends it
+at once. If the repository cannot be reached at that moment, you are signed out on this
+computer, and the app says that the session there will end by itself.
+
+Signed out, your book stays yours: what you wrote is still your own on this computer, and
+nothing of it is taken out. You only cannot push until you sign in again.
+
+When someone else signs in on the same computer with another account, no text goes under two
+names: everything changed in a book while you were the one signed in, sent or not, stays
+yours. The commit dialog shows it as **Not sent: made under another account on this
+computer**, and it goes when you sign in again; the other account may undo it, and what it
+changes further is its own. So is everything it changes from its first edit on, even before
+it pulls: its push sends that under its own name. An edit of the book's description stays
+yours as long as it says what you changed, whatever a pull brings to the rest of the
+description.
+
+### The bar of a book from a repository
+
+When the open book belongs to a repository, the top of the review screen shows:
+
+- the repository's name (when the app knows more than one);
+- **↓** with a number, in blue: records changed in the repository since your last pull;
+- **↑** with a number, in amber: your changes that a push would send. Each number is shown
+  only when it is above 0; point at it for the full sentence. A change that cannot be sent
+  as it is, or one already sent, is not counted;
+- three icon buttons, each with its words and its key as the hover title: the document icon,
+  **History of changes**, which opens [the book's log](#the-books-log); the arrow down, which
+  pulls («Take in what changed in the repository», ⌘F, or Ctrl+F on Windows); and the arrow
+  up (⌘K, Ctrl+K), which pushes and opens [the commit dialog](#the-commit-dialog). Pull and
+  Push are filled stronger, in the colours of their counts, when there is something to pull or
+  to push, and quiet when there is not; Push has a warning tone while a conflict stands, and
+  its title says so;
+- the buttons that stay worded, because they are rare and say what they do: **Publish…**,
+  **Sign in** and **Keep as a local book**.
+
+While the computer has no network connection, the bar says **Offline** in place of the three
+icon buttons: the log, Pull and Push all need the repository. What you would send is still
+counted (**↑**), and your edits are saved here as always. When the connection is back the
+buttons return, and the app asks the repository at once what is new.
+
+The bar no longer counts the accepted records: the count is in the title line of the book's
+log, and the way to the next record not reviewed is the key Alt+N. How many suggestions of
+yours were sent from another copy is in the commit dialog.
+
+You do not need to press Pull to learn whether there is something new: while a book of a
+repository is open, the app asks the repository by itself when you open the book, every
+5 minutes after that, and when you come back to the window after a while. It only asks: it
+never pulls and never changes a file, and when the repository cannot be reached nothing
+changes on the screen. When there is something new, **↓** with a number appears and Pull
+stands out. While what you pushed is not confirmed yet, the bar says **pull to confirm it**
+instead of a number: your own changes would be counted among the repository's.
+
+After each pull or push a line under the toolbar says what happened («Pulled: 2 records
+updated · 37 of your items were accepted · 1 of your records was rejected: see Push»,
+«Pushed: 3 changes sent · 2 went in at once · then pulled: 1 record updated»), or why nothing
+did («Not pulled: the repository cannot be reached»). A push that pulls straight after says
+what that pull did too: records others changed, conflicts, a part whose Done it took back, a
+record of yours a moderator rejected. A push that has to pull first (another account signed
+in on this computer last, or the book is still to be brought up to date with the repository)
+says what that pull brought before what it sent, as Pull says it, and the book is read again;
+a conflict that pull brings stops the push, and nothing is sent until it is resolved.
+Nothing you typed is lost when the repository cannot be reached: work on, and pull or push
+later. A repository that is closed for a while (for
+maintenance) says so, and for how long when it says («The repository is closed for a while:
+try again in 10 minutes»); nothing was sent then, and the next push sends it all.
+
+### A book published or downloaded earlier
+
+A book you published or downloaded earlier may say, in its bar, **Sign in to bring this book
+up to date with the repository** (or, once you are signed in, **Pull to bring this book up to
+date with the repository**). Its link to the repository does not know yet which records,
+parts' Done and description are reviewed, nor which of them are yours. Opening the book and
+leaving it open changes nothing: no file is written until you pull.
+
+Press **Sign in** (or the pull arrow). The first pull reads every record's review and line
+from the repository, takes the account you signed in with as the book's, and changes nothing
+in your transcript: what you changed and have not pushed stays as it is, and is listed in the
+commit dialog. The book is then read again, as after any pull, and pushing sends your changes
+as usual.
+
+### The line on an item, and its history
+
+Every record of a book from a repository shows, at the top right of its card, a **line**:
+when its text was last written, what was done, and by whom, with the address of the account
+beside the name («27 Nov 2026 · changed · Olena (olena_olexan…@gmail.com)»). A part's heading
+has the line of its Draft / Done, and **Book details** has the description's under its
+title. The date is the day the text became what it is; what was done is **created**,
+**changed**, **removed** and the like.
+
+The line names who **wrote** the text, not who accepted it. When a moderator accepts a
+record, the line does not change: it still says who created or changed it. When a moderator
+approves a suggestion, the line says **changed** by the one who suggested it, on the day it
+was approved. A suggestion that waits is not on the line at all: it is not yet what the item
+says. The line is always the repository's, also while you have changed the item here (the
+blue or green edge says that); a record you added here has none until it is pushed and
+pulled.
+
+A long address is cut in the middle of its name, so that its end and its domain show. Point
+at it to read the whole address; a click on it copies the whole address (its title says
+**Copied**). A click on the rest of the line opens the item's history.
+
+A record that is not reviewed yet has a dashed edge on its left. One written by someone
+else also says **not reviewed**; yours does not, to keep a book you are working on quiet.
+An item of which you have a suggestion waiting for a moderator has an **amber** edge, beside
+the blue and green ones of [Changes on the records](#changes-on-the-records): point at it to
+read **Your suggestion waits to be reviewed**. There is no «suggested» chip any more.
+
+The **history** of an item is a dialog in the middle of the window, titled **History of
+record …**, **History of the status of «…»** or **History of the book's description**. It
+lists everything that happened to the item, **newest first**, a row each: the date, what
+happened (created, changed, suggested, approved, accepted, rejected, withdrawn, outdated,
+removed), and who, with the address. A row that has more to say unfolds when you click it
+(or press Enter): the version, the moderator's note, and each change as what it was and what
+it became; any number of rows may be open. A suggestion's rows are quieter. Esc, or ×,
+closes it. Everyone sees the same, signed in or not, but the content of a record that a
+moderator rejected is shown only to its author and the moderators.
+
+### Pull and push
+
+**Pull** takes in what changed in the repository since your last pull: records others added
+or changed, what moderators accepted, approved and rejected, a part marked done, the book's
+description. Your own changes are kept. Where the same record was changed both here and in
+the repository, the pull keeps yours and shows the record as a conflict.
+
+**Push** sends your changes, and opens [the commit dialog](#the-commit-dialog) first, where
+you see every change and choose which to send (signing in first, if you are not). Edit the
+transcript as usual, here or in a text editor (records added or removed in a text editor
+count too); the app compares your copy with the text the repository has and sends each
+difference you left ticked, going in at once or as a suggestion as
+[What goes in at once, and what is a suggestion](#what-goes-in-at-once-and-what-is-a-suggestion)
+says: one per record, one per part's Draft / Done, and one for the book's description. A
+push that sent anything that went in at once pulls straight after, so the book is the
+repository's again.
+
+**Why a push may say «pull first».** A change is made against the text you last pulled. If
+someone changed the same record (or the description, or a part marked Done) in the repository
+since, the repository refuses that change («1 refused: pull first»). Pull, look at the record
+again (it may now be a conflict), and push again. Pushing a part's Done needs the part's
+records to be as the repository has them: push your changes of the part first, pull, and
+then push the Done.
+
+**«Sent, not confirmed yet».** If the connection is lost after a push left your computer,
+the app cannot know what the repository took. It shows those changes as **sent** and asks you
+to pull: the pull says what arrived, and nothing is sent twice. When the push never reached
+the repository (it could not be connected to at all, or it answered that it is closed for a
+while), nothing was taken: the changes stay as they were, to push again.
+
+A large push goes in several requests, one after another: at most 500 changes, and under
+2 MB, each. A single change larger than that (a record with a very long text) is not sent:
+the commit dialog says **Not sent: too large to send in one push**. A repository may limit
+how often one account pushes; when it says so, the app says when to try again (in minutes,
+or in hours for a long wait) and keeps everything.
+
+### Rejected records and suggestions
+
+When a moderator rejects one of your records, the pull says so, and the record stays in your
+copy with a red **rejected** mark and the moderator's note on it; it is gone from everyone
+else's copy. The commit dialog lists it at its top, under «N of your records rejected by a
+moderator» (unfold it to see them), with the note and the record as you have it:
+
+- **Edit** selects it in the transcript. Correct it and push: it goes in at once, and it is
+  not reviewed again.
+- **Send again** sends it unchanged at the next push, to ask the moderator to look again;
+  the moderator sees the earlier note. It asks once before it does.
+- **Remove** takes the record out of the book. It asks once; the removal goes in at the next
+  push, and **Undo** puts the record back until then.
+
+When a moderator rejects one of your suggestions, its change stays in your copy with a
+**suggestion rejected** mark and the note, listed there too. It is
+not sent again by itself, since the moderator would get the same text back: change it
+further and push (a new suggestion), press **Send again** to send it as it is, or **Undo**.
+
+### Changes on the records
+
+A record you changed here and have not pushed yet has a coloured edge on its left, as an
+editor colours a file you modified: **blue** when you edited or moved it, **green** when you
+added it. Point at the edge to read what it means («Changed here, not sent yet», «Added here,
+not sent yet»). A record or part of which you have a suggestion **waiting** for a moderator
+has an **amber** edge («Your suggestion waits to be reviewed»), unless you have changed it
+here again, when the blue or green edge shows. An edge takes the place of the dashed edge
+while both apply. A part whose Draft / Done you changed has the blue edge at its heading, and
+**Book details** shows the description's line with it when you changed the description.
+
+A record that needs you, or that a push alone does not settle, also shows a small mark
+beside its number, in the same colours as in the commit dialog: **conflict**, which comes
+before any other, **held back** (it cannot be sent as it is: point at it to see why),
+**sent** (sent, not confirmed yet), **suggestion rejected** (point at it to read the
+moderator's note), **outdated**, **rejected**, **not reviewed** (written by someone else), or
+**review not known yet**. A part's heading shows the same marks for its Draft / Done. The
+edges and marks follow your work as you go: after each edit is saved, and after a pull, a
+push, an undo or a choice in a conflict. Click a mark (or press Enter on it) to open the
+commit dialog at that change.
+
+### The commit dialog
+
+**Push** opens a dialog, **Push to** and the repository's name, as large as the book's log.
+It shows every change you have not pushed and lets you choose which to send. (A mark on a
+record, or on a part's heading, opens it at that change.) Everything that a push can send is
+ticked at first.
+
+At the top are what needs you first: the conflicts (see [Conflicts](#conflicts)) and your
+records a moderator rejected (see
+[Rejected records and suggestions](#rejected-records-and-suggestions)). Under them, on the
+left, are your changes part by part, in the book's order, each with a tick: **The book's
+description**, if you changed it; then each part with its changed records (**Edited**, **New
+record**, **Removed**, **Moved**), and the part's **status** (Draft / Done) last. Click a
+row to see the change on the right, as what it was (**Before**) and what it is (**Now**);
+**Show all fields** shows the whole record, and **Undo** puts back what the repository has
+for that record, part or description. Arrow keys move through the rows, Space ticks one.
+
+- A part's tick ticks or unticks all of its changes at once. It shows partly ticked when only some
+  are.
+- What cannot be sent has no tick, and says **Not sent:** and why («sent, not confirmed yet:
+  pull», «this id was removed from the book and cannot be used again», «made under another
+  account on this computer», «too large to send in one push» and the like).
+- A part's status goes only with the records of its part: a push sends the records first,
+  and a «done» would otherwise say that someone checked records that are not in the
+  repository. So the status cannot be ticked while a changed record of its part is not;
+  unticking such a record unticks the status, and its hover title says **A part's status
+  goes only with every changed record of the part: tick them first**.
+- A record you add and leave unticked is not sent, and a record after it that you tick goes
+  where it belongs after the nearest record the repository has, or that is ticked; the order
+  survives a later push.
+- A conflict stands in the way: while one is not settled, **Push** is disabled and says
+  **Settle the conflicts first: a push waits for them**.
+- A suggestion you sent earlier that still waits for a moderator is not listed: there is
+  nothing to send of it, and its record keeps its amber edge in the transcript. Change the
+  same record here again and that change is yours to push; it replaces the waiting one in
+  the repository, and the change says so. A waiting suggestion whose change you put back by
+  hand is withdrawn from the repository at the next push, whatever you tick, and the foot of
+  the dialog says how many («1 suggestion you took back will be withdrawn»). The dialog also
+  says how many suggestions were sent from **another copy** of this book (on another computer,
+  or a download of it into another folder): this copy neither withdraws them nor counts them
+  as its own.
+- **Cancel** closes the dialog and sends nothing. **Push N changes** sends exactly what is
+  ticked.
+
+What you leave unticked stays a local change, as it was before: the record keeps its blue or
+green edge, and it is in the dialog the next time you push. The line under the toolbar
+says what was sent.
+
+When a moderator approves a suggestion, it leaves the dialog at your next pull: it is now the
+repository's text too. A change already sent says what became of it: **suggestion rejected**
+(see [Rejected records and suggestions](#rejected-records-and-suggestions)), or **outdated**:
+another change to the same record came first in the repository, so this one can never be
+approved. Pull; the record then shows as a conflict, and once you have chosen, push again.
+
+### Conflicts
+
+A conflict is a record changed both here and in the repository since your last pull. It is
+listed at the top of the commit dialog, under «N conflicts: settle them before pushing»,
+with **Mine** and **In the repository** side by side and the differences marked. Nothing is
+pushed until every conflict is settled.
+
+- **Keep mine**: your version stays, and is sent at the next push against the repository's
+  new text (at once if the record is still yours and not reviewed, else as a suggestion).
+  A record the repository removed cannot get its id back, so keeping yours adds it again as
+  a new record, with a new id, in the same place, and still ticked Done if it was.
+- **Take theirs**: the repository's version replaces yours in your copy, and there is
+  nothing left to send for that record.
+
+To combine the two, take theirs and then make your correction again.
+
+### The book's log
+
+The document icon in the top bar, **History of changes**, opens the log of the whole book: a
+dialog in the middle of the window, as large as the commit dialog, titled **History of
+changes** and the book's name, with how many records are accepted («212 of 340 accepted»).
+It is what anyone did in the book, newest first, like `git log`. It is open to anyone who can
+read the book, signed in or not.
+
+Each row is one thing done: the date, what happened (created, changed, suggested, accepted,
+approved, rejected and so on), what it is about («14 · Дунай Володимир» for a record, with
+the number its card shows and its doubtful readings marked as on the card; **A record not in
+this copy** when your copy does not hold it;
+the status of a part; **The book's description**), and who did it, with the address (a click
+on it copies it). A record's rejected content is not shown to anyone but its author and the
+moderators, and its row has no title.
+
+Click a row, or move with the arrow keys (Home and End go to the ends), to see its details
+below the list: the whole line, the version, the moderator's note, and what the change
+changed. **Show in the book** closes the log and selects that record in the transcript; it is
+offered only for a record this copy holds.
+
+The list loads in pages: more rows come as you scroll near the end, until the whole history
+is read. Close the log with Esc or ×. A book that a moderator removed has no log.
+
+### The book's details
+
+**Book details**, the gear beside the book select, opens the book's details in a form: its
+title, description, place, years, languages and licence; its archive (archive, fonds,
+inventory, file); its authors, each with a name, an e-mail address, a web page and a role;
+and its parts' titles, places and years. Fields marked with a red star are required.
+**Save** writes them into the transcript unless they give the book a problem the spec's
+validator finds; otherwise the form marks what is wrong. Problems the book has already (a
+record still being worked on) do not stop a save: the form lists them at the top, and refuses
+only what your edit adds, or makes worse (years that leave another record outside them). The
+book's id and its dates are shown under the title and cannot be changed here.
+
+In a book from a repository the details are its description: a change of them goes to the
+repository with your next push, at once while the description is yours and not reviewed,
+else as a suggestion. An author the repository credited (see below) stays among the authors,
+with its address, whatever you change.
+
+### Publishing a book
+
+**Publish…** at the top of the review screen sends a book of yours to a repository, for
+anyone to read and download. It first opens **Check the book’s details before publishing**:
+the same form as Book details, so the title, description and authors are right before
+anyone sees them; **Continue** goes on. If the app knows several repositories, it then asks
+which. Before publishing, it looks there for transcripts of the same archive file (the same
+archive, fonds, inventory and file). If there are any, it shows them: rather than make a
+second transcript of one file, you can close the dialog, download that one and work there.
+**Publish mine anyway** publishes yours as a separate book.
+
+Before it publishes, the dialog asks you to confirm, and says what becomes public: anyone
+can read and download the book, and its authors, their names and e-mail addresses as the book
+has them, are published with it.
+
+The book must pass the spec's validator: if it does not, the dialog lists the problems
+(`check_books.py` gives the same list). Only a book whose transcript is `t.json` can be
+published. After publishing, `t.json` is renamed to the book's name in the repository,
+`<id>.json`, and the book shows the repository's bar: every record, Done and the description
+is not reviewed, you their author, and the book's log says «0 of 121 accepted». A repository may limit how many
+books one account publishes a day (10, at the Hedgehog Solutions Repository), and how large
+one may be; a larger book grows by pushes.
+
+**«An earlier attempt to publish this book may have reached it».** If the connection was
+lost while a book was being published, the app cannot know whether the repository got it.
+The next time you publish, it shows the books there that could be that earlier attempt. If
+one of them is yours, press **This is my book**: the folder is linked to it, and nothing is
+published twice. If none is, press **None of these: publish again**. If the earlier attempt
+went to a repository that is no longer in your list, the app says so and cannot show its
+books; **Publish anyway** then publishes to the repository you chose, and forgets that
+attempt.
+
+### A book removed by a moderator
+
+A moderator may remove a book in which nothing was ever accepted: a duplicate, say, or one
+published by mistake. When you pull such a book, the bar says **This book was removed from
+the repository**, with the moderator's note (point at it to read it all), and the book is
+neither pulled nor pushed again. Nothing in your copy changes. **Keep as a local book**
+makes it a book of your own again: its transcript is called `t.json` once more, and its
+link to the repository is set aside as `.repository.removed.json`. Nothing is deleted. You
+may then publish it again, to that repository or another.
+
+### What is sent, and what never is
+
+- **Sent**: the transcript (the book's text, its parts and records) when you publish; each
+  change you push; and your display name and e-mail address when you first sign in. The
+  transcript includes its own `authors`: the names and e-mail addresses written in the book
+  become public with it, in every download of it. The publish confirmation says so.
+- **Your name** is shown with everything you write, suggest and decide: in the histories, in
+  the book's log, on the line of every item you changed or decided, and in the lists.
+- **Your e-mail address** is shown beside your name in all of those: in the histories, on the
+  lines and in the log of every book you write in, to anyone who reads it, signed in or
+  not, as a public repository shows who wrote what. The repository's admin sees it too. It
+  is also published when one of your suggestions is approved, or a record or other item
+  you wrote is accepted in a book you did not publish: the repository then adds your name and e-mail
+  address to the book's authors, and both appear in every download of that book. This is
+  what you agree to at your first sign-in, and the consent sentence says so; use an address
+  you are willing to make public.
+- **Never sent**: the scans, the Done ticks, the backups, your settings and your list of
+  recent folders.
 
 ## What it writes
 
 Inside the book's own folder:
 
-- `t.json`: rewritten on every edit (UTF-8, two-space indent, keys in a fixed order).
+- The transcript (`t.json` or `<id>.json`): rewritten on every edit (UTF-8, two-space indent, keys in a fixed order).
   The file is replaced in one step, so a crash cannot leave half a file. An edit that
   changes a value also sets the book's `updatedAt` to today; ticking Done does not.
-- `.backup/t.<date>-<time>.json`: a copy of the transcript as it was before the first
-  edit of each time the folder is opened. Delete these when you no longer need them.
+- `.backup/t.<date>-<time>.json` (`.backup/<id>.<date>-<time>.json` for an `<id>.json`):
+  a copy of the transcript as it was before the first edit of each time the folder is
+  opened. Delete these when you no longer need them.
 - `.done.json`: the records ticked as done, as a list of record ids. It is kept beside
   the transcript and not in it, so `t.json` stays a plain document of the spec. Delete
   the file to start a book's review over. Adding, moving or removing records in a text
   editor does not disturb the ticks of the others.
+- `.repository.json`, beside a book that belongs to a repository: which repository and
+  which book there, the account you last signed in with there, the text the repository has
+  (what your changes are compared with), each item's review state and line, your rejected
+  records, and what became of the changes you sent. It is kept beside the transcript and not
+  in it, so the transcript stays a plain document of the spec. Do not edit or delete it:
+  without it the app no longer pulls or pushes the book.
+- `.repository.removed.json`, beside a book its repository removed that you kept as a local
+  book: the link as it was, set aside. The app no longer reads it; delete it when you like.
+- `.publishing.json`, only while a publication is unsettled: the repository it was sent
+  to, until the app knows whether it got there. The app removes it itself. While it is
+  there, publishing again first asks whether the earlier attempt reached the repository; a
+  file the app cannot read counts as such an attempt, until you choose to publish anyway.
 
-Outside the book folders there is one file, the app's own settings (the theme, the
-language, list of recent folders and where you stopped in each): `~/Library/Application Support/Reviewer/settings.json`.
+Outside the book folders, in `~/Library/Application Support/Reviewer/`:
+
+- `settings.json`, the app's own settings: the theme, the language, the list of recent
+  folders and where you stopped in each, and the repositories you added.
+- `tokens.json`: your sign-in sessions, one per repository. Only you can read it (the
+  file's permissions allow no one else). Signing out removes the session from it.
+- `tokens.lock`: an empty file that two copies of the app open at once take turns on, so
+  that neither overwrites the other's sessions. It may be deleted while the app is closed.
 
 If `t.json` changes on disk while the book is open (another editor, a sync tool), the
 next save is refused and the app reloads the file instead of overwriting it.
@@ -145,7 +679,7 @@ changed. The other books of the folder work as usual.
 ### Which versions of the spec the app reads
 
 Every version of the app reads the spec up to one version and no further: `SPEC` in
-`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.0.0 · spec
+`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.1.0 · spec
 1.0»). A transcript says which version it follows in its `spec` key.
 
 - A later minor version of the same major one (`1.3` in an app that reads `1.0`) opens:

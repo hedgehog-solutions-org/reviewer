@@ -1,0 +1,171 @@
+@use "../../abstracts/variables" as *;
+
+.history {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: min($history-width, 92vw);
+    max-width: 92vw;
+    max-height: 80vh;
+    color: var(--text);
+    font-size: $text-sm;
+    text-align: left;
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  &__title {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__close {
+    flex: none;
+    padding: 0 6px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--muted);
+    font-size: $text-lg;
+    line-height: 1.2;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+  }
+
+  &__status {
+    margin: 4px 0;
+    color: var(--muted);
+
+    &--error {
+      color: var(--error-text);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__hint {
+    margin: 4px 0;
+    color: var(--notice-text);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__list {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__entry {
+    padding: 3px 0 3px 10px;
+    border-top: 1px solid var(--card-line);
+
+    &:first-child {
+      border-top: none;
+    }
+
+    &--suggestion {
+      padding-left: 8px;
+      border-left: 2px dashed var(--info-line);
+      color: var(--muted);
+    }
+  }
+
+  &__line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 1em 10.5em 8em minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 4px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+
+    &::before {
+      content: "";
+    }
+
+    &--fold {
+      cursor: pointer;
+
+      &::before {
+        content: "▸";
+        color: var(--faint);
+      }
+
+      &[aria-expanded="true"]::before {
+        content: "▾";
+      }
+
+      &:hover {
+        background: var(--chip);
+      }
+    }
+  }
+
+  &__when {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__action {
+    overflow-wrap: anywhere;
+  }
+
+  &__who {
+    min-width: 0;
+    font-weight: $weight-semibold;
+    overflow-wrap: anywhere;
+  }
+
+  &__email {
+    flex: none;
+    padding: 0 4px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+  }
+
+  &__entry .entry-detail {
+    margin: 2px 0 4px 1.2em;
+  }
+}

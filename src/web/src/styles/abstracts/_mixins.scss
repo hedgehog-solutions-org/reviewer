@@ -1,0 +1,160 @@
+@use "sass:meta";
+@use "variables" as *;
+
+@mixin custom-properties($map) {
+  @each $name, $value in $map {
+    --#{$name}: #{meta.inspect($value)};
+  }
+}
+
+@mixin no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@mixin ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@mixin line-email {
+  @include ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--faint);
+  font: #{$text-xs} $font-ui;
+  cursor: copy;
+
+  &::before {
+    content: "(";
+  }
+
+  &::after {
+    content: ")";
+  }
+
+  &[hidden] {
+    display: none;
+  }
+
+  &:hover {
+    color: var(--text);
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--selected-edge);
+    outline-offset: 1px;
+  }
+}
+
+@mixin cover {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+@mixin control($padding, $radius: $radius-md) {
+  padding: $padding;
+  border: 1px solid var(--control-line);
+  border-radius: $radius;
+  background: var(--control);
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(--control-hover);
+  }
+}
+
+@mixin brand-button {
+  background: $brand-yellow;
+  color: $brand-black;
+  border: 1px solid $brand-black;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: $brand-yellow;
+    filter: $hover-dim;
+  }
+}
+
+@mixin tinted($name, $text: var(--mark-text)) {
+  background: var(--#{$name});
+  border-color: var(--#{$name}-line);
+  color: $text;
+
+  &:hover:not(:disabled) {
+    background: var(--#{$name}-hover);
+  }
+}
+
+@mixin refusal {
+  padding: 6px 10px;
+  border-radius: $radius-md;
+  background: var(--error);
+  border: 1px solid var(--error-line);
+  color: var(--error-text);
+  font-size: $text-sm;
+}
+
+@mixin change-tone($tone) {
+  @if $tone == notice {
+    background: var(--notice);
+    border-color: var(--notice-line);
+    color: var(--notice-text);
+  } @else if $tone == info {
+    background: var(--info);
+    border-color: var(--info-line);
+    color: var(--info-text);
+  } @else if $tone == error {
+    background: var(--error);
+    border-color: var(--error-line);
+    color: var(--error-text);
+  } @else if $tone == muted {
+    background: transparent;
+    border-color: var(--line);
+    color: var(--muted);
+  } @else if $tone == conflict {
+    background: var(--error-text);
+    border-color: var(--error-text);
+    color: var(--card);
+  } @else if $tone == pending {
+    background: transparent;
+    border-color: var(--notice-line);
+    border-style: dashed;
+    color: var(--notice-text);
+  } @else {
+    @error "no change tone #{$tone}";
+  }
+}
+
+@function change-tone-edge($tone) {
+  @if $tone == muted {
+    @return var(--done-edge);
+  }
+  @if $tone == conflict {
+    @return var(--error-text);
+  }
+  @if $tone == notice or $tone == pending {
+    @return var(--notice-strong-line);
+  }
+  @if $tone == info {
+    @return var(--info-strong-line);
+  }
+  @return var(--error-line);
+}
+
+@mixin change-tones {
+  @each $tone in $change-tones {
+    &--#{$tone} {
+      @include change-tone($tone);
+    }
+  }
+}

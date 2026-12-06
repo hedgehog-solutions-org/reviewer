@@ -1,0 +1,54 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.dialog {
+  @include cover;
+  position: fixed;
+  z-index: $z-dialog;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--shade);
+
+  &__box {
+    width: $dialog-width;
+    max-width: calc(100vw - 40px);
+    padding: 20px 22px;
+    border-radius: $radius-dialog;
+    background: var(--card);
+    border: 1px solid var(--line);
+    font-family: $font-ui;
+  }
+
+  &__title {
+    margin: 0 0 6px;
+    font-size: $text-lg;
+    font-weight: $weight-semibold;
+  }
+
+  &__reason {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: $text-md;
+  }
+
+  &__buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  &__button {
+    @include control(6px 14px, $radius-lg);
+    font: $weight-medium #{$text-md} $font-ui;
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+
+    &--primary {
+      @include brand-button;
+    }
+  }
+}

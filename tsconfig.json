@@ -1,14 +1,27 @@
 {
-  // The page's TypeScript, compiled module for module into src/web/assets/js (not kept
-  // in git): the browser loads those files as they are, with no bundler. ES2021 and the
-  // DOM as Safari 15 has them: the page runs in the system's web view.
   "compilerOptions": {
     "target": "es2021",
-    "lib": ["es2021", "dom", "dom.iterable"],
+    "lib": ["es2022", "dom", "dom.iterable"],
     "module": "es2022",
     "moduleResolution": "bundler",
-    "rootDir": "src/web/assets/ts",
-    "outDir": "src/web/assets/js",
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "noEmit": true,
+    "types": ["vite/client", "vitest/globals"],
+    "paths": {
+      "@app": ["./src/web/src/app"],
+      "@api/*": ["./src/web/src/api/*"],
+      "@app/*": ["./src/web/src/app/*"],
+      "@components/*": ["./src/web/src/components/*"],
+      "@contexts/*": ["./src/web/src/contexts/*"],
+      "@domain/*": ["./src/web/src/domain/*"],
+      "@hooks/*": ["./src/web/src/hooks/*"],
+      "@i18n/*": ["./src/web/src/i18n/*"],
+      "@models/*": ["./src/web/src/models/*"],
+      "@pages/*": ["./src/web/src/pages/*"],
+      "@platform/*": ["./src/web/src/platform/*"],
+      "@styles/*": ["./src/web/src/styles/*"]
+    },
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "noImplicitReturns": true,
@@ -21,5 +34,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true
   },
-  "include": ["src/web/assets/ts"]
+  "include": ["src/web", "tests/web", "vite.config.ts"]
 }

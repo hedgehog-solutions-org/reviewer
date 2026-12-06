@@ -11,7 +11,7 @@ from pathlib import Path
 
 import webview
 
-from reviewer.composition import build_session, load_settings
+from reviewer.composition import build_accounts, build_downloads, build_session, build_syncing, load_settings
 from reviewer.interfaces.desktop.bridge import HOME_SIZE, Bridge
 from reviewer.interfaces.http.server import make_server
 
@@ -22,11 +22,14 @@ SMOKE_TEST = "REVIEWER_SMOKE_TEST"
 SMOKE_TIMEOUT = 60.0
 
 
-
 def create(settings_path: Path | None = None):
     """The server (already serving) and the window (not yet shown)."""
-    session = build_session(load_settings(settings_path), desktop=True)
-    server = make_server(session, 0)
+    settings = load_settings(settings_path)
+    accounts = build_accounts(settings, settings_path)
+    session = build_session(settings, desktop=True, accounts=accounts)
+    syncing = build_syncing(session, accounts)
+    server = make_server(session, 0, accounts=accounts, syncing=syncing,
+                         downloads=build_downloads(session, accounts, syncing.lock))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     bridge = Bridge()
     window = webview.create_window(
@@ -53,7 +56,7 @@ def smoke_test(log: str):
     def watch(window):
         while True:
             try:
-                if window.evaluate_js("!document.querySelector('.home').hidden"):
+                if window.evaluate_js("document.getElementById('app').childElementCount > 0"):
                     end(0)
             except Exception:  # the window is not ready yet: asked again until the minute is over
                 last[0] = traceback.format_exc()

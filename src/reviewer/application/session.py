@@ -15,12 +15,15 @@ LibraryFactory = Callable[[Path], Library]
 
 class Session:
     def __init__(self, settings: Settings, open_library: LibraryFactory, folders: Folders,
-                 desktop: bool = False):
+                 desktop: bool = False, opened: Callable[[Library], None] | None = None):
+        """`opened` is given each library opened, before it is shown: what is to be put right
+        in its books first (a publication cut short) is its business, not the session's."""
         self.settings = settings
         self.desktop = desktop  # running inside the app window, where the folder dialog exists
         self.library: Library | None = None
         self._open_library = open_library
         self._folders = folders
+        self._opened = opened
 
     def open(self, folder: str) -> None:
         """Open `folder` in place of the current one; on Invalid the current one stays."""
@@ -32,7 +35,9 @@ class Session:
         except OSError:
             raise Invalid("That folder cannot be read.") from None
         if not library.folders:
-            raise Invalid("No t.json in this folder or in any folder beneath it.")
+            raise Invalid("No transcript in this folder or in any folder beneath it.")
+        if self._opened is not None:
+            self._opened(library)
         self.library = library
         self.settings.add_recent(str(library.root))
 

@@ -1,0 +1,78 @@
+export interface StackEntry {
+  root: () => HTMLElement | null;
+  cancel(): void;
+  forceCancel(): void;
+  cycle(event: KeyboardEvent): void;
+  key?(event: KeyboardEvent): void;
+}
+
+class DialogStack {
+  private readonly open: StackEntry[] = [];
+
+  get anyShown(): boolean {
+    return this.open.length > 0;
+  }
+
+  join(entry: StackEntry): () => void {
+    if (this.open.length === 0) {
+      window.addEventListener('keydown', this.onKey, true);
+    }
+
+    this.open.push(entry);
+
+    return () => this.leave(entry);
+  }
+
+  cancelAll(): void {
+    [...this.open].reverse().forEach((entry) => entry.forceCancel());
+  }
+
+  private leave(entry: StackEntry): void {
+    const at = this.open.indexOf(entry);
+
+    if (at < 0) {
+      return;
+    }
+
+    this.open.splice(at, 1);
+
+    if (this.open.length === 0) {
+      window.removeEventListener('keydown', this.onKey, true);
+    }
+  }
+
+  private readonly onKey = (event: KeyboardEvent): void => {
+    const top = this.open[this.open.length - 1];
+
+    if (!top) {
+      return;
+    }
+
+    event.stopPropagation();
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      top.cancel();
+
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      top.cycle(event);
+
+      return;
+    }
+
+    const root = top.root();
+
+    if (event.target instanceof Node && root?.contains(event.target)) {
+      top.key?.(event);
+    } else {
+      event.preventDefault();
+    }
+  };
+}
+
+const dialogStack = new DialogStack();
+
+export default dialogStack;

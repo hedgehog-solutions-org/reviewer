@@ -1,0 +1,29 @@
+@use "../../abstracts/variables" as *;
+
+.mark {
+  border-radius: $radius-xs;
+  padding: 0 1px;
+  color: var(--mark-text);
+
+  &--uncertain {
+    background: var(--uncertain);
+  }
+
+  &--guess {
+    background: var(--guess);
+    text-decoration: line-through;
+  }
+
+  &--unreadable {
+    background: var(--unreadable);
+  }
+
+  &--current {
+    outline: 2px solid var(--current);
+    outline-offset: 1px;
+  }
+
+  .record--done & {
+    opacity: .55;
+  }
+}

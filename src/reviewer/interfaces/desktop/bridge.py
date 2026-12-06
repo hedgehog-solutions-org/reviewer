@@ -8,7 +8,9 @@ import webview
 from webview.dom import DOMEventHandler
 
 HOME_SIZE = (1000, 600)     # the home screen: about 125 x 35 characters of text
-REVIEW_SIZE = (1400, 900)   # scan and transcript side by side
+# Reviewing, scan and transcript side by side: these shares of the screen's width and height.
+REVIEW_WIDTH_SHARE = 0.95
+REVIEW_HEIGHT_SHARE = 0.85
 ANSWER_TIMEOUT = 3.0  # seconds the page has to say it heard the close button
 
 
@@ -19,7 +21,7 @@ class Bridge:
         self._asked = False
         self._answered = threading.Event()
         self._mode = "home"
-        self._review_size = REVIEW_SIZE
+        self._review_size = None
 
     def _attach(self, window):
         self._window = window
@@ -32,18 +34,21 @@ class Bridge:
         return str(chosen[0]) if chosen else None
 
     def set_mode(self, mode):
-        """The page went to its home screen (a small window) or to reviewing (a large one,
-        of the size it had the last time). The window keeps its centre."""
+        """The page went to its home screen (a small window) or to reviewing (a large one:
+        of the size it had the last time, or at first its shares of the screen's width and height).
+        The window keeps its centre."""
         if mode not in ("home", "review") or mode == self._mode:
             return
         window = self._window
         if self._mode == "review":
             self._review_size = (window.width, window.height)
         self._mode = mode
-        width, height = HOME_SIZE if mode == "home" else self._review_size
         try:
             screen = next((s for s in webview.screens
                            if s.x <= window.x + window.width / 2 < s.x + s.width), webview.screens[0])
+            share = (int(screen.width * REVIEW_WIDTH_SHARE),
+                     int(screen.height * REVIEW_HEIGHT_SHARE))
+            width, height = HOME_SIZE if mode == "home" else self._review_size or share
             width, height = min(width, screen.width), min(height, screen.height - 40)
             x = window.x + (window.width - width) // 2
             y = window.y + (window.height - height) // 2

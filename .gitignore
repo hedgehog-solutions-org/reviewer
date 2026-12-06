@@ -5,9 +5,8 @@ __pycache__/
 node_modules/
 /build/
 /dist/
+/test-results/
+/playwright-report/
 packaging/.venv/
 .idea/
 /docs/design/
-# Built from src/web/assets/scss and src/web/assets/ts by `make web` (npm run build).
-/src/web/assets/css/
-/src/web/assets/js/

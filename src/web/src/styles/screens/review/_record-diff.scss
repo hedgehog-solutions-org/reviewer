@@ -1,0 +1,70 @@
+@use "../../abstracts/variables" as *;
+
+.record-diff {
+  display: grid;
+  gap: 2px 8px;
+  align-items: baseline;
+  font-family: $font-text;
+  font-size: $text-md;
+
+  &--pair {
+    grid-template-columns: minmax(60px, max-content) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  &--description {
+    grid-template-columns: minmax(60px, 28%) minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  &--description &__label {
+    overflow-wrap: anywhere;
+  }
+
+  &--single {
+    grid-template-columns: minmax(60px, max-content) minmax(0, 1fr);
+  }
+
+  &__heading {
+    color: var(--muted);
+    font: $weight-semibold #{$text-xs} $font-ui;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+  }
+
+  &__absent {
+    color: var(--error-text);
+    text-transform: none;
+    font-style: italic;
+  }
+
+  &__label {
+    color: var(--faint);
+    font-size: $text-sm;
+    overflow-wrap: anywhere;
+  }
+
+  &__value {
+    min-width: 0;
+    padding: 0 4px;
+    border-radius: $radius-xs;
+    overflow-wrap: anywhere;
+
+    &--before#{&}--changed {
+      background: var(--guess);
+      color: var(--mark-text);
+    }
+
+    &--after#{&}--changed {
+      background: var(--ok);
+      color: var(--text);
+    }
+  }
+
+  &__empty {
+    color: var(--placeholder);
+  }
+
+  &__hint {
+    color: var(--muted);
+    font: italic #{$text-xs} $font-ui;
+  }
+}

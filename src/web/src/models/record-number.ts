@@ -1,0 +1,9 @@
+import type { Part } from '@domain/book';
+
+export default class RecordNumber {
+  static of(parts: readonly Part[], id: string): string | null {
+    const found = parts.flatMap((part) => part.records).find((record) => record.id === id);
+
+    return found?.no || null;
+  }
+}

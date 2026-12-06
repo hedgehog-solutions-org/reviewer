@@ -1,0 +1,139 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.repositories {
+  &__status {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: $text-md;
+
+    &--error {
+      @include refusal;
+    }
+  }
+
+  &__list {
+    margin: 0 0 14px;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    padding: 8px 10px;
+    border: 1px solid var(--card-line);
+    border-radius: $radius-lg;
+    background: var(--panel);
+
+    & + & {
+      margin-top: 6px;
+    }
+
+    &--added {
+      border-color: var(--notice-line);
+    }
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+  }
+
+  &__name {
+    font-weight: $weight-semibold;
+    font-size: $text-md;
+    overflow-wrap: anywhere;
+  }
+
+  &__tag {
+    padding: 0 6px;
+    border-radius: $radius-pill;
+    background: var(--chip);
+    color: var(--muted);
+    font-size: $text-xs;
+  }
+
+  &__address {
+    color: var(--muted);
+    font-size: $text-sm;
+    word-break: break-all;
+  }
+
+  &__check {
+    margin: 6px 0 0;
+    padding: 4px 8px;
+    border-radius: $radius-md;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+    font-size: $text-sm;
+  }
+
+  &__account,
+  &__confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  &__who {
+    flex: 1;
+    min-width: 0;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__question {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: $text-sm;
+  }
+
+  &__button {
+    padding: 3px 10px;
+    font-size: $text-sm;
+  }
+
+  &__error {
+    @include refusal;
+    margin: 6px 0 0;
+  }
+
+  &__notice {
+    margin: 6px 0 0;
+    padding: 4px 8px;
+    border-radius: $radius-md;
+    background: var(--notice);
+    border: 1px solid var(--notice-line);
+    font-size: $text-sm;
+  }
+
+  &__caption {
+    margin: 0 0 4px;
+    font-size: $text-sm;
+    font-weight: $weight-medium;
+  }
+
+  &__add-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+  }
+
+  &__add-error {
+    @include refusal;
+    margin: 8px 0 0;
+  }
+}

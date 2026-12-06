@@ -1,0 +1,166 @@
+"""The page's requests about one book's repository: what it has to push and to choose,
+pulling, pushing, undoing and resolving; and, for a local book, publishing it.
+
+    GET    /api/books/<id>/sync                     the SyncView; never asks the repository
+    POST   /api/books/<id>/sync/check               the SyncView, with what is new there counted (writes nothing)
+    POST   /api/books/<id>/pull                     the SyncView, with `pulled`
+    POST   /api/books/<id>/push                     the SyncView, with `pushed`; an error after the push
+           wrote the book (a pull first, a publication finished) also has `reread` and `pulledFirst`
+    POST   /api/books/<id>/sync/undo {record? | part? | description: true}
+    POST   /api/books/<id>/sync/resolve {record, keep}
+    POST   /api/books/<id>/sync/send-again {record | part | description: true}   an own rejected record, or a
+           change held as a rejected suggestion (a record's, a part's status, the description), marked to be
+           sent again unchanged
+    POST   /api/books/<id>/sync/remove {record}     an own rejected record taken out of the document: a
+           removal the next push sends
+    POST   /api/books/<id>/sync/unlink              a book its repository removed kept as a local one: the view
+    GET    /api/books/<id>/duplicates?repository=   {books}: the same archive file there
+    POST   /api/books/<id>/publish {repository, force?}   the SyncView, with `published` {id, finished}
+    POST   /api/books/<id>/publish/adopt {repository, book}   the same, linked to that book of it
+    GET    /api/books/<id>/records/<record>/history   {entries}: the record's history, oldest first
+    GET    /api/books/<id>/parts/<part>/history       {entries}: the history of the part's status
+    GET    /api/books/<id>/description/history        {entries}: the history of the book's description
+    GET    /api/books/<id>/log?before=<cursor>        {entries, next}: a page of the book's log, newest first;
+           an entry has the history entry's keys and `item`, `record`, `part`, `title`
+
+Signed in, a history is asked with the token (an author sees the changes of their own rejected
+record); each entry is the protocol's keys only, its `diff` lines {path, before?, after?}
+without any address.
+
+A repository's refusals are answered as repositories_api.py answers them; the app's own
+messages are fixed English (see api.py).
+"""
+from collections.abc import Callable
+
+from reviewer.application.publishing import NotNoted, NotValid
+from reviewer.application.syncing import Refused, Syncing
+from reviewer.interfaces.http.api import MALFORMED, NOT_FOUND, REFUSED, Json, Request, Response, error, refusal
+from reviewer.interfaces.http.repositories_api import FAILURES, failure
+
+ROUTES = {("GET", "sync"), ("POST", "sync/check"), ("POST", "pull"), ("POST", "push"), ("POST", "sync/undo"),
+          ("POST", "sync/resolve"), ("POST", "sync/send-again"), ("POST", "sync/remove"),
+          ("POST", "sync/unlink"), ("GET", "duplicates"),
+          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"), ("GET", "log")}
+HISTORY = "history"  # GET records/<record>/history, parts/<part>/history: the id is in the middle of the route
+HISTORY_ITEMS = ("records", "parts")
+
+
+class SyncApi:
+    def __init__(self, syncing: Syncing):
+        self._syncing = syncing
+
+    @staticmethod
+    def owns(parts: list[str]) -> bool:
+        return len(parts) >= 4 and parts[:2] == ["api", "books"] \
+            and ("/".join(parts[3:]) in {r for _, r in ROUTES} or SyncApi._history(parts))
+
+    def answer(self, method: str, request: Request) -> Response:
+        book, route = request.parts[2], "/".join(request.parts[3:])
+        if self._history(request.parts):
+            if method != "GET":
+                return error(404, NOT_FOUND)
+            route = HISTORY
+        elif (method, route) not in ROUTES:
+            return error(404, NOT_FOUND)
+        try:
+            action = self._action(book, route, request)
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        try:
+            return Json(200, action())
+        except Refused as problem:
+            return _written(problem, Json(409, {"error": problem.message, **problem.extra}))
+        except NotValid as problem:
+            return Json(422, {"error": problem.message, "problems": problem.problems})
+        except NotNoted as problem:
+            return Json(500, {"error": problem.message, "details": problem.details})
+        except FAILURES as problem:
+            return _written(problem, failure(problem))
+        except REFUSED as problem:
+            return _written(problem, refusal(problem))
+
+    def _action(self, book: str, route: str, request: Request) -> Callable[[], dict]:
+        """What the request asks for, its body read and checked first."""
+        syncing = self._syncing
+        if route == "sync":
+            return lambda: syncing.view(book)
+        if route == HISTORY:
+            item = request.parts[4]
+            if request.parts[3] == "records":
+                return lambda: syncing.history(book, record=item)
+            return lambda: syncing.history(book, part=item)
+        if route == "log":
+            before = request.param("before") or None
+            return lambda: syncing.log(book, before)
+        if route == "description/history":
+            return lambda: syncing.history(book, description=True)
+        if route == "sync/unlink":
+            return lambda: syncing.keep_local(book)
+        if route == "sync/check":
+            return lambda: syncing.check(book)
+        if route == "pull":
+            return lambda: syncing.pull(book)
+        if route == "push":
+            body = request.body()  # no body is {}: everything; else exactly {"only": [text, ...]}
+            only = body["only"] if body else None
+            if body and (list(body) != ["only"] or not isinstance(only, list) or not all(isinstance(key, str) for key in only)):
+                raise TypeError
+            return lambda: syncing.push(book, only)
+        if route == "duplicates":
+            repository = request.param("repository")
+            if not repository:
+                raise KeyError("repository")
+            return lambda: syncing.duplicates(book, repository)
+        body = request.body()
+        if route == "publish":
+            repository, force = body["repository"], body.get("force", False)
+            if not isinstance(repository, str) or not isinstance(force, bool):
+                raise TypeError
+            return lambda: syncing.publish(book, repository, force)
+        if route == "publish/adopt":
+            repository, adopted = body["repository"], body["book"]
+            if not isinstance(repository, str) or not isinstance(adopted, str):
+                raise TypeError
+            return lambda: syncing.adopt(book, repository, adopted)
+        if route == "sync/undo":
+            record, part = self._name(body, "record"), self._name(body, "part")
+            description = body.get("description", False)
+            if not isinstance(description, bool):
+                raise TypeError
+            return lambda: syncing.undo(book, record=record, part=part, description=description)
+        if route == "sync/send-again":
+            record, part = self._name(body, "record"), self._name(body, "part")
+            description = body.get("description", False)
+            if not isinstance(description, bool) or (record is None and part is None and not description):
+                raise TypeError
+            return lambda: syncing.send_again(book, record=record, part=part, description=description)
+        if route == "sync/remove":
+            record = body["record"]
+            if not isinstance(record, str):
+                raise TypeError
+            return lambda: syncing.remove_rejected(book, record)
+        record, keep = body["record"], body["keep"]
+        if not isinstance(record, str) or not isinstance(keep, str):
+            raise TypeError
+        return lambda: syncing.resolve(book, record, keep)
+
+    @staticmethod
+    def _history(parts: list[str]) -> bool:
+        return len(parts) == 6 and parts[:2] == ["api", "books"] and parts[3] in HISTORY_ITEMS and parts[5] == HISTORY
+
+    @staticmethod
+    def _name(body: dict, key: str) -> str | None:
+        value = body.get(key)
+        if value is not None and not isinstance(value, str):
+            raise TypeError
+        return value
+
+
+def _written(problem: Exception, answer: Json) -> Json:
+    """`answer` with what a push that failed once it had written the book says of it
+    (`written`: reread, and pulledFirst when it pulled first), for the page to read the book
+    again and say what that pull brought along with the error."""
+    written = getattr(problem, "written", None)
+    if isinstance(written, dict) and isinstance(answer.payload, dict):
+        return Json(answer.status, answer.payload | written)
+    return answer

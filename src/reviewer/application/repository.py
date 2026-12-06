@@ -1,0 +1,131 @@
+"""The port to a transcription repository: a server that keeps books, reviews each record,
+part status and description, and takes changes (applied, or suggestions), as the Genealogical
+Repository Protocol describes. infrastructure/http_repository.py speaks it over HTTPS; tests
+run it against tests/fake_repository.py.
+
+Every answer is the protocol's JSON as it comes (keys the app does not know are kept);
+the use cases pick out what they need. A session token is an argument of each call that
+needs one and is never kept by the port, so that no adapter can leak it from its state.
+"""
+from typing import Callable, Protocol
+
+
+class RepositoryError(Exception):
+    """A repository did not do what was asked.
+
+    `code` is the protocol's error code (`behind`, `unauthorized`, `invalid_document`, ...),
+    or one of the client's own: `unreachable` (no connection, DNS, timeout, TLS failure),
+    `not_a_repository` (an answer that is not the protocol's: HTML from some other site, a
+    body that is not JSON or has the wrong shape, a redirect), `too_large` (an answer over
+    25 MB) and `bad_answer` (an answer of the protocol's kind that cannot be used: a push's
+    without a whole `revision` or one result per input). `status` is the HTTP status, or None
+    when there was no answer. `message` is a plain English sentence: the repository's own for
+    a protocol error. `extra` is the rest of the repository's `error` object (`problems` of an
+    invalid document); for `book_removed` (410) exactly {"note": text or None}; for
+    `too_many_requests` (any 429) and `unavailable` (503) exactly {"retryAfter": the whole
+    seconds of Retry-After, at most a day, or 60}. `sent` is False only when the request surely
+    never reached the repository: the connection was refused, or the name not found. A request
+    that was sent and then got no answer, or an answer cut short, may have arrived.
+    """
+
+    def __init__(self, code: str, message: str, status: int | None = None, extra: dict | None = None,
+                 sent: bool = True):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.status = status
+        self.extra = extra or {}
+        self.sent = sent
+
+
+# What the client takes for a repository that did not answer as one: no answer (`unreachable`),
+# one that is not the protocol's, one too large to read. Whether a request reached it is not known.
+OUT_OF_REACH = ("unreachable", "not_a_repository", "too_large")
+
+
+def nothing_stored(problem: RepositoryError) -> bool:
+    """Whether a request that `problem` answered surely stored nothing: the repository refused it
+    with a 4xx of its own (a 429 included), said it is closed for a while (`503 unavailable`),
+    or the request never reached it. A 5xx of another kind, no answer, or an answer that cannot
+    be read may have come after the request was stored."""
+    if not problem.sent:
+        return True
+    if problem.status == 503 and problem.code == "unavailable":
+        return True
+    return problem.status is not None and 400 <= problem.status < 500 and problem.code not in OUT_OF_REACH
+
+
+class Repository(Protocol):
+    """One repository, by its address."""
+
+    def info(self) -> dict:
+        """`GET /v1`: {protocol, spec, name}."""
+
+    def search(self, query: dict, cursor: str | None) -> dict:
+        """`GET /v1/books`: {books: [BookSummary], next}. `query` holds any of q, archive,
+        fonds, inventory, file; empty values are not sent."""
+
+    def summary(self, book: str) -> dict:
+        """A book's BookSummary."""
+
+    def document(self, book: str) -> tuple[bytes, int]:
+        """The book as a document, its bytes exactly as served, and the revision it shows."""
+
+    def changes(self, book: str, since: int, token: str | None) -> dict:
+        """What changed after revision `since` (0: everything); with a valid token also the
+        caller's own suggestions."""
+
+    def book_records(self, book: str, review: str | None, part: str | None, cursor: str | None,
+                     token: str | None) -> dict:
+        """`GET /v1/books/{id}/records`: a page of the book's records, {revision, records:
+        [RecordEntry], next}, of one `review` and one `part` when given (None: every record but
+        the rejected ones, of every part). With a valid token a rejected record's content comes
+        to its author."""
+
+    def records(self, query: dict, cursor: str | None) -> dict:
+        """`GET /v1/records`, the record search: {hits: [RecordHit], next}. `query` holds `q`
+        and, to search one book, `book`; empty values are not sent."""
+
+    def history(self, book: str, record: str, token: str | None = None) -> dict:
+        """A record's history: {entries: [HistoryEntry]}, oldest first. With a valid token the
+        diffs of a rejected record come to its author."""
+
+    def part_history(self, book: str, part: str, token: str | None = None) -> dict:
+        """The history of a part's status: {entries: [HistoryEntry]}, oldest first."""
+
+    def description_history(self, book: str, token: str | None = None) -> dict:
+        """The history of the book's description: {entries: [HistoryEntry]}, oldest first."""
+
+    def log(self, book: str, before: str | None = None, token: str | None = None) -> dict:
+        """`GET /v1/books/{id}/log`: a page of every history entry of the book, {entries, next},
+        newest first; `before` is the `next` of the page before. With a valid token the diffs of
+        a rejected record come to its author."""
+
+    def request_code(self, email: str) -> None:
+        """Have a sign-in code mailed to `email`."""
+
+    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None) -> dict:
+        """Sign in: {token, expiresAt, account}. A first sign-in needs `name`, then `consent`;
+        without them the error is `name_required` or `consent_required`."""
+
+    def close_session(self, token: str) -> None:
+        ...
+
+    def account(self, token: str) -> dict:
+        """The caller's {id, name, role}."""
+
+    def publish(self, token: str, document: bytes) -> dict:
+        """Publish a document, sent as the file has it: {id, revision}."""
+
+    def push(self, token: str, book: str, inputs: list[dict]) -> dict:
+        """`POST /v1/books/{id}/changes` with {changes: inputs}: {revision, results}, one result
+        per input, each {applied: {version?}}, {suggestion: id}, {error: {code, message,
+        problems?}} or one the app does not know, carried as it comes. `bad_answer` when the
+        answer has no whole `revision` or not one result per input."""
+
+    def withdraw(self, token: str, suggestion: str) -> None:
+        ...
+
+
+RepositoryFactory = Callable[[str], Repository]
+"""Makes the Repository for an address."""

@@ -5,8 +5,89 @@ is the one in `src/reviewer/version.py`.
 
 ## [Unreleased]
 
+### Changed
+
+- The page is rewritten as a Preact app, bundled by Vite, with no change in what it does
+  or how it looks. Its sources are under `src/web/src`; the app carries the built page.
+
+### Fixed
+
+- Text you typed is no longer lost when the answer to an earlier save of the same value
+  arrives after you typed more, when you fold a part while an earlier save is under way,
+  or when a save is refused after you typed more.
+- Enter that confirms a word typed with an input method (composition) no longer ends the
+  edit.
+- After dismissing or adding a doubt mark, the caret stays in the value.
+- Moving to the next issue across books no longer skips a book when the book list's count
+  of its issues is out of date.
+- Typing into a book just opened, before its repository state arrives, no longer shows
+  the previous book's repository marks; Alt+N waits until the book's own state has
+  arrived.
+- **Undo**, **Keep mine**, **Take theirs**, **Send again** or **Remove** refused, or left
+  unanswered, after you closed the commit dialog is said at once, and shown again on its
+  card the next time the dialog opens.
+- The focus goes back to **Book details** when its form closes; **Move up** in the form
+  keeps the focus on the author moved; the book's log puts the focus in its list when it
+  opens.
+- **Find a book or a record…** asks afresh which books you already have each time it
+  opens; it kept an out-of-date list before.
+- When choosing a book in the list gets no answer from the app, the list shows the open
+  book again.
+- When **Publish** cannot check the repository for the same book because the app does not
+  answer, it says so as it asks you to confirm.
+- Text typed into one value is kept when the book is read again after another value's
+  save met a newer version of the file.
+- Dismissing a doubt mark that touches the one before it takes away the mark the caret is
+  in, and a dismiss the app refuses brings the mark's count back.
+- A book whose values are numbers, whose fields have a plain label, or whose records lack
+  scans opens, with those values shown as text, instead of saying the app is not
+  responding.
+- A settings file written by a newer version, with a theme this one does not know, opens
+  in the system theme instead of a blank window.
+- A tick, a value saved, or a sign-in asked for while the same book was read again, or
+  after another book was opened, is applied to the right book or not at all.
+- A refusal on the commit dialog that comes after it was opened again is shown on its card.
+
+## [1.1.0] - 2026-12-01
+
 ### Added
 
+- Working with transcription repositories, servers of the Genealogical Repository
+  Protocol. **Find a book or a record…** on the home screen searches one, its books by
+  title, place or description, or its records by a name (spellings match, «Сергій» finds
+  «Сергей»; forms of a name do not), and downloads a book into a folder, at a record when
+  found by one; a book already in a recent folder offers **Open**. **Settings** lists the
+  repositories, adds one by its address (shown beside its name) and signs in and out, by a
+  code sent by e-mail, a first sign-in asking for a name and consent. A repository reviews
+  a book item by item: each record, each part's Done and the description is not reviewed,
+  accepted or (a record) rejected. A book from a repository has, in the top bar, two numbers
+  (↓ what is new there, ↑ what you would send) and three icon buttons: the book's log, Pull
+  and Push; Alt+N goes to the next record not reviewed. What you wrote and no moderator
+  accepted yet goes in at once, anything else as a suggestion. **Push** opens a commit
+  dialog: every local change with a tick, so that you send only what you choose (a part's
+  Done only with its records), and says what became of each one sent
+  (rejected with the moderator's note, outdated), a moved record's place before and after,
+  the records and suggestions a moderator rejected with **Edit**, **Send again** and
+  **Remove**, conflicts side by side with **Keep mine** and **Take theirs**,
+  and **Undo**. Every record, part status and the description shows
+  a line (date, what was done, who wrote the text, with the address, which a click copies;
+  an amber edge marks your waiting suggestion), and its whole history opens in a dialog,
+  newest first, with what each change changed. The book's log, one click from the bar, lists
+  everything anyone did in the book, with a details pane and **Show in the book**. E-mail
+  addresses are shown beside names, to everyone, as in a public repository; the consent
+  sentence says so. A part's heading stays at the top while its records scroll.
+  **Book details** edits a book's details in a form, the first step of **Publish…**, which
+  sends a local book, warning of other transcripts of the same archive file and settling a
+  publication that was cut short. A book a moderator removed says so with the note, and
+  **Keep as a local book** keeps it. The Hedgehog Solutions Repository is built in. Only
+  transcripts are sent, never scans; what the app keeps of a repository is in
+  `.repository.json` beside the book, and sign-in sessions in `tokens.json`, readable only
+  by you. A book published or downloaded earlier is brought up to date by its first pull,
+  which changes nothing in its transcript; until then, opening it writes no file. The
+  manual has a new chapter, "Working with a repository".
+
+- A book's transcript may be named `<id>.json`, after its `id`, as documents in a
+  published collection are. `check_books.py` checks such a file under its name.
 - The app states the highest version of the Genealogical Document Spec it reads: `SPEC`
   in `src/reviewer/version.py`, shown beside the app's version on the home screen.
 - A transcript of a later major version of the spec is not opened and never changed. It
@@ -14,6 +95,11 @@ is the one in `src/reviewer/version.py`.
   other books of the folder work as usual. `check_books.py` reports it the same way.
 - A book with a missing or repeated record id is listed, greyed out, and is not opened:
   an edit could land on the wrong record.
+- The marking buttons are icons beside the issue arrows, with keys of their own: ⌘U (Ctrl+U
+  on Windows) marks the selected text as uncertain, ⌘G as a guess, ⌘R as unreadable
+  (Alt+Enter dismisses, as before). ⌘F pulls and ⌘K opens Push.
+- With no network connection, the top bar of a book from a repository says **Offline** in
+  place of the log, Pull and Push.
 
 ### Changed
 

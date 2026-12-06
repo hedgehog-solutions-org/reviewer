@@ -1,0 +1,194 @@
+import {
+  useRef, useState,
+} from 'preact/hooks';
+import type { Answer } from '@api/answer';
+import type { RepositoryRef, SignInRequest } from '@domain/repository';
+import { SignInNeed } from '@domain/sync';
+import useAliveRef from '@hooks/use-alive-ref';
+import { useTranslator } from '@i18n/provider';
+import {
+  type Asks, type FocusRequest, SignInField, SignInStep, checkSignIn, signInRequest,
+} from '@models/sign-in-model';
+import { useServices } from '../services';
+import reportBug from '../services/report-bug';
+import useRequest from '../services/use-request';
+import type { SignInForm } from './sign-in-form';
+import signInRefusal from './sign-in-refusal';
+import useAddressShown from './use-address-shown';
+
+const NOTHING_ASKED: Asks = { name: false, consent: false };
+
+const useSignInQuestion = (
+  repository: RepositoryRef,
+  finish: (signedIn: boolean) => void,
+): SignInForm => {
+  const { account } = useServices();
+  const i18n = useTranslator();
+
+  const codeRequest = useRequest((address: string, email: string) => (
+    account.requestCode(address, email)
+  ));
+
+  const signInRequestCall = useRequest((request: SignInRequest) => account.signIn(request));
+  const showAddress = useAddressShown(repository);
+  const [step, setStep] = useState(SignInStep.Email);
+  const [error, setError] = useState('');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [consent, setConsent] = useState(false);
+  const [asks, setAsks] = useState(NOTHING_ASKED);
+  const [focus, setFocus] = useState<FocusRequest>({ field: SignInField.Email, tick: 0 });
+  const inFlightRef = useRef(false);
+  const aliveRef = useAliveRef();
+
+  // WHY: unmounting comes a render after answering, and nothing may answer in between.
+  const end = (signedIn: boolean) => {
+    if (!aliveRef.current) {
+      return;
+    }
+
+    aliveRef.current = false;
+    finish(signedIn);
+  };
+
+  const busy = codeRequest.loading || signInRequestCall.loading;
+
+  const focusOn = (field: SignInField) => setFocus((was) => ({ field, tick: was.tick + 1 }));
+
+  const attempt = async <T>(
+    send: () => Promise<Answer<T> | null>,
+    firstSignIn = false,
+  ): Promise<Answer<T> | null> => {
+    inFlightRef.current = true;
+    setError('');
+
+    try {
+      const answer = await send();
+
+      if (!aliveRef.current) {
+        return null;
+      }
+
+      if (!answer) {
+        setError(i18n.t('notRespondingShort'));
+      } else if (!answer.ok && !(firstSignIn && answer.need)) {
+        setError(signInRefusal(answer, i18n));
+      }
+
+      return answer;
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
+
+  const sendCode = async () => {
+    if (inFlightRef.current) {
+      return;
+    }
+
+    if (!email.trim()) {
+      setStep(SignInStep.Email);
+      setAsks(NOTHING_ASKED);
+      focusOn(SignInField.Email);
+
+      return;
+    }
+
+    const answer = await attempt(() => codeRequest.run(repository.address, email.trim()));
+
+    if (!answer?.ok) {
+      return;
+    }
+
+    setCode('');
+    setStep(SignInStep.Code);
+    focusOn(SignInField.Code);
+  };
+
+  const signIn = async () => {
+    const typed = {
+      email, code, name, consent,
+    };
+
+    const problem = checkSignIn(typed, asks);
+
+    if (problem) {
+      if (problem.complaint) {
+        setError(i18n.t(problem.complaint));
+      }
+
+      focusOn(problem.field);
+
+      return;
+    }
+
+    const answer = await attempt(
+      () => signInRequestCall.run(signInRequest(repository.address, typed, asks)),
+      true,
+    );
+
+    if (!answer) {
+      return;
+    }
+
+    if (answer.ok) {
+      end(true);
+    } else if (answer.need === SignInNeed.Name) {
+      setAsks((was) => ({ ...was, name: true }));
+      focusOn(SignInField.Name);
+    } else if (answer.need === SignInNeed.Consent) {
+      setAsks((was) => ({ ...was, consent: true }));
+      focusOn(SignInField.Consent);
+    }
+  };
+
+  const submit = () => {
+    if (inFlightRef.current) {
+      return;
+    }
+
+    (step === SignInStep.Email ? sendCode() : signIn()).catch(reportBug);
+  };
+
+  const otherAddress = () => {
+    if (inFlightRef.current) {
+      return;
+    }
+
+    setCode('');
+    setError('');
+    setStep(SignInStep.Email);
+    setAsks(NOTHING_ASKED);
+    focusOn(SignInField.Email);
+  };
+
+  const cancel = () => end(false);
+
+  return {
+    repository,
+    showAddress,
+    step,
+    busy,
+    error,
+    email,
+    code,
+    name,
+    consent,
+    asksName: asks.name,
+    asksConsent: asks.consent,
+    focus,
+    setEmail,
+    setCode,
+    setName,
+    setConsent,
+    submit,
+    sendCode: () => {
+      sendCode().catch(reportBug);
+    },
+    otherAddress,
+    cancel,
+  };
+};
+
+export default useSignInQuestion;

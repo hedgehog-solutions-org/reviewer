@@ -1,0 +1,113 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.sign-in {
+  &__repository {
+    margin: 0 0 14px;
+    font-size: $text-md;
+  }
+
+  &__name {
+    font-weight: $weight-semibold;
+  }
+
+  &__address {
+    color: var(--muted);
+    font-size: $text-sm;
+    word-break: break-all;
+  }
+
+  &__step + &__step {
+    margin-top: 10px;
+  }
+
+  &__label {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  &__caption {
+    display: block;
+    margin-bottom: 3px;
+    font-size: $text-sm;
+    font-weight: $weight-medium;
+  }
+
+  &__input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+
+    &:read-only {
+      color: var(--muted);
+    }
+
+    &--code {
+      letter-spacing: .15em;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__hint {
+    margin: 2px 0 8px;
+    color: var(--muted);
+    font-size: $text-sm;
+  }
+
+  &__links {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 8px;
+  }
+
+  &__new-code {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--selected-edge);
+    font: #{$text-sm} $font-ui;
+    cursor: pointer;
+    text-decoration: underline;
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+  }
+
+  &__first {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  &__consent {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    font-size: $text-sm;
+  }
+
+  &__checkbox {
+    flex: none;
+    margin-top: 3px;
+  }
+
+  &__error {
+    margin: 8px 0 0;
+    padding: 6px 10px;
+    border-radius: $radius-md;
+    background: var(--error);
+    border: 1px solid var(--error-line);
+    color: var(--error-text);
+    font-size: $text-sm;
+  }
+
+  .dialog__buttons {
+    margin-top: 16px;
+  }
+}

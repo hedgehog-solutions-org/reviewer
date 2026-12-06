@@ -25,8 +25,7 @@ if [ ! -x "$BIN/python" ]; then
 fi
 "$BIN/python" -m pip install -q -r "$PKG/requirements.txt"
 
-# The page's style sheet (Sass) and script (TypeScript) are compiled; the app carries only
-# the result.
+# The page is built by Vite into build/web; the app carries only the result.
 npm ci --no-audit --no-fund --silent
 npm run --silent build
 

@@ -1,0 +1,49 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.home-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px 12px;
+  color: var(--muted);
+  font-size: $text-sm;
+
+  &__version {
+    @include no-select;
+    cursor: default;
+  }
+
+  &__gap {
+    flex: 1;
+  }
+
+  &__settings {
+    @include no-select;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border: 0;
+    border-radius: $radius-sm;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--control-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      background: var(--value-focus);
+    }
+  }
+
+  &__icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+}

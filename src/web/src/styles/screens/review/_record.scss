@@ -1,0 +1,188 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.record {
+  position: relative;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border: 1px solid var(--card-line);
+  border-left: 4px solid transparent;
+  border-radius: $radius-lg;
+
+  &--selected {
+    border-color: var(--selected-line);
+    border-left-color: var(--selected-edge);
+    background: var(--selected);
+  }
+
+  &--done {
+    background: var(--done);
+    border-color: var(--card-line);
+    color: var(--done-text);
+  }
+
+  &--done#{&}--selected {
+    border-left-color: var(--done-edge);
+  }
+
+  &__done {
+    @include no-select;
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--muted);
+    font-size: $text-sm;
+    cursor: pointer;
+  }
+
+  &__tick {
+    margin: 0;
+    cursor: pointer;
+  }
+
+  &--unreviewed {
+    border-left-style: dashed;
+    border-left-color: var(--notice-line);
+  }
+
+  &__edge {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    left: -4px;
+    width: 4px;
+    border-radius: $radius-lg 0 0 $radius-lg;
+    background: var(--edge-changed);
+
+    &--new {
+      background: var(--edge-new);
+    }
+
+    &--suggested {
+      background: var(--edge-suggested);
+    }
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__head {
+    display: flow-root;
+    color: var(--muted);
+    font-size: $text-sm;
+    margin-bottom: 2px;
+    padding-right: 70px;
+  }
+
+  &__written {
+    display: flex;
+    gap: 4px;
+    float: right;
+    max-width: 55%;
+    margin-left: 12px;
+    line-height: inherit;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__email {
+    @include line-email;
+  }
+
+  &__last {
+    @include ellipsis;
+    flex: 0 1 auto;
+    min-width: 0;
+    padding: 0;
+    line-height: inherit;
+    border: none;
+    background: none;
+    color: var(--faint);
+    font: #{$text-xs} $font-ui;
+    text-align: right;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--text);
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+
+  }
+
+  &__note {
+    margin: 2px 0 4px;
+    padding: 3px 8px;
+    border-left: 3px solid var(--error-line);
+    background: var(--error);
+    color: var(--text);
+    font-size: $text-sm;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__sync {
+    margin-left: 8px;
+    padding: 0 7px;
+    border: 1px solid transparent;
+    border-radius: $radius-pill;
+    font: $weight-semibold #{$text-xs} $font-ui;
+    line-height: 1.5;
+    white-space: nowrap;
+    vertical-align: 1px;
+    cursor: pointer;
+    @include change-tones;
+
+    &:hover {
+      filter: $hover-dim;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+  }
+
+  @each $tone in $change-tones {
+    &--selected#{&}--tone-#{$tone} {
+      border-left-color: change-tone-edge($tone);
+    }
+  }
+
+  &__line {
+    margin: 1px 0;
+
+    &--main {
+      font-size: $text-lg;
+      font-weight: $weight-medium;
+    }
+  }
+
+  &__label {
+    color: var(--faint);
+  }
+
+  &--done &__head,
+  &--done &__label {
+    color: var(--done-faint);
+  }
+
+  &--done &__last,
+  &--done &__email {
+    color: var(--faint);
+  }
+}

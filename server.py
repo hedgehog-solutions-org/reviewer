@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Reviewer in a browser, for development: python3 server.py [folder] [--port 8765] [--no-open].
+"""Reviewer in a browser, for development: python3 server.py [folder] [--port 8765] [--no-open]
+[--settings FILE].
 See src/reviewer/interfaces/cli/dev_server.py."""
 import sys
 from pathlib import Path

@@ -1,0 +1,194 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.book-log {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: min(1100px, 94vw);
+    max-width: 94vw;
+    height: 82vh;
+    color: var(--text);
+    font-size: $text-sm;
+    text-align: left;
+  }
+
+  &__head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+
+  &__title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__count {
+    flex: none;
+    color: var(--muted);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__close {
+    flex: none;
+    padding: 0 6px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--muted);
+    font-size: $text-lg;
+    line-height: 1.2;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--chip);
+      color: var(--text);
+    }
+  }
+
+  &__scroll {
+    flex: 2 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    border-top: 1px solid var(--card-line);
+    border-bottom: 1px solid var(--card-line);
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 10.5em 7em minmax(0, 1fr) minmax(0, 24em);
+    gap: 8px;
+    align-items: baseline;
+    padding: 3px 6px;
+    border-top: 1px solid var(--card-line);
+    cursor: default;
+
+    &:first-child {
+      border-top: none;
+    }
+
+    &:hover {
+      background: var(--chip);
+    }
+
+    &--selected,
+    &--selected:hover {
+      background: var(--info);
+      box-shadow: inset 2px 0 0 var(--info-line);
+    }
+
+    &--suggestion {
+      color: var(--muted);
+    }
+  }
+
+  &__when,
+  &__what,
+  &__about,
+  &__name {
+    @include ellipsis;
+    min-width: 0;
+  }
+
+  &__when {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__who {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    font-weight: $weight-semibold;
+  }
+
+  &__name {
+    flex: 0 1 auto;
+  }
+
+  &__email {
+    flex: none;
+    white-space: nowrap;
+    padding: 0 4px;
+    border: none;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-weight: normal;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--card-line);
+      color: var(--text);
+    }
+  }
+
+  &__end {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px;
+    color: var(--muted);
+
+    &[hidden] {
+      display: none;
+    }
+
+    &--error {
+      color: var(--error-text);
+    }
+  }
+
+  &__retry {
+    padding: 0 6px;
+    border: 1px solid var(--line);
+    border-radius: $radius-lg;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__pane {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-top: 8px;
+    overflow-y: auto;
+  }
+
+  &__line {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+  }
+
+  &__show {
+    margin-top: 8px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}

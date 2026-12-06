@@ -1,7 +1,7 @@
 """The page's API: which request does what, and how the domain's refusals are answered.
 
 Messages are English and fixed: the page translates them by their exact text
-(src/web/assets/ts/i18n), so a change here is a change there.
+(src/web/src/i18n), so a change here is a change there.
 
     GET    /api/state                     what is open, the settings, the recent folders
     POST   /api/open {path}               open a folder of books
@@ -14,13 +14,35 @@ Messages are English and fixed: the page translates them by their exact text
     PUT    /api/books/<id> {version, record, key, value}
     PUT    /api/books/<id>/status {version, part, status}
     PUT    /api/books/<id>/done {record, done}
+    GET    /api/books/<id>/details        the book's details for the form, its version, the credited
+                                          authors, and the validator's problems of the book as it is
+    PUT    /api/books/<id>/details {version, header, parts}   the details written, unless they give the
+                                          book a problem it did not have
     GET    /scans/<id>/<scan>             a scan of a book
+    /api/repositories...                  the repositories and signing in: repositories_api.py
+    GET    /api/repositories/books?repository=&q=&cursor=   searching a repository's books: the same
+    GET    /api/repositories/records?repository=&q=&cursor=   searching its records by name: the same
+    POST   /api/repositories/download {repository, book, folder, record?}   a book into a folder: the same
+    GET    /api/repositories/held?repository=&books=   which books are in a recent folder already: the same
+    POST   /api/repositories/open {repository, book, record?}   such a book opened there: the same
+    GET    /api/books/<id>/sync               a book's repository: what to push, what to choose
+    POST   /api/books/<id>/sync/check, /pull, /push, /sync/undo, /sync/resolve: sync_api.py
+    POST   /api/books/<id>/sync/send-again {record | part | description: true}   a reject contested: the same
+    POST   /api/books/<id>/sync/remove {record}   an own rejected record taken out: the same
+    POST   /api/books/<id>/sync/unlink        a book its repository removed kept as a local one: the same
+    GET    /api/books/<id>/duplicates?repository=   books of the same archive file: the same
+    POST   /api/books/<id>/publish {repository, force?}   a local book to a repository: the same
+    POST   /api/books/<id>/publish/adopt {repository, book}   linked to a book already there: the same
+    GET    /api/books/<id>/records/<record>/history   a record's history in its repository: the same
+    GET    /api/books/<id>/parts/<part>/history       a part status's history: the same
+    GET    /api/books/<id>/description/history        the description's history: the same
+    GET    /api/books/<id>/log?before=                a page of the book's log in its repository, newest first
 """
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from reviewer.application.library import Library
+from reviewer.application.library import DetailsInvalid, Library
 from reviewer.application.session import NO_FOLDER, Session
 from reviewer.domain.errors import Conflict, Invalid, Unsupported, Unusable
 from reviewer.domain.spec import SPEC_MAJOR
@@ -41,6 +63,7 @@ class File:
     body: bytes
     ctype: str
     cache: str
+    status: int = 200
 
 
 Response = Json | File
@@ -52,6 +75,9 @@ def error(status: int, message: str) -> Json:
 
 def refusal(problem: Exception) -> Json:
     """The answer to a request on a book that the domain refused."""
+    if isinstance(problem, DetailsInvalid):
+        # The validator's lines, as it says them: the page shows each beside the field it names.
+        return Json(422, {"error": str(problem), "problems": problem.problems})
     if isinstance(problem, KeyError):
         return error(404, "no such book")
     if isinstance(problem, Conflict):
@@ -70,15 +96,21 @@ def refusal(problem: Exception) -> Json:
     return error(500, "the book file is not a valid document")
 
 
-REFUSED = (KeyError, Conflict, Invalid, Unsupported, Unusable, ValueError, TypeError, AttributeError)
+REFUSED = (DetailsInvalid, KeyError, Conflict, Invalid, Unsupported, Unusable, ValueError, TypeError, AttributeError)
 
 
 class Request:
-    """A request's decoded path parts and its JSON body."""
+    """A request's decoded path parts, its query and its JSON body."""
 
-    def __init__(self, parts: list[str], read_body: Callable[[], object]):
+    def __init__(self, parts: list[str], read_body: Callable[[], object], query: dict[str, list[str]] | None = None):
         self.parts = parts
         self._read_body = read_body
+        self._query = query or {}
+
+    def param(self, name: str) -> str | None:
+        """The query's value of `name` (its first, if it is given twice), or None."""
+        values = self._query.get(name)
+        return values[0] if values else None
 
     def body(self) -> dict:
         """The request's JSON object; raises ValueError if it is not one."""
@@ -89,12 +121,18 @@ class Request:
 
 
 class Api:
-    def __init__(self, session: Session, lock: threading.Lock):
+    def __init__(self, session: Session, lock: threading.Lock, repositories=None, sync=None):
         self.session = session
+        self.repositories = repositories  # answers /api/repositories...: owns(parts), answer(method, request)
+        self.sync = sync  # answers a book's /sync, /pull and /push routes, as `repositories` does
         self.lock = lock  # one change at a time, also across a folder switch
 
     def get(self, request: Request) -> Response:
         parts = request.parts
+        if self._is_repositories(request):
+            return self.repositories.answer("GET", request)
+        if self._is_sync(request):
+            return self.sync.answer("GET", request)
         if parts == ["api", "state"]:
             return Json(200, self.session.state())
         library = self.session.library  # read once: a folder switch cannot split a request in two
@@ -104,6 +142,8 @@ class Api:
             return Json(200, library.list_books())
         if len(parts) == 3 and parts[:2] == ["api", "books"]:
             return self._refusing(lambda: self._book(library, parts[2]))
+        if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "details":
+            return self._refusing(lambda: Json(200, library.details(parts[2])))
         if len(parts) == 3 and parts[0] == "scans":
             scan = library.scan_path(parts[1], parts[2])
             if scan is not None:
@@ -111,6 +151,10 @@ class Api:
         return error(404, NOT_FOUND)
 
     def post(self, request: Request) -> Response:
+        if self._is_repositories(request):
+            return self.repositories.answer("POST", request)
+        if self._is_sync(request):
+            return self.sync.answer("POST", request)
         if request.parts == ["api", "close"]:
             with self.lock:
                 self.session.close()
@@ -131,6 +175,8 @@ class Api:
         return Json(200, self.session.state())
 
     def delete(self, request: Request) -> Response:
+        if self._is_repositories(request):
+            return self.repositories.answer("DELETE", request)
         if request.parts != ["api", "recent"]:
             return error(404, NOT_FOUND)
         try:
@@ -156,9 +202,17 @@ class Api:
             return self._put_done(library, parts[2], request)
         if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "status":
             return self._put_status(library, parts[2], request)
+        if len(parts) == 4 and parts[:2] == ["api", "books"] and parts[3] == "details":
+            return self._put_details(library, parts[2], request)
         if len(parts) != 3 or parts[:2] != ["api", "books"]:
             return error(404, NOT_FOUND)
         return self._put_value(library, parts[2], request)
+
+    def _is_repositories(self, request: Request) -> bool:
+        return self.repositories is not None and self.repositories.owns(request.parts)
+
+    def _is_sync(self, request: Request) -> bool:
+        return self.sync is not None and self.sync.owns(request.parts)
 
     @staticmethod
     def _needs_library(parts: list[str]) -> bool:
@@ -217,6 +271,17 @@ class Api:
         except (ValueError, KeyError, TypeError):
             return error(400, MALFORMED)
         return self._changing(lambda: {"version": library.set_status(book_id, version, part, status)})
+
+    def _put_details(self, library: Library, book_id: str, request: Request) -> Json:
+        try:
+            body = request.body()
+            version, header, parts = body["version"], body["header"], body["parts"]
+            if not isinstance(version, str) or not isinstance(header, dict) or not isinstance(parts, dict) \
+                    or not all(isinstance(part, dict) for part in parts.values()):
+                raise TypeError
+        except (ValueError, KeyError, TypeError):
+            return error(400, MALFORMED)
+        return self._changing(lambda: {"version": library.set_details(book_id, version, header, parts)})
 
     def _put_done(self, library: Library, book_id: str, request: Request) -> Json:
         try:

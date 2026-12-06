@@ -1,5 +1,6 @@
 """The preferences of the person using the app, kept after every change."""
 import copy
+import threading
 
 from reviewer.application.ports import PreferencesStore
 from reviewer.domain.preferences import Preferences
@@ -8,6 +9,7 @@ from reviewer.domain.preferences import Preferences
 class Settings:
     def __init__(self, store: PreferencesStore):
         self._store = store
+        self._lock = threading.RLock()  # a change and its save are one step, whoever asks
         self._preferences = Preferences.from_dict(store.load())
 
     @property
@@ -26,47 +28,69 @@ class Settings:
     def recent(self) -> list[str]:
         return self._preferences.recent
 
+    @property
+    def repositories(self) -> list[dict]:
+        """The repositories the person added, as {address, name}; not the built-in one."""
+        return [dict(r) for r in self._preferences.repositories]
+
+    def add_repository(self, address: str, name: str) -> None:
+        with self._lock:
+            self._preferences.add_repository(address, name)
+            self._save()
+
+    def remove_repository(self, address: str) -> None:
+        with self._lock:
+            self._preferences.remove_repository(address)
+            self._save()
+
     def update(self, theme=None, language=None, split=None) -> None:
         """Change the theme, the language, the split, or several; ValueError, and nothing
         changes, when none is given or any is wrong."""
-        if theme is None and language is None and split is None:
-            raise ValueError("nothing to change")
-        changed = copy.deepcopy(self._preferences)
-        if theme is not None:
-            changed.set_theme(theme)
-        if language is not None:
-            changed.set_language(language)
-        if split is not None:
-            changed.set_split(split)
-        self._preferences = changed
-        self._save()
+        with self._lock:
+            if theme is None and language is None and split is None:
+                raise ValueError("nothing to change")
+            changed = copy.deepcopy(self._preferences)
+            if theme is not None:
+                changed.set_theme(theme)
+            if language is not None:
+                changed.set_language(language)
+            if split is not None:
+                changed.set_split(split)
+            self._preferences = changed
+            self._save()
 
     def set_theme(self, theme: str) -> None:
-        self._preferences.set_theme(theme)
-        self._save()
+        with self._lock:
+            self._preferences.set_theme(theme)
+            self._save()
 
     def set_language(self, language: str) -> None:
-        self._preferences.set_language(language)
-        self._save()
+        with self._lock:
+            self._preferences.set_language(language)
+            self._save()
 
     def set_split(self, split: float) -> None:
-        self._preferences.set_split(split)
-        self._save()
+        with self._lock:
+            self._preferences.set_split(split)
+            self._save()
 
     def add_recent(self, folder: str) -> None:
-        self._preferences.add_recent(folder)
-        self._save()
+        with self._lock:
+            self._preferences.add_recent(folder)
+            self._save()
 
     def remove_recent(self, folder: str) -> None:
-        self._preferences.remove_recent(folder)
-        self._save()
+        with self._lock:
+            self._preferences.remove_recent(folder)
+            self._save()
 
     def position(self, folder: str) -> dict | None:
         return self._preferences.position(folder)
 
     def set_position(self, folder: str, book: str, record: str) -> None:
-        if self._preferences.set_position(folder, book, record):
-            self._save()
+        with self._lock:
+            if self._preferences.set_position(folder, book, record):
+                self._save()
 
     def _save(self) -> None:
         self._store.save(self._preferences.to_dict())

@@ -1,0 +1,191 @@
+import { fireEvent, screen, waitFor } from '@testing-library/preact';
+import type { ComponentChildren } from 'preact';
+import { describe, expect, it } from 'vitest';
+import type { BookEntry } from '@domain/book';
+import { DetailsProvider } from '@contexts/details';
+import { EditingProvider } from '@contexts/editing';
+import { IssuesProvider } from '@contexts/issues';
+import { SyncProvider } from '@contexts/sync';
+import Panel from '@pages/review/components/panel';
+import { reviewing } from '../../../../support/app-state';
+import { entry, onePart, payload } from '../../../../support/books';
+import { registers } from '../../../../support/registers';
+import fakeHttp, { type Route, ok } from '../../../../support/fake-http';
+import renderApp from '../../../../support/render-app';
+import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
+
+const WithIssues = ({ children }: { children: ComponentChildren }) => (
+  <EditingProvider>
+    <SyncProvider>
+      <DetailsProvider>
+        <IssuesProvider>{children}</IssuesProvider>
+      </DetailsProvider>
+    </SyncProvider>
+  </EditingProvider>
+);
+
+const BOOKS = [
+  entry('a', { title: 'Births', issues: 2 }),
+  entry('b', { title: 'Deaths', error: true }),
+  entry('c', { title: 'Marriages' }),
+];
+
+const mount = async (books: readonly BookEntry[] = BOOKS, more: Record<string, Route> = {}) => {
+  const http = fakeHttp({
+    'GET /api/books': ok(books),
+    'GET /api/books/a': ok(payload(registers())),
+    'GET /api/books/c': ok(payload(onePart('Marriages'), { done: ['d1', 'd2'] })),
+    ...more,
+  });
+
+  const ui = (
+    <ReviewProviders>
+      <WithIssues><Panel /></WithIssues>
+      <ReviewProbe />
+    </ReviewProviders>
+  );
+
+  const rendered = renderApp(ui, { http, state: reviewing() });
+  await screen.findByText('book: a at 0');
+
+  return { http, ...rendered };
+};
+
+const list = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Book' });
+const button = (name: string) => screen.getByRole('button', { name });
+
+describe('the panel', () => {
+  describe('the list of books', () => {
+    it('names each book of the folder, the open one chosen', async () => {
+      await mount();
+
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        'a — Births 1946 (0/3 done, 3 issues)',
+        'b — the transcript cannot be read',
+        'c — Marriages (0/3 done, 0 issues)',
+      ]);
+
+      expect(list().value).toBe('0');
+    });
+
+    it('the open book is said to have the issues its values hold now', async () => {
+      await mount([entry('a', { title: 'Births', issues: 7 })]);
+      expect(screen.getByRole('option')).toHaveTextContent('3 issues');
+    });
+
+    it('a book that cannot be read cannot be chosen', async () => {
+      await mount();
+      expect(screen.getByRole('option', { name: 'b — the transcript cannot be read' })).toBeDisabled();
+    });
+
+    it('choosing a book in the list opens it', async () => {
+      const { user } = await mount();
+      await user.selectOptions(list(), 'c — Marriages (0/3 done, 0 issues)');
+      expect(await screen.findByText('book: c at 2')).toBeInTheDocument();
+      expect(list().value).toBe('2');
+    });
+
+    it('a book chosen that does not open leaves the list on the open book', async () => {
+      const refused = { status: 422, payload: { error: 'Broken.' } };
+      const { user } = await mount(BOOKS, { 'GET /api/books/c': refused });
+      await user.selectOptions(list(), 'c — Marriages (0/3 done, 0 issues)');
+      await screen.findByText('notice: Cannot open c: Broken. (error)');
+      await waitFor(() => expect(list().value).toBe('0'));
+    });
+
+    it('the list waits while an action holds the transcript', async () => {
+      await mount();
+      press('lock');
+      await waitFor(() => expect(list()).toBeDisabled());
+    });
+  });
+
+  describe('the progress', () => {
+    it('says how many records of the open book are done', async () => {
+      await mount();
+      expect(screen.getByTitle('Records ticked as done in this book')).toHaveTextContent('0 / 3 done');
+    });
+
+    it('a book with every record done is shown complete', async () => {
+      const { user } = await mount();
+      await user.selectOptions(list(), 'c — Marriages (0/3 done, 0 issues)');
+      await screen.findByText('book: c at 2');
+      const progress = screen.getByTitle('Records ticked as done in this book');
+      expect(progress).toHaveTextContent('2 / 2 done');
+      expect(progress).toHaveClass('panel__progress--complete');
+    });
+
+    it('no progress is shown while no book is open', async () => {
+      const http = fakeHttp({ 'GET /api/books': ok([]) });
+
+      const ui = (
+        <ReviewProviders>
+          <WithIssues><Panel /></WithIssues>
+          <ReviewProbe />
+        </ReviewProviders>
+      );
+
+      const { container } = renderApp(ui, { http, state: reviewing() });
+      await screen.findByText('listed: yes');
+      expect(container.querySelector('.panel__progress')).not.toBeVisible();
+    });
+  });
+
+  describe('the issue buttons', () => {
+    it('previous and next issue can be pressed when a book of the folder has issues', async () => {
+      await mount();
+      expect(button('▲')).toBeEnabled();
+      expect(button('▼')).toBeEnabled();
+    });
+
+    it('previous and next issue wait when no readable book has an issue, the open one counted as it is now', async () => {
+      const books = [entry('a', { issues: 2 }), entry('b', { error: true, issues: 4 })];
+      await mount(books, { 'GET /api/books/a': ok(payload()) });
+      expect(button('▲')).toBeDisabled();
+      expect(button('▼')).toBeDisabled();
+    });
+
+    it('the marking buttons say what each does and its keys', async () => {
+      await mount();
+      expect(screen.getByTitle(/^Mark the selected text as uncertain \((⌘|Ctrl\+)U\)$/)).toBeInTheDocument();
+      expect(screen.getByTitle(/^Mark the selected text as a guess .* \((⌘|Ctrl\+)G\)$/)).toBeInTheDocument();
+      expect(screen.getByTitle(/^Insert \[unreadable\] .* \((⌘|Ctrl\+)R\)$/)).toBeInTheDocument();
+    });
+
+    it('dismiss and the marking buttons wait while no mark or text is chosen', async () => {
+      await mount();
+      expect(screen.getByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeDisabled();
+      expect(screen.getByTitle(/as uncertain/)).toBeDisabled();
+      expect(screen.getByTitle(/as a guess/)).toBeDisabled();
+      expect(screen.getByTitle(/Insert \[unreadable\]/)).toBeDisabled();
+    });
+
+    it('next issue selects the record of the next issue, and dismiss can act on its mark', async () => {
+      const { user } = await mount();
+      await user.click(button('▼'));
+      await user.click(button('▼'));
+      expect(await screen.findByText('record: r2')).toBeInTheDocument();
+      expect(screen.getByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeEnabled();
+    });
+
+    it('previous issue from before the first goes round to the last issue', async () => {
+      const { user } = await mount();
+      await user.click(button('▲'));
+      expect(await screen.findByText('record: r3')).toBeInTheDocument();
+    });
+
+    it('the dismiss button on an [unreadable] says to type over it and waits', async () => {
+      const { user } = await mount();
+      await user.click(button('▲'));
+      await screen.findByText('record: r3');
+      expect(screen.getByTitle('Type the reading over it, or delete it')).toBeDisabled();
+      expect(screen.queryByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeNull();
+    });
+
+    it('pressing a panel button leaves the focus and the selection where they were', async () => {
+      await mount();
+      expect(fireEvent.mouseDown(button('▼'))).toBe(false);
+      expect(fireEvent.mouseDown(list())).toBe(true);
+    });
+  });
+});

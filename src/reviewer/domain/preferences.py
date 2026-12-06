@@ -14,6 +14,9 @@ MAX_RECENT = 10
 DEFAULT_THEME = "system"
 DEFAULT_LANGUAGE = ""  # not chosen: the page follows the system's language
 DEFAULT_SPLIT = 0.5
+BUILT_IN_ADDRESS = "https://ged.hedgehogsolutions.org"
+BUILT_IN_NAME = "Hedgehog Solutions Repository"
+MAX_REPOSITORY_NAME = 100
 
 
 def is_place(place) -> bool:
@@ -29,6 +32,12 @@ def is_split(value) -> bool:
         and math.isfinite(value) and 0 < value < 1
 
 
+def is_repository(entry) -> bool:
+    """{"address": text, "name": text}: one repository the person added."""
+    return isinstance(entry, dict) and isinstance(entry.get("address"), str) and bool(entry["address"]) \
+        and isinstance(entry.get("name"), str) and bool(entry["name"])
+
+
 @dataclass
 class Preferences:
     theme: str = DEFAULT_THEME
@@ -36,6 +45,7 @@ class Preferences:
     split: float = DEFAULT_SPLIT  # the share of the review screen's width given to the scan
     recent: list[str] = field(default_factory=list)
     positions: dict[str, dict] = field(default_factory=dict)  # folder -> {"book": name, "record": id}
+    repositories: list[dict] = field(default_factory=list)  # {"address", "name"}: the added ones only
 
     @classmethod
     def from_dict(cls, data) -> "Preferences":
@@ -60,12 +70,18 @@ class Preferences:
             for folder, place in positions.items():
                 if folder in preferences.recent and is_place(place):
                     preferences.positions[folder] = {"book": place["book"], "record": place["record"]}
+        repositories = data.get("repositories")
+        if isinstance(repositories, list):
+            for entry in repositories:
+                if is_repository(entry) and entry["address"] not in [r["address"] for r in preferences.repositories]:
+                    preferences.repositories.append({"address": entry["address"], "name": entry["name"]})
         return preferences
 
     def to_dict(self) -> dict:
         self._forget_positions_of_gone_folders()
         return {"theme": self.theme, "language": self.language, "split": self.split,
-                "recent": self.recent, "positions": self.positions}
+                "recent": self.recent, "positions": self.positions,
+                "repositories": self.repositories}
 
     def set_theme(self, theme: str) -> None:
         if theme not in THEMES:
@@ -103,6 +119,16 @@ class Preferences:
             return False
         self.positions[folder] = {"book": book, "record": record}
         return True
+
+    def add_repository(self, address: str, name: str) -> None:
+        if not is_repository({"address": address, "name": name}):
+            raise ValueError("a repository needs an address and a name")
+        if any(r["address"] == address for r in self.repositories):
+            raise ValueError("that repository is already in the list")
+        self.repositories.append({"address": address, "name": name})
+
+    def remove_repository(self, address: str) -> None:
+        self.repositories = [r for r in self.repositories if r["address"] != address]
 
     def _forget_positions_of_gone_folders(self) -> None:
         self.positions = {f: p for f, p in self.positions.items() if f in self.recent}

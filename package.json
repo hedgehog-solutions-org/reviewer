@@ -2,24 +2,37 @@
   "name": "reviewer",
   "private": true,
   "type": "module",
-  "description": "Development tasks for the Reviewer app's page: building its style sheet (Sass) and script (TypeScript), lint and tests. The app itself has no JavaScript dependencies.",
+  "description": "The Reviewer app's page: a Preact app bundled by Vite into build/web, tested with Vitest and, in WebKit, with Playwright.",
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
   "scripts": {
-    "build": "npm run build:css && npm run build:ts",
-    "build:css": "sass --no-source-map src/web/assets/scss/main.scss src/web/assets/css/main.css",
-    "build:ts": "tsc -p tsconfig.json",
-    "watch:css": "sass --no-source-map --watch src/web/assets/scss/main.scss src/web/assets/css/main.css",
-    "watch:ts": "tsc -p tsconfig.json --watch",
-    "lint": "tsc -p tsconfig.test.json --noEmit && eslint .",
-    "test": "rm -rf build/test && tsc -p tsconfig.test.json && node --test 'build/test/tests/*.test.js'"
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run",
+    "lint": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.e2e.json --noEmit && eslint .",
+    "e2e": "npm run build && playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
+    "@playwright/test": "^1.65.2",
+    "@preact/preset-vite": "^2.10.6",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/preact": "^3.2.6",
+    "@testing-library/user-event": "^14.6.14",
     "@types/node": "^22.20.7",
     "eslint": "^9.0.0",
     "eslint-config-airbnb-extended": "^3.3.0",
     "globals": "^15.0.0",
+    "jsdom": "^29.1.1",
     "sass": "^1.108.2",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "preact": "^11.2.0",
+    "zod": "^4.6.7"
   }
 }

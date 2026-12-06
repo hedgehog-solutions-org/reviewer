@@ -16,10 +16,8 @@ QT = ["PySide6.QtCore", "PySide6.QtGui", "PySide6.QtNetwork", "PySide6.QtWidgets
 a = Analysis(
     ["../app.py"],
     pathex=["../src"],
-    # The page and what it loads: the built style sheet and script, fonts, pictures. The
-    # sources they are built from (assets/scss, assets/ts) stay out.
-    datas=[("../src/web/index.html", "web")]
-          + [(f"../src/web/assets/{kind}", f"web/assets/{kind}") for kind in ("css", "js", "fonts", "img")],
+    # The page as Vite built it (npm run build): index.html and assets/. Its sources stay out.
+    datas=[("../build/web", "web")],
     hiddenimports=QT if sys.platform.startswith("linux") else [],
     excludes=["tkinter", "reviewer.interfaces.cli"],
 )

@@ -45,7 +45,8 @@ jobs:
       - name: Tests
         run: |
           npm ci --no-audit --no-fund
-          PYTHONPATH=src python -m unittest discover -s tests
+          npm run build
+          REVIEWER_REQUIRE_BUILD=1 PYTHONPATH=src python -m unittest discover -s tests
           npm test
 
   build:

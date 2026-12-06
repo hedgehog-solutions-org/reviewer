@@ -1,0 +1,65 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.settings {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: $settings-width;
+    max-height: calc(100vh - 40px);
+  }
+
+  &__body {
+    position: relative;
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0 -22px;
+    padding: 0 22px;
+    overflow-y: auto;
+    border-bottom: 1px solid var(--card-line);
+  }
+
+  &__section {
+    padding: 12px 0 14px;
+
+    & + & {
+      border-top: 1px solid var(--card-line);
+    }
+  }
+
+  &__heading {
+    @include no-select;
+    cursor: default;
+    margin: 0 0 8px;
+    color: var(--muted);
+    font: $weight-semibold #{$text-xs} $font-ui;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  &__field {
+    @include no-select;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: $text-md;
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__select {
+    flex: none;
+    min-width: 160px;
+    padding: 4px 6px;
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+  }
+
+  &__buttons {
+    flex: none;
+    margin-top: 14px;
+  }
+}

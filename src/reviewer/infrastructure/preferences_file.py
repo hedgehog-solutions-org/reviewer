@@ -30,7 +30,6 @@ class PreferencesFile:
     def save(self, data: dict) -> None:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            replace_text(self.path, json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                         self.path.with_name(self.path.name + ".tmp"))
+            replace_text(self.path, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
         except OSError:
             pass

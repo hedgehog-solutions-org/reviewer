@@ -1,0 +1,40 @@
+@use "../abstracts/variables" as *;
+
+$banner-time: .2s;
+
+.banner {
+  flex: none;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  background: var(--notice);
+  font-size: $text-sm;
+  transition:
+    height $banner-time ease-out,
+    opacity $banner-time ease-out,
+    visibility 0s linear $banner-time;
+
+  &--shown {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  &--error {
+    background: var(--error);
+  }
+
+  &__text {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--notice-line);
+  }
+
+  &--error &__text {
+    border-color: var(--error-line);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}

@@ -1,0 +1,190 @@
+import type { RefObject } from 'preact';
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useEditing } from '@contexts/editing';
+import { type Issues, useIssues } from '@contexts/issues';
+import Direction from '@domain/direction';
+import { MarkKind } from '@domain/marked-text';
+import ModKey from '@platform/mod-key';
+import type { ScanCommands } from './scan-commands';
+import useNotReviewed from './use-not-reviewed';
+import useRepositoryBar from './use-repository-bar';
+
+export enum Keys {
+  Own = 'own',
+  Scan = 'scan',
+  Review = 'review',
+  Alt = 'alt',
+}
+
+interface RepositoryCommands {
+  pull(): void;
+  push(): void;
+  notReviewed(): void;
+}
+
+interface Commands {
+  readonly issues: Issues;
+  readonly scan: ScanCommands | null;
+  readonly repository: RepositoryCommands;
+}
+
+type Run = (commands: Commands, event: KeyboardEvent) => void;
+
+export interface Shortcut {
+  readonly keys: Keys;
+  readonly name: string;
+  matches(event: KeyboardEvent, commands: Commands): boolean;
+  readonly run: Run;
+}
+
+const ZOOM_OUT = 0.8;
+const ZOOM_IN = 1.25;
+
+const code = (wanted: string) => (event: KeyboardEvent) => event.code === wanted;
+
+const unshifted = (wanted: string) => (event: KeyboardEvent) => (
+  event.code === wanted && !event.shiftKey
+);
+
+// WHY: by the character first, so that + and - work where a layout puts them on other keys.
+const zoomOut = (event: KeyboardEvent) => (
+  ['-', '_'].includes(event.key) || ['NumpadSubtract', 'Minus'].includes(event.code)
+);
+
+const zoomIn = (event: KeyboardEvent) => (
+  ['+', '='].includes(event.key) || ['NumpadAdd', 'Equal'].includes(event.code)
+);
+
+const fit = (event: KeyboardEvent) => ['Digit0', 'Numpad0'].includes(event.code);
+
+const digit = (event: KeyboardEvent): number => {
+  const found = /^Digit([1-9])$/.exec(event.code);
+
+  return found ? Number(found[1]) - 1 : -1;
+};
+
+const markAs = (kind: MarkKind): Run => ({ issues }) => issues.mark(kind);
+const step = (direction: Direction): Run => ({ scan }) => scan?.step(direction);
+const zoom = (factor: number): Run => ({ scan }) => scan?.zoomBy(factor);
+const gotoIssue = (direction: Direction): Run => ({ issues }) => issues.goto(direction);
+
+export const SHORTCUTS: readonly Shortcut[] = [
+  {
+    keys: Keys.Own, name: 'D', matches: code('KeyD'), run: ({ issues }) => issues.dismiss(),
+  },
+  {
+    keys: Keys.Own, name: 'U', matches: code('KeyU'), run: markAs(MarkKind.Uncertain),
+  },
+  {
+    keys: Keys.Own, name: 'G', matches: code('KeyG'), run: markAs(MarkKind.Guess),
+  },
+  {
+    keys: Keys.Own, name: 'R', matches: code('KeyR'), run: markAs(MarkKind.Unreadable),
+  },
+  {
+    keys: Keys.Own, name: 'K', matches: code('KeyK'), run: ({ repository }) => repository.push(),
+  },
+  {
+    keys: Keys.Own, name: 'F', matches: code('KeyF'), run: ({ repository }) => repository.pull(),
+  },
+  {
+    keys: Keys.Scan, name: '←', matches: unshifted('ArrowLeft'), run: step(Direction.Back),
+  },
+  {
+    keys: Keys.Scan, name: '→', matches: unshifted('ArrowRight'), run: step(Direction.Forward),
+  },
+  {
+    keys: Keys.Scan, name: '-', matches: zoomOut, run: zoom(ZOOM_OUT),
+  },
+  {
+    keys: Keys.Scan, name: '+', matches: zoomIn, run: zoom(ZOOM_IN),
+  },
+  {
+    keys: Keys.Scan, name: '0', matches: fit, run: ({ scan }) => scan?.fitShown(),
+  },
+  {
+    keys: Keys.Review,
+    name: 'F7',
+    matches: (event) => event.key === 'F7',
+    run: ({ issues }, event) => issues.goto(event.shiftKey ? Direction.Back : Direction.Forward),
+  },
+  {
+    keys: Keys.Alt, name: '↓', matches: code('ArrowDown'), run: gotoIssue(Direction.Forward),
+  },
+  {
+    keys: Keys.Alt, name: '↑', matches: code('ArrowUp'), run: gotoIssue(Direction.Back),
+  },
+  {
+    keys: Keys.Alt,
+    name: 'N',
+    matches: code('KeyN'),
+    run: ({ repository }) => repository.notReviewed(),
+  },
+  {
+    keys: Keys.Alt,
+    name: '1-9',
+    matches: (event, { scan }) => scan?.has(digit(event)) ?? false,
+    run: ({ scan }, event) => scan?.show(digit(event)),
+  },
+];
+
+const scanHeld = (event: KeyboardEvent): boolean => (
+  (event.ctrlKey || event.metaKey) && !event.altKey
+);
+
+const HELD: Readonly<Record<Keys, (event: KeyboardEvent) => boolean>> = {
+  [Keys.Own]: (event) => ModKey.held(event),
+  [Keys.Scan]: scanHeld,
+  [Keys.Review]: (event) => !scanHeld(event),
+  [Keys.Alt]: (event) => event.altKey && !event.metaKey && !event.ctrlKey,
+};
+
+export const press = (event: KeyboardEvent, commands: Commands): void => {
+  const found = SHORTCUTS.find((shortcut) => (
+    HELD[shortcut.keys](event) && shortcut.matches(event, commands)
+  ));
+
+  if (!found) {
+    return;
+  }
+
+  event.preventDefault();
+
+  // WHY: a held key repeats a scan step or a zoom, but must not dismiss issue after issue.
+  if (!event.repeat || found.keys === Keys.Scan) {
+    found.run(commands, event);
+  }
+};
+
+const useShortcuts = (scanRef: RefObject<ScanCommands | null>): void => {
+  const issues = useIssues();
+  const { leaving } = useEditing();
+  const { pull, push } = useRepositoryBar();
+  const notReviewed = useNotReviewed();
+  const issuesRef = useRef(issues);
+  const repositoryRef = useRef<RepositoryCommands>({ pull, push, notReviewed });
+
+  useLayoutEffect(() => {
+    issuesRef.current = issues;
+    repositoryRef.current = { pull, push, notReviewed };
+  });
+
+  useLayoutEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (leaving()) {
+        return;
+      }
+
+      press(event, {
+        issues: issuesRef.current, scan: scanRef.current, repository: repositoryRef.current,
+      });
+    };
+
+    // WHY: heard before anything else, so they work wherever the caret is; a dialog stops keys.
+    document.addEventListener('keydown', onKeyDown, true);
+
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [scanRef, leaving]);
+};
+
+export default useShortcuts;
