@@ -457,6 +457,14 @@ class SyncState:
     def waits_for_rebase(self) -> bool:
         return self.rebase or self.reviews_not_known()
 
+    def lines_stale(self) -> bool:
+        """Whether any record, rejected record, part status or the description has a last line
+        and no `written` one: taken before the repository said who wrote an item's text, and not
+        brought since (a pull brings only what changed). The next pull asks for everything."""
+        items = [self.description, *self.statuses.values(), *(b.review for b in self.records.values()),
+                 *self.rejected.values()]
+        return any(item.last is not None and item.written is None for item in items)
+
     def status_review(self, part_id: str) -> ItemReview:
         """The review of a part's status; a part the state has none for is `accepted`, unless
         the state waits for its rebase: then it is not known yet."""

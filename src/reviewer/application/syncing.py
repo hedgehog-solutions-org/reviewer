@@ -570,10 +570,12 @@ class Syncing:
         """Pull the book as `read` has it, and write what the pull makes: the document, then the
         state. None when the repository says the book was removed (the state says so then).
         A state of format 1 is rebased: only signed in (SignInNeeded), with everything
-        (`since` 0). Own rejected records whose text this copy lacks are asked for first."""
+        (`since` 0). A state whose lines are stale (`lines_stale`) asks for everything too, signed
+        in or not, so that every item's lines are taken. Own rejected records whose text this copy
+        lacks are asked for first."""
         if state.rebase and self._accounts.token(state.repository) is None:
             raise SignInNeeded(state.repository)
-        since = 0 if state.rebase else state.revision
+        since = 0 if state.rebase or state.lines_stale() else state.revision
         try:
             answer, account = self._ask(state, lambda r, t: r.changes(state.book, since, t))
         except RepositoryError as problem:

@@ -35,6 +35,9 @@ HELD = {
 # any change of the item is taken for it, so changing it further does not send it.
 HELD_TEXT_UNKNOWN = "this suggestion was rejected: send it again, or undo it"
 HELD_CODES = {sentence: code for code, sentence in HELD.items()}
+# The actions of a last line that say who wrote the item's text, as its `written` line would. Not
+# `approved`: its line names the moderator, and the text is the suggestion's author's.
+WRITING_ACTIONS = ("created", "changed", "removed")
 
 
 def local_view(library: Library, book_id: str) -> dict:
@@ -200,8 +203,15 @@ def _last(state: SyncState) -> dict:
 
 def _written(state: SyncState) -> dict:
     """Each item's `written` line (who wrote its text), shaped as `_last`'s. A state from before
-    the line has none on an item no pull has brought since: its last line stands in for it."""
-    return _lines(state, lambda r: r.written or r.last)
+    the line has none on an item no pull has brought since (the next pull asks for everything):
+    its last line stands in for it only when it says who wrote the text (one of WRITING_ACTIONS);
+    an item whose last line is a moderator's (an accept, an approval, a reject) has none."""
+    return _lines(state, lambda r: r.written or _writing(r.last))
+
+
+def _writing(last: dict | None) -> dict | None:
+    """`last` when it says who wrote the text (one of WRITING_ACTIONS), else None."""
+    return last if last is not None and last.get("action") in WRITING_ACTIONS else None
 
 
 def _lines(state: SyncState, line) -> dict:

@@ -328,6 +328,25 @@ class StateRulesTest(unittest.TestCase):
         built = SyncState("https://repo.example.org", "b1", 1, {}, copy.deepcopy(STATE["parts"]))
         self.assertIs(built.to_dict()["rebase"], True)  # its description's review is not known
 
+    def test_lines_are_stale_while_any_item_has_a_last_line_and_no_written_one(self):
+        line = {"at": "2026-11-27T12:00:00.000Z", "by": "Olena", "action": "created"}
+        rejected = {R3: {"part": "births", "position": 3000, "version": 2, "note": "No.", "author": None,
+                         "last": line | {"action": "rejected"}, "written": line, "content": None}}
+        fresh = copy.deepcopy(STATE) | {"rejected": rejected}
+        for item in [*fresh["records"].values(), *fresh["statuses"].values(), fresh["description"]]:
+            item["written"] = copy.deepcopy(line)
+        self.assertTrue(SyncState.from_dict(STATE).lines_stale())  # taken before the written line was kept
+        self.assertFalse(SyncState.from_dict(fresh).lines_stale())
+        stale = [("records", R1), ("records", R2), ("statuses", "births"), ("rejected", R3), ("description", None)]
+        for key, item_id in stale:
+            with self.subTest(item=(key, item_id)):
+                data = copy.deepcopy(fresh)
+                (data[key][item_id] if item_id else data[key]).pop("written")
+                self.assertTrue(SyncState.from_dict(data).lines_stale())
+        data = copy.deepcopy(fresh)
+        data["rejected"][R3] |= {"last": None, "written": None}  # no line at all: nothing a pull would bring
+        self.assertFalse(SyncState.from_dict(data).lines_stale())
+
     def test_with_a_review_not_known_a_part_without_a_status_entry_is_not_known(self):
         state = SyncState.from_dict(STATE)
         state.statuses = {}

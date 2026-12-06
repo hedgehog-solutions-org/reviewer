@@ -5,6 +5,13 @@ is the one in `src/reviewer/version.py`.
 
 ## [Unreleased]
 
+### Fixed
+
+- The line on a record, a part's status and the description of a book downloaded before the
+  line named who wrote the text no longer names the moderator who accepted or approved it
+  («accepted · …»): until the next pull such an item shows a line only when its last action
+  wrote the text, and the next pull, signed in or not, takes every item's line again.
+
 ## [1.2.0] - 2026-12-06
 
 ### Added

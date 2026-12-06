@@ -687,6 +687,59 @@ class SentTest(PullCase):
         self.assertEqual(self.pull(answer(suggestions=[])).state.unconfirmed, [])
 
 
+class StaleLinesTest(PullCase):
+    """A state taken before the written line was kept (`lines_stale`) pulls everything (`since` 0)
+    without being a rebase: what did not change since its revision is taken as it is, its lines
+    with it, and the local work, conflicts and the pull's counts are as an incremental pull's."""
+
+    WRITTEN = {"at": "2026-11-27T12:00:00.000Z", "by": "Olena", "email": "olena@example.org", "action": "created"}
+
+    def setUp(self):
+        super().setUp()
+        self.state = state_of(conflicts=[R1])
+        self.assertTrue(self.state.lines_stale())
+        births(self.book)[0]["no"] = "8"  # the conflict's local side
+        births(self.book)[1]["no"] = "9"  # an own waiting record's change
+        births(self.book).append(record(ADD_A, "Додано тут"))
+        self.book["parts"][0]["status"] = "done"
+        self.book["title"] = "Моя назва"
+
+    def everything(self, **keys) -> dict:
+        """`since` 0 of a book that has not changed since the state's revision."""
+        written = self.WRITTEN
+        records = [row(R1, 1024, 1, content_of(R1), last=STATE["records"][R1]["last"], written=written),
+                   row(R2, 2048, 1, content_of(R2), review="waiting", author=OLENA_REF,
+                       last=STATE["records"][R2]["last"], written=written)]
+        return answer(37, records, header=copy.deepcopy(STATE["header"]),
+                      parts=[part_entry(STATE["parts"][0], last=STATE["statuses"]["births"]["last"], written=written)],
+                      description=copy.deepcopy(DESCRIPTION) | {"written": written}) | keys
+
+    def test_the_lines_are_taken_and_nothing_else_changes(self):
+        before = [(c.kind, c.record or c.part, c.state, c.goes) for c in local_changes(self.book, self.state, OLENA)]
+        for signed_in, keys in ((False, {}), (True, {"suggestions": [{"id": "s1", "kind": "edit", "record": R1,
+                                                                      "status": "waiting"}]})):
+            with self.subTest(signed_in=signed_in):
+                pulled = self.pull(self.everything(**keys), signed_in=signed_in)
+                self.assertEqual(pulled.book, self.book)
+                self.assertEqual((pulled.conflicts, pulled.updated, pulled.accepted, pulled.rejected, pulled.status_reset,
+                                  pulled.kept, pulled.superseded), ([R1], 0, 0, [], [], {"header": [], "parts": []}, 0))
+                state = pulled.state
+                self.assertFalse(state.lines_stale())
+                self.assertFalse(state.rebase)
+                self.assertEqual([b.review.written for b in state.records.values()] + [state.statuses["births"].written,
+                                                                                    state.description.written],
+                                 [self.WRITTEN] * 4)
+                self.assertEqual(state.records[R1].review.last, STATE["records"][R1]["last"])
+                self.assertEqual(state.records[R2].review, ItemReview("waiting", OLENA_REF, STATE["records"][R2]["last"],
+                                                                      None, self.WRITTEN))
+                self.assertEqual((state.suggestions, state.unconfirmed, state.account), (self.state.suggestions, [], OLENA))
+                self.assertEqual([(c.kind, c.record or c.part, c.state, c.goes) for c in self.changes(pulled)], before)
+                expected = copy.deepcopy(self.state.to_dict())
+                for item in [*expected["records"].values(), *expected["statuses"].values(), expected["description"]]:
+                    item["written"] = self.WRITTEN
+                self.assertEqual(state.to_dict(), expected)
+
+
 class RebaseTest(PullCase):
     """A state read from a file of format 1: the first signed-in pull asks for everything and
     takes the review states and last lines without touching local work."""

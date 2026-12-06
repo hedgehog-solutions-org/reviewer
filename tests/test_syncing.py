@@ -233,19 +233,27 @@ class ViewTest(SyncCase):
         self.assertEqual(view["written"]["description"]["email"], "seed@fake.invalid")
         self.assertEqual(view["written"]["parts"]["births"]["action"], "created")
 
-    def test_a_state_from_before_the_written_line_shows_the_last_line(self):
-        # Downloaded before `written` was kept: an item a pull has not brought again has none.
+    def test_a_state_from_before_the_written_line_shows_a_last_line_only_of_who_wrote_the_text(self):
+        # Downloaded before `written` was kept: an item a pull has not brought again has none. Its
+        # last line stands in only when it says who wrote the text, never a moderator's accept or approval.
         path = self.folder / ".repository.json"
         data = json.loads(path.read_text(encoding="utf-8"))
         for item in [*data["records"].values(), *data["statuses"].values(), data["description"]]:
             item.pop("written", None)
-        path.write_text(dump(data), encoding="utf-8")
-        state = self.state()
-        view = self.syncing.view("0")
-        self.assertIsNone(state.records[R1].review.written)
-        self.assertEqual(view["written"], {
-            "records": {R1: state.records[R1].review.last, R2: state.records[R2].review.last},
-            "parts": {"births": state.statuses["births"].last}, "description": state.description.last})
+        shown = {"created": True, "changed": True, "removed": True, "approved": False, "accepted": False, "rejected": False,
+                 "x-later": False}
+        for action, stands_in in shown.items():
+            with self.subTest(action=action):
+                data["records"][R1]["last"]["action"] = action
+                path.write_text(dump(data), encoding="utf-8")
+                state = self.state()
+                view = self.syncing.view("0")
+                self.assertIsNone(state.records[R1].review.written)
+                found = {R1: state.records[R1].review.last} if stands_in else {}
+                self.assertEqual(view["written"], {
+                    "records": found | {R2: state.records[R2].review.last},
+                    "parts": {"births": state.statuses["births"].last}, "description": state.description.last})
+                self.assertEqual(view["last"]["records"][R1]["action"], action)
 
     def test_the_view_never_asks_the_repository(self):
         self.sign_in()
@@ -2804,6 +2812,55 @@ class RebaseTest(SyncCase):
         view = self.syncing.push("0")
         self.assertEqual((view["rebasing"], view["pushed"]["sent"]), (False, 1))
         self.assertEqual([s.kind for s in self.waiting()], ["edit"])
+
+
+class StaleLinesTest(SyncCase):
+    """A state taken before the written line was kept, whose records a moderator accepted since:
+    no incremental pull brings their lines again, so its next pull asks for everything (`since`
+    0), signed in or not, and takes them without touching local work."""
+
+    def setUp(self):
+        super().setUp()
+        self.fake.accept(self.book, records=[R1], by=self.maria())
+        self.syncing.pull("0")
+        path = self.folder / ".repository.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for item in [*data["records"].values(), *data["statuses"].values(), data["description"]]:
+            item.pop("written", None)
+        path.write_text(dump(data), encoding="utf-8")
+        self.edit(R2, "Моє")
+
+    def asked_since(self) -> int:
+        """The `since` of the last `changes` the fake was asked."""
+        [asked] = [r for r in self.fake.requests if "/changes" in r["path"] and r["method"] == "GET"][-1:]
+        return int(re.search(r"since=(\d+)", asked["path"]).group(1))
+
+    def assert_pull_takes_the_lines(self):
+        state = self.state()
+        self.assertTrue(state.lines_stale())
+        self.assertEqual(state.records[R1].review.last["action"], "accepted")
+        self.assertNotIn(R1, self.syncing.view("0")["written"]["records"])  # a moderator's accept is no writer
+        view = self.syncing.pull("0")
+        self.assertEqual(self.asked_since(), 0)
+        self.assertEqual(view["pulled"], {"updated": 0, "conflicts": 0, "statusReset": [],
+                                          "kept": {"header": [], "parts": []}, "superseded": 0, "accepted": 0,
+                                          "rejected": [], "restored": []})
+        state = self.state()
+        self.assertFalse(state.lines_stale())
+        self.assertEqual((view["written"]["records"][R1]["action"], view["written"]["records"][R1]["by"]),
+                         ("created", "Seed"))
+        self.assertEqual(view["last"]["records"][R1]["action"], "accepted")
+        self.assertEqual(([(c["kind"], c["record"], c["after"]["fields"]["child"]) for c in view["changes"]],
+                          view["conflicts"]), ([("edit", R2, "Моє")], []))
+        self.syncing.pull("0")
+        self.assertEqual(self.asked_since(), state.revision)  # its lines taken: pulls go on from its revision
+
+    def test_signed_out_its_next_pull_asks_for_everything(self):
+        self.assert_pull_takes_the_lines()
+
+    def test_signed_in_its_next_pull_asks_for_everything(self):
+        self.sign_in()
+        self.assert_pull_takes_the_lines()
 
 
 class PublishedEarlierTest(SyncCase):

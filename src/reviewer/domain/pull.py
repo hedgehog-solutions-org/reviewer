@@ -21,7 +21,8 @@ was changed here until then is noted as its own (EARLIER_CHANGES), held for it t
 
 A state read from a file of format 1 (`rebase`) is rebased by its first signed-in pull, which
 must ask for everything (`since` 0): the review states and last lines are taken, local work is
-untouched.
+untouched. A state whose lines are stale (`SyncState.lines_stale`) asks for everything too, signed
+in or not: what did not change since its revision is taken as it is, its lines with it.
 """
 import copy
 from dataclasses import dataclass, field
@@ -149,7 +150,7 @@ def _as_sent(state: SyncState, sent: dict) -> SyncState:
 def apply_pull(book: dict, state: SyncState, answer: dict, account: str | None, sent: dict | None = None,
                signed_in: bool = False) -> Pulled:
     """The document `book` and its `state` once `answer` (what `changes?since=<state.revision>`
-    returned, or `since` 0 for a rebase) is taken in. Neither argument is changed. A malformed
+    returned, or `since` 0 for a rebase or a state whose lines are stale) is taken in. Neither argument is changed. A malformed
     answer, or one older than the state, raises ValueError.
 
     `account` is the acting account (`acting_account(...)`); `signed_in` whether it is signed in,
