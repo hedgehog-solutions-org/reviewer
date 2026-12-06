@@ -321,8 +321,9 @@ as usual.
 ### The line on an item, and its history
 
 Every record of a book from a repository shows, at the top right of its card, a **line**:
-when its text was last written, what was done, and by whom, with the address of the account
-beside the name («27 Nov 2026 · changed · Olena (olena_olexan…@gmail.com)»). A part's heading
+when its text was last written, what was done, and by whom («27 Nov 2026 · changed · Olena»).
+The line names no address: the address of who acted is in the item's history and in the
+book's log, beside each entry. A part's heading
 has the line of its Draft / Done, and **Book details** has the description's under its
 title. The date is the day the text became what it is; what was done is **created**,
 **changed**, **removed** and the like.
@@ -335,9 +336,7 @@ says. The line is always the repository's, also while you have changed the item 
 blue or green edge says that); a record you added here has none until it is pushed and
 pulled.
 
-A long address is cut in the middle of its name, so that its end and its domain show. Point
-at it to read the whole address; a click on it copies the whole address (its title says
-**Copied**). A click on the rest of the line opens the item's history.
+A click on the line opens the item's history.
 
 A record that is not reviewed yet has a dashed edge on its left. One written by someone
 else also says **not reviewed**; yours does not, to keep a book you are working on quiet.
@@ -592,9 +591,9 @@ may then publish it again, to that repository or another.
   become public with it, in every download of it. The publish confirmation says so.
 - **Your name** is shown with everything you write, suggest and decide: in the histories, in
   the book's log, on the line of every item you changed or decided, and in the lists.
-- **Your e-mail address** is shown beside your name in all of those: in the histories, on the
-  lines and in the log of every book you write in, to anyone who reads it, signed in or
-  not, as a public repository shows who wrote what. The repository's admin sees it too. It
+- **Your e-mail address** is shown beside your name in the histories and the log of every
+  book you write in (the lines on the items name you alone), to anyone who reads them, signed
+  in or not, as a public repository shows who wrote what. The repository's admin sees it too. It
   is also published when one of your suggestions is approved, or a record or other item
   you wrote is accepted in a book you did not publish: the repository then adds your name and e-mail
   address to the book's authors, and both appear in every download of that book. This is

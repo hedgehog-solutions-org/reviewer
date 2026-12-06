@@ -84,20 +84,12 @@ describe('a record found by a name', () => {
     expect(piece('.browse__hit-tag')).toBeNull();
   });
 
-  it('says who wrote it, with the whole line as its title and the address beside it', () => {
+  it('says who wrote it, with the whole line as its title and no address', () => {
     show(hit('b1', 'r1'));
     const text = piece('.browse__hit-text');
     expect(text?.textContent).toContain('Olena');
     expect(text).toHaveAttribute('title', text?.textContent ?? '');
-    expect(screen.getByRole('button', { name: 'olena@example.org' })).toHaveClass('browse__hit-email');
-  });
-
-  it('shows no address when the line has none', () => {
-    show(within(hit('b1', 'r1'), {
-      written: { at: '2026-11-27T12:00:00.000Z', by: 'Olena', action: 'created' },
-    }));
-
-    expect(piece('.browse__hit-email')).toBeNull();
+    expect(document.body.textContent).not.toContain('olena@example.org');
   });
 
   it('shows each value as its label and the value, a matched one marked as such', () => {

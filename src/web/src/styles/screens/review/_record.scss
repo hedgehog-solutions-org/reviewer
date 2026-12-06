@@ -91,10 +91,6 @@
     }
   }
 
-  &__email {
-    @include line-email;
-  }
-
   &__last {
     @include ellipsis;
     flex: 0 1 auto;
@@ -181,8 +177,7 @@
     color: var(--done-faint);
   }
 
-  &--done &__last,
-  &--done &__email {
+  &--done &__last {
     color: var(--faint);
   }
 }

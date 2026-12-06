@@ -111,10 +111,6 @@
     }
   }
 
-  &__email {
-    @include line-email;
-  }
-
   &__last {
     @include ellipsis;
     flex: 0 1 auto;

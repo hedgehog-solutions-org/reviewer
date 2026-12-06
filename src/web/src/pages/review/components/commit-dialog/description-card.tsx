@@ -1,5 +1,4 @@
 import { useMemo } from 'preact/hooks';
-import EmailChip from '@components/email-chip';
 import { CardAction, useCommit } from '@contexts/commit';
 import { useSyncView } from '@contexts/sync';
 import type { Part } from '@domain/book';
@@ -42,7 +41,6 @@ const DescriptionCard = ({ item, card, parts }: Props) => {
       {line && (
         <p className="commit__last">
           <span className="commit__last-text">{line.text}</span>
-          {line.email && <EmailChip email={line.email} className="commit__email" />}
         </p>
       )}
       <Standing item={item} />

@@ -204,19 +204,7 @@ describe('ItemLines', () => {
     const found = lines(view).forRecord('r1');
     expect(found?.text).toBe('<2026-11-27> · changed · Ivan');
     expect([found?.when, found?.what, found?.who]).toEqual(['<2026-11-27>', 'changed', 'Ivan']);
-    expect(found?.email).toBe('ivan@example.org');
-    expect(found?.shortEmail).toBe('ivan@example.org');
-    expect(found?.text.includes('@')).toBe(false);
-    expect(found?.title.includes('@')).toBe(false);
-    expect(lines(view).forRecord('r2')?.email).toBeNull();
-    expect(lines(view).forRecord('r2')?.shortEmail).toBeNull();
-  });
-
-  it('a long address is shortened in the line, whole in email', () => {
-    const email = 'olena_olexandrivna@gmail.com';
-    const view = { written: { records: { r1: { ...line('changed'), email } }, parts: {}, description: null } };
-    expect(lines(view).forRecord('r1')?.email).toBe(email);
-    expect(lines(view).forRecord('r1')?.shortEmail).toBe('olena_olexand…@gmail.com');
+    expect(JSON.stringify(found)).not.toContain('@');
   });
 
   it('with no written line there is no line, whatever the last line is', () => {

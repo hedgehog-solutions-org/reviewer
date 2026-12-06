@@ -3,7 +3,6 @@ import Enums from '@domain/enums';
 import type { RecordHit } from '@domain/repository';
 import { Review } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
-import AccountText from './account-text';
 import LastLineText from '../history/last-line-text';
 import SearchFold from './search-fold';
 
@@ -20,8 +19,6 @@ export interface HitLines {
   readonly values: readonly HitValue[];
   readonly notReviewed: boolean;
   readonly last: string;
-  readonly email: string | null;
-  readonly shortEmail: string | null;
 }
 
 export interface HitGroup {
@@ -72,7 +69,6 @@ export default class RecordHitText {
     }));
 
     const { written } = hit;
-    const email = written?.email || null;
 
     return {
       key: RecordHitText.key(hit),
@@ -80,8 +76,6 @@ export default class RecordHitText {
       values: RecordHitText.shown(values),
       notReviewed: Enums.parse(Review, hit.review) === Review.Waiting,
       last: written ? LastLineText.text(LastLineText.of(written, i18n, this.dates)) : '',
-      email,
-      shortEmail: email === null ? null : AccountText.short(email),
     };
   }
 

@@ -378,10 +378,6 @@
     min-width: 0;
   }
 
-  &__email {
-    @include line-email;
-  }
-
   &__refusal {
     margin: 2px 0 6px;
     padding: 4px 8px;

@@ -1,4 +1,3 @@
-import EmailChip from '@components/email-chip';
 import type { HistoryTarget, ItemLine } from '@models/history/item-lines';
 
 interface Props {
@@ -20,7 +19,6 @@ const LastLine = ({ block, line, onOpen }: Props) => {
       >
         {line?.text ?? ''}
       </button>
-      {line?.email && <EmailChip email={line.email} className={`${block}__email`} />}
     </span>
   );
 };

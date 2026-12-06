@@ -13,8 +13,6 @@ const line = (more: Partial<ItemLine> = {}): ItemLine => ({
   when: 'Nov 27, 2026',
   what: 'changed',
   who: 'Ivan',
-  email: 'ivan.petrenko@example.org',
-  shortEmail: 'ivan.p…@example.org',
   title: 'Last change: Nov 27, 2026 · changed · Ivan',
   notReviewed: false,
   reviewTitle: null,
@@ -42,16 +40,10 @@ describe('an item\'s last line in the repository', () => {
       .toHaveAttribute('title', 'Not reviewed yet. Last change: Nov 27, 2026 · changed · Ivan');
   });
 
-  it('the author\'s address is beside it, shortened', () => {
-    draw('record', line());
-    const email = screen.getByRole('button', { name: /…@example\.org$/ });
-    expect(email).toHaveClass('record__email');
-    expect(email).toHaveAttribute('title', 'ivan.petrenko@example.org');
-  });
-
-  it('a line with no address has none beside it', () => {
-    const { container } = draw('record', line({ email: null, shortEmail: null }));
-    expect(container.querySelector('.record__email')).toBeNull();
+  it('shows no address: addresses are for the history and the log alone', () => {
+    const { container } = draw('record', line());
+    expect(container.textContent).not.toContain('@');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
   });
 
   it('pressing it opens the history of its item', () => {

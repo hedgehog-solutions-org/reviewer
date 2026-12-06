@@ -7,6 +7,12 @@ is the one in `src/reviewer/version.py`.
 
 ### Changed
 
+- The line on a record, a part's status and the description, and the line of a record found by
+  a search, no longer show an e-mail address: the item's history and the book's log keep it,
+  beside each entry.
+
+### Changed
+
 - The page is rewritten as a Preact app, bundled by Vite, with no change in what it does
   or how it looks. Its sources are under `src/web/src`; the app carries the built page.
 

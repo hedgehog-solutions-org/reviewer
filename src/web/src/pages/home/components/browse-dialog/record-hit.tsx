@@ -1,4 +1,3 @@
-import EmailChip from '@components/email-chip';
 import { useTranslator } from '@i18n/provider';
 import type { HitRow } from '@models/search/record-search-model';
 import DownloadBar from './download-bar';
@@ -33,7 +32,6 @@ const RecordHit = ({
             {lines.last && (
               <span className="browse__hit-last">
                 <span className="browse__hit-text" title={lines.last}>{lines.last}</span>
-                {lines.email && <EmailChip email={lines.email} className="browse__hit-email" />}
               </span>
             )}
           </div>

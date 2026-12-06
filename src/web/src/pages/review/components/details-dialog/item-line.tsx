@@ -1,5 +1,4 @@
 import { useMemo } from 'preact/hooks';
-import EmailChip from '@components/email-chip';
 import { useHistoryOpen } from '@contexts/history';
 import { useSyncView } from '@contexts/sync';
 import { useTranslator } from '@i18n/provider';
@@ -47,7 +46,6 @@ const ItemLine = ({ shown }: { shown: boolean }) => {
       >
         {drawn ? [prefix, drawn.text].filter(Boolean).join(' · ') : ''}
       </button>
-      {drawn?.email && <EmailChip email={drawn.email} className="details__email" />}
     </span>
   );
 };

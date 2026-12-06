@@ -221,10 +221,6 @@
     min-width: 0;
   }
 
-  &__hit-email {
-    @include line-email;
-  }
-
   &__hit-values {
     margin-top: 2px;
     font-family: $font-text;

@@ -2,7 +2,6 @@ import Enums from '@domain/enums';
 import { HistoryItem, type LastLine } from '@domain/history';
 import { type ItemReview, Review, type SyncView } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
-import AccountText from '../search/account-text';
 import LastLineText from './last-line-text';
 
 export interface HistoryTarget {
@@ -15,8 +14,6 @@ export interface ItemLine {
   readonly when: string;
   readonly what: string;
   readonly who: string;
-  readonly email: string | null;
-  readonly shortEmail: string | null;
   readonly title: string;
   readonly notReviewed: boolean;
   readonly reviewTitle: string | null;
@@ -93,7 +90,6 @@ export default class ItemLines {
   private line(written: LastLine, review: ItemReview | null, opens: HistoryTarget): ItemLine {
     const parts = LastLineText.of(written, this.i18n, this.dates);
     const text = LastLineText.text(parts);
-    const email = written.email || null;
     const { i18n } = this;
     const notReviewed = Enums.parse(Review, review?.state) === Review.Waiting;
     let reviewTitle: string | null = null;
@@ -113,8 +109,6 @@ export default class ItemLines {
     return {
       text,
       ...parts,
-      email,
-      shortEmail: email === null ? null : AccountText.short(email),
       title,
       notReviewed,
       reviewTitle,

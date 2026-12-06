@@ -46,11 +46,10 @@ describe('RecordHitText', () => {
     ]);
   });
 
-  it('a hit says who wrote it as a card does, with the address apart and shortened', () => {
+  it('a hit says who wrote it as a card does, with no address', () => {
     const lines = english.lines(hit('b1', 'r1'), []);
     expect(lines.last).toBe('<2026-11-26> · changed · Іван');
-    expect(lines.email).toBe('ivan_petrenko_longname@example.org');
-    expect(lines.shortEmail).toBe('ivan_petren…@example.org');
+    expect(JSON.stringify(lines)).not.toContain('@');
   });
 
   it('a hit that was accepted is reviewed, and is identified by its book and record', () => {
@@ -173,22 +172,11 @@ describe('RecordHitText', () => {
     });
   });
 
-  it('a hit with no written line has no line and no address', () => {
+  it('a hit with no written line has no line', () => {
     const { written, ...bare } = hit('b1', 'r1');
     expect(written).toBeDefined();
     const lines = english.lines(bare, []);
     expect(lines.last).toBe('');
-    expect(lines.email).toBeNull();
-    expect(lines.shortEmail).toBeNull();
-  });
-
-  it('a hit whose writer gave no address has a line and no address', () => {
-    const lines = english.lines(hit('b1', 'r1', {
-      written: { at: '2026-11-26T09:00:00.000Z', by: 'Іван', action: 'changed' },
-    }), []);
-
-    expect(lines.last).toBe('<2026-11-26> · changed · Іван');
-    expect(lines.email).toBeNull();
   });
 
   it('the line of who wrote a hit is in the page\'s language', () => {

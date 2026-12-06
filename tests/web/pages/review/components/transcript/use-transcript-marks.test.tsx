@@ -136,7 +136,7 @@ describe('the marks the repository\'s view draws on the transcript', () => {
     expect(shown).toHaveLength(0);
   });
 
-  it('a press on a chip, a line or an address keeps the focus in the value being edited', async () => {
+  it('a press on a chip or a line keeps the focus in the value being edited, and no address is drawn', async () => {
     await mount([linked({
       written: { records: { r1: { ...CREATED, email: 'olena@example.org' } }, parts: {}, description: null },
       review: { records: { r1: { state: Review.Rejected, author: 'M', own: true } }, parts: {}, description: null },
@@ -144,7 +144,7 @@ describe('the marks the repository\'s view draws on the transcript', () => {
 
     expect(fireEvent.mouseDown(card(0).querySelector('.record__sync')!)).toBe(false);
     expect(fireEvent.mouseDown(card(0).querySelector('.record__last')!)).toBe(false);
-    expect(fireEvent.mouseDown(card(0).querySelector('.record__email')!)).toBe(false);
+    expect(card(0).textContent).not.toContain('olena@example.org');
   });
 
   it('a view that changes one record draws that one card again', async () => {

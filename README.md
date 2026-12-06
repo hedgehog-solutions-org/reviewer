@@ -73,7 +73,7 @@ of **Publish…**, which sends one of yours; **Pull** and **Push** bring in what
 and what the moderators decided, and send your own changes. A repository reviews a book
 record by record: what you wrote stays yours to correct, going in at once, until a moderator
 accepts it; a change of anything accepted or written by someone else is a suggestion for a
-moderator. Every record shows a line (when, what was done, who wrote it, with the address),
+moderator. Every record shows a line (when, what was done, who wrote it),
 its whole history one click away, and the document icon in the top bar opens the book's
 log, everything anyone did in it; the bar counts what a pull would bring (↓) and what a push
 would send (↑). **Push** opens a commit dialog, where you see every local change and choose
