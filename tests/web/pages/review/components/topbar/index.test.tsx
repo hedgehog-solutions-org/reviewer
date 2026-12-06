@@ -38,7 +38,20 @@ const back = () => screen.getByRole('button', { name: '← Folders' });
 describe('the top bar', () => {
   it('names the open folder, with its path as the title', () => {
     mount();
-    expect(screen.getByText('1946')).toHaveAttribute('title', '/books/1946');
+    expect(screen.getByText('1946').closest('.topbar__folder')).toHaveAttribute('title', '/books/1946');
+  });
+
+  it('sets the folder apart from the app\'s name by a dot, with a folder icon before its name', () => {
+    const { container } = mount();
+    const name = container.querySelector('.topbar__name');
+    const dot = container.querySelector('.topbar__dot');
+    const folder = container.querySelector('.topbar__folder');
+
+    expect(name?.nextElementSibling).toBe(dot);
+    expect(dot).toHaveTextContent('·');
+    expect(dot?.nextElementSibling).toBe(folder);
+    expect(folder?.firstElementChild?.tagName).toBe('svg');
+    expect(folder).toHaveTextContent('1946');
   });
 
   it('holds the bar of the open book\'s repository', async () => {

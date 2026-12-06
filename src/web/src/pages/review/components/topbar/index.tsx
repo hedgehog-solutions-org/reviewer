@@ -1,3 +1,4 @@
+import Folder from '@components/icons/folder';
 import { useApp } from '@contexts/app';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
@@ -23,7 +24,11 @@ const Topbar = () => {
       </button>
       <img className="topbar__logo" src="/assets/img/logo.svg" alt="" />
       <span className="topbar__name wordmark wordmark--small">Reviewer</span>
-      <span className="topbar__folder" title={state.folder ?? ''}>{state.name ?? ''}</span>
+      <span className="topbar__dot" aria-hidden="true">·</span>
+      <span className="topbar__folder" title={state.folder ?? ''}>
+        <Folder className="topbar__folder-icon" />
+        <span className="topbar__folder-name">{state.name ?? ''}</span>
+      </span>
       <RepositoryBar />
     </header>
   );

@@ -28,15 +28,34 @@
     pointer-events: none;
   }
 
-  &__folder {
-    @include ellipsis;
+  &__dot {
+    flex: none;
     color: var(--muted);
+  }
+
+  &__folder {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    min-width: 0;
+  }
+
+  &__folder-icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  &__folder-name {
+    @include ellipsis;
     min-width: 0;
   }
 }
 
 @media (max-width: $topbar-narrow) {
-  .topbar__name {
+  .topbar__name,
+  .topbar__dot {
     display: none;
   }
 }
