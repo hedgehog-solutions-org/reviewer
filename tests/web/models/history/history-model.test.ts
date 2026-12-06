@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Entry, type Part, PartStatus } from '@domain/book';
-import { type HistoryEntry, HistoryItem } from '@domain/history';
+import { PartStatus } from '@domain/book';
+import type { Entry, Part } from '@typings/book';
+import { HistoryItem } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import HistoryModel from '@models/history/history-model';

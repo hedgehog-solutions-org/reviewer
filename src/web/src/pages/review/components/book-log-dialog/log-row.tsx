@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import EmailChip from '@components/email-chip';
 import Enums from '@domain/enums';
-import { HistoryAction, type LogEntry } from '@domain/history';
+import { HistoryAction } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import AccountText from '@models/search/account-text';
 import type { LogRow as Row } from '@models/history/book-log-model';
 import MarkedWords from '../marked-words';

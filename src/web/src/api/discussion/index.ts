@@ -1,6 +1,6 @@
 import type {
   Comment, Discussion, DiscussionSummary, NewComment,
-} from '@domain/discussion';
+} from '@typings/discussion';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import {

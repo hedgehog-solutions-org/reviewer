@@ -1,14 +1,16 @@
 import { useCallback } from 'preact/hooks';
-import type { Refusal } from '@domain/app';
-import type { DoneChange, StatusChange, PartStatus } from '@domain/book';
+import type { Refusal } from '@typings/app';
+import type { PartStatus } from '@domain/book';
+import type { DoneChange, StatusChange } from '@typings/book';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
+import type { ReviewState } from '@typings/state';
 import { useNotice } from '../notice';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
-import { type ReviewState, statusTaken, ticked } from './state';
+import { statusTaken, ticked } from './state';
 import type { Update } from './use-review-store';
 
 export interface Progress {

@@ -1,7 +1,8 @@
 import { type RefObject } from 'preact';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import type { Answer } from '@api/answer';
-import { KeptSide, type SyncView, type UndoTarget } from '@domain/sync';
+import { KeptSide } from '@domain/sync';
+import type { SyncView, UndoTarget } from '@typings/sync';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
 import { useNotice } from '../notice';

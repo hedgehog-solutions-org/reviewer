@@ -1,58 +1,7 @@
-import type { UnusableReason } from './book';
-import type { BookSummary } from './repository';
-import type { Pulled, SignInNeed } from './sync';
-
-export enum Theme {
+enum Theme {
   System = 'system',
   Light = 'light',
   Dark = 'dark',
 }
 
-export interface Refusal {
-  readonly error?: string | undefined;
-  readonly spec?: string | undefined;
-  readonly supported?: number | undefined;
-  readonly unusable?: UnusableReason | string | undefined;
-  readonly code?: string | undefined;
-  readonly need?: SignInNeed | string | undefined;
-  readonly details?: Readonly<Record<string, unknown>> | undefined;
-  readonly books?: readonly BookSummary[] | undefined;
-  readonly file?: string | undefined;
-  readonly address?: string | undefined;
-  readonly name?: string | null | undefined;
-  readonly listed?: boolean | undefined;
-  readonly repository?: string | undefined;
-  readonly problems?: readonly string[] | undefined;
-  readonly reread?: boolean | undefined;
-  readonly pulledFirst?: Pulled | undefined;
-}
-
-export interface Place {
-  readonly book: string;
-  readonly record: string;
-}
-
-export interface RecentFolder {
-  readonly path: string;
-  readonly name: string;
-  readonly exists: boolean;
-}
-
-export interface AppState {
-  readonly folder: string | null;
-  readonly name: string | null;
-  readonly position: Place | null;
-  theme: Theme;
-  readonly language: string;
-  readonly split: number;
-  readonly version: string;
-  readonly spec: string;
-  readonly desktop: boolean;
-  readonly recent: readonly RecentFolder[];
-}
-
-export interface SettingsChange {
-  readonly theme?: Theme | undefined;
-  readonly language?: string | undefined;
-  readonly split?: number | undefined;
-}
+export default Theme;

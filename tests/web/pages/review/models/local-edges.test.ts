@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  type Change, ChangeKind, ChangeState, HeldCode, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, HeldCode } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import LocalEdges, { LocalEdgeKind } from '@pages/review/models/local-edges';

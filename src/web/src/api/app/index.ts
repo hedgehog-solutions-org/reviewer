@@ -1,4 +1,4 @@
-import type { AppState, Place, SettingsChange } from '@domain/app';
+import type { AppState, Place, SettingsChange } from '@typings/app';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import { emptySchema } from '../shared-schema';

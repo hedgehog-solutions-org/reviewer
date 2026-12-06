@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type Change, ChangeKind, ChangeState, HeldCode, Review, type SyncView,
+  ChangeKind, ChangeState, HeldCode, Review,
 } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import RepositoryBarModel from '@pages/review/models/repository-bar-model';

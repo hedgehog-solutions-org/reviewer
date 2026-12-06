@@ -1,6 +1,7 @@
 import { type RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { DetailsFocus, type DetailsForm } from '@contexts/details';
+import { DetailsFocus } from '@contexts/details';
+import type { DetailsForm } from '@typings/details-context';
 
 // WHY: the field a problem or a step names is one of many the form's sections draw; found by class.
 const INVALID = '.details__field--invalid, .details__author--invalid, .details__part--invalid';

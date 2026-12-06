@@ -1,4 +1,5 @@
-import { type DetailsPartView, partSlot, useDetails } from '@contexts/details';
+import { partSlot, useDetails } from '@contexts/details';
+import type { DetailsPartView } from '@typings/details-context';
 import { useTranslator } from '@i18n/provider';
 import { PartDetail } from '@models/details/details-model';
 import {

@@ -1,4 +1,5 @@
-import type { KeptSide, UndoTarget } from '@domain/sync';
+import type { KeptSide } from '@domain/sync';
+import type { UndoTarget } from '@typings/sync';
 import bookPath from '../book-path';
 import { resolutionSchema, undoTargetSchema } from './sync-schema';
 

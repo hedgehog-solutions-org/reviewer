@@ -2,7 +2,7 @@ import { waitFor, within } from '@testing-library/preact';
 import {
   beforeEach, describe, expect, it, vi,
 } from 'vitest';
-import type { DetailsChange } from '@domain/details';
+import type { DetailsChange } from '@typings/details';
 import DetailsDialog from '@pages/review/components/details-dialog';
 import { details } from '../../../../support/book-details';
 import { ok } from '../../../../support/fake-http';

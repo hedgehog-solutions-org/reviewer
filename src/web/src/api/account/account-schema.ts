@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AccountPayload, SignedOut, SignInRequest } from '@domain/repository';
+import type { AccountPayload, SignedOut, SignInRequest } from '@typings/repository';
 import { shape } from '../schema';
 import { accountSchema } from '../repositories/repositories-schema';
 

@@ -1,8 +1,8 @@
 import Enums from '@domain/enums';
 import {
-  AuthorKey, DetailsCheck, DetailsField, type DetailsNote, type DetailsProblem, PartDetail,
-  ScanSourceKey,
+  AuthorKey, DetailsCheck, DetailsField, PartDetail, ScanSourceKey,
 } from '@models/details/details-types';
+import type { DetailsNote, DetailsProblem } from '@typings/details-types';
 
 export const AUTHORS_SLOT = 'section:authors';
 export const SCAN_SOURCE_SLOT = 'section:scanSource';

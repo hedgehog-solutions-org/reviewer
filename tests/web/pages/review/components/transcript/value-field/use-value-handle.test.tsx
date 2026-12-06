@@ -6,7 +6,8 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { type Editing, useEditing } from '@contexts/editing';
+import { useEditing } from '@contexts/editing';
+import type { Editing } from '@typings/editing-context';
 import Transcript from '@pages/review/components/transcript';
 import { reviewing } from '../../../../../support/app-state';
 import deferred from '../../../../../support/deferred';

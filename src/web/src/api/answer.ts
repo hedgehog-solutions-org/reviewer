@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import Enums from '@domain/enums';
-import type { Refusal } from '@domain/app';
+import type { Refusal } from '@typings/app';
 import { RefusalCode, SignInNeed } from '@domain/sync';
 import MalformedAnswer from './malformed-answer';
 import refusalSchema from './refusal-schema';

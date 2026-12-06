@@ -1,11 +1,12 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useEditing } from '@contexts/editing';
-import { type Issues, useIssues } from '@contexts/issues';
+import { useIssues } from '@contexts/issues';
+import type { Issues } from '@typings/issues-context';
 import Direction from '@domain/direction';
 import { MarkKind } from '@domain/marked-text';
 import ModKey from '@platform/mod-key';
-import type { ScanCommands } from './scan-commands';
+import type { ScanCommands } from '../types/scan-commands';
 import useNotReviewed from './use-not-reviewed';
 import useRepositoryBar from './use-repository-bar';
 

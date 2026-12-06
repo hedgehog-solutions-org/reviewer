@@ -1,9 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import SearchContext, { type Search } from './search-context';
+import type { Search } from '@typings/search-context';
+import SearchContext from './search-context';
 import useSearchValue from './use-search-value';
-
-export type { Search, SearchStatus } from './search-context';
 
 export const SearchProvider = ({ children }: { children: ComponentChildren }) => {
   const value = useSearchValue();

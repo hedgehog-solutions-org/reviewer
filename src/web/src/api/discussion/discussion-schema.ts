@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type {
   Comment, Discussion, DiscussionSummary, Person, SignedInAccount,
-} from '@domain/discussion';
+} from '@typings/discussion';
 import { listOf, shape } from '../schema';
 
 const personSchema = shape({

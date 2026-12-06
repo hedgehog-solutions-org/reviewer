@@ -1,7 +1,6 @@
 import type {
-  BookEntry, BookPayload,
-  Book, BookRecord, Part,
-} from '@domain/book';
+  BookEntry, BookPayload, Book, BookRecord, Part,
+} from '@typings/book';
 import {
   PartStatus,
 } from '@domain/book';

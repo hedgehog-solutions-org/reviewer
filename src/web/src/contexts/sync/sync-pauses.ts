@@ -1,5 +1,5 @@
 import type { Answer } from '@api/answer';
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 
 class SyncPauses {
   private static readonly MINUTE = 60000;

@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 
-import type { BookDetails, DetailsHeader } from '@domain/details';
-import type { DetailsProblem } from '@models/details/details-types';
+import type { BookDetails, DetailsHeader } from '@typings/details';
+import type { DetailsProblem } from '@typings/details-types';
 
 export const details = (more: Partial<BookDetails> = {}): BookDetails => ({
   header: {

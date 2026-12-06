@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useEffect } from 'preact/hooks';
-import { PublishFocus, type PublishFocusRequest } from '@contexts/publish';
+import { PublishFocus } from '@contexts/publish';
+import type { PublishFocusRequest } from '@typings/publish-context';
 
 export interface PublishControls {
   readonly first: RefObject<HTMLInputElement | null>;

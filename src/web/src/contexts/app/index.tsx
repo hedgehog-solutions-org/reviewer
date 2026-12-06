@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import {
   useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
-import type { AppState, SettingsChange } from '@domain/app';
+import type { AppState, SettingsChange } from '@typings/app';
 import translatorFor from '@i18n/translator-for';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';

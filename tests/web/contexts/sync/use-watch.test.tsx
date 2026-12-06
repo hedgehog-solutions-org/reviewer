@@ -3,7 +3,7 @@ import { render as draw } from 'preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import useWatch from '@contexts/sync/use-watch';
 import { LOCAL, linked } from '../../support/sync-views';
 

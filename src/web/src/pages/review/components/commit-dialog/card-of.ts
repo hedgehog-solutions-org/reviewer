@@ -1,4 +1,4 @@
-import type { CommitSheet } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import type { CardState } from '@models/commit/commit-dialog-state';
 
 const cardOf = (sheet: CommitSheet, key: string): CardState => sheet.cards[key] ?? {

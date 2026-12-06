@@ -4,7 +4,7 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import type { BookDetails, DetailsChange } from '@domain/details';
+import type { BookDetails, DetailsChange } from '@typings/details';
 import {
   AuthorKey, DetailsField, PartDetail,
 } from '@models/details/details-types';

@@ -3,7 +3,8 @@ import {
 } from 'preact/hooks';
 import type { Answer } from '@api/answer';
 import type HistoryApi from '@api/history';
-import { HistoryItem, type ItemHistory } from '@domain/history';
+import { HistoryItem } from '@domain/history';
+import type { ItemHistory } from '@typings/history';
 import { useTranslator } from '@i18n/provider';
 import hiddenDiffs from '@models/history/hidden-diffs';
 import historyFailure from '@models/history/history-failure';

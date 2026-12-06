@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  type Change, ChangeKind, ChangeState, HeldCode,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, HeldCode } from '@domain/sync';
+import type { Change } from '@typings/sync';
 import CommitSelection, { PartTick } from '@models/commit/commit-selection';
 
 const record = (kind: ChangeKind | string, id: string, more: Partial<Change> = {}): Change => ({

@@ -2,7 +2,7 @@ import {
   useCallback, useMemo, useRef, useState,
 } from 'preact/hooks';
 import useAsk from '@hooks/use-ask';
-import type { DetailsChange } from '@domain/details';
+import type { DetailsChange } from '@typings/details';
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import type DetailsModel from '@models/details/details-model';
@@ -10,13 +10,12 @@ import type {
   AuthorKey, DetailsField, PartDetail, ScanSourceKey,
 } from '@models/details/details-types';
 import Messages from '@models/messages';
+import type { Details, DetailsForm } from '@typings/details-context';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import { SyncAction, useSync } from '../sync';
-import {
-  type Details, type DetailsForm, DetailsOutcome, DetailsPurpose,
-} from './details-context';
+import { DetailsOutcome, DetailsPurpose } from './details-context';
 import DetailsFormState from './details-form-state';
 import detailsSnapshot from './details-snapshot';
 

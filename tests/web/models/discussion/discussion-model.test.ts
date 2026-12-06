@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Comment, Person } from '@domain/discussion';
+import type { Comment, Person } from '@typings/discussion';
 import DiscussionModel from '@models/discussion/discussion-model';
 
 const OLENA: Person = { id: 'o', name: 'Olena' };

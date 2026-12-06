@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RepositoryList } from '@domain/repository';
-import { AccountRole } from '@domain/repository';
+import type { RepositoryList } from '@typings/repository';
+import AccountRole from '@domain/repository';
 import RepositoriesApi from '@api/repositories';
 import fakeHttp, { ok } from '../../support/fake-http';
 

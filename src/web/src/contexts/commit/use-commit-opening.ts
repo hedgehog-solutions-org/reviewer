@@ -4,7 +4,7 @@ import {
 } from 'preact/hooks';
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
-import type { ChangeTarget } from '@models/commit/local-changes-model';
+import type { ChangeTarget } from '@typings/local-changes-model';
 import { useEditing } from '../editing';
 import { useNotice } from '../notice';
 import { useReview } from '../review';

@@ -1,5 +1,5 @@
 import Enums from '@domain/enums';
-import type { BookSummary } from '@domain/repository';
+import type { BookSummary } from '@typings/repository';
 import { Review } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
 

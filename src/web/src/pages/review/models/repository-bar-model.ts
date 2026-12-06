@@ -1,6 +1,5 @@
-import {
-  type Change, ChangeState, Review, type SyncView,
-} from '@domain/sync';
+import { ChangeState, Review } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import WaitWords from '@models/sync/wait-words';

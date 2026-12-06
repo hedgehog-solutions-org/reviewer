@@ -1,4 +1,4 @@
-import type { BookLog as BookLogPage, LogEntry } from '@domain/history';
+import type { BookLog as BookLogPage, LogEntry } from '@typings/history';
 import BookLogModel from '@models/history/book-log-model';
 import type { BookLogSheet } from './book-log-context';
 

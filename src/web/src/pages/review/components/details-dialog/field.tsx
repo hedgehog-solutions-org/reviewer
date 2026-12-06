@@ -1,14 +1,9 @@
-import type { ComponentChildren } from 'preact';
 import { useDetails } from '@contexts/details';
 import { TEXT_MAX } from '@models/details/details-model';
+import type { Said, FieldProps, InputProps } from '../../types/field';
 
 // WHY: as the old page's fields: names and codes are not words a spell checker knows.
 const UNCHECKED = { spellcheck: false } as const;
-
-export interface Said {
-  readonly problems: readonly string[] | undefined;
-  readonly note: string | undefined;
-}
 
 export const useSaid = (slot: string): Said => {
   const { form } = useDetails();
@@ -26,15 +21,6 @@ export const Required = () => (
     <span className="details__required" aria-hidden="true">*</span>
   </>
 );
-
-interface FieldProps {
-  readonly slot: string;
-  readonly label: string;
-  readonly children: ComponentChildren;
-  readonly required?: boolean;
-  readonly wide?: boolean;
-  readonly name?: string;
-}
 
 export const Field = ({
   slot, label, children, required = false, wide = false, name,
@@ -65,19 +51,6 @@ export const Field = ({
     </div>
   );
 };
-
-interface InputProps {
-  readonly slot: string;
-  readonly value: string;
-  onValue(value: string): void;
-  readonly className?: string;
-  readonly email?: boolean;
-  readonly placeholder?: string | undefined;
-  readonly title?: string;
-  readonly readOnly?: boolean;
-  readonly year?: boolean;
-  readonly hidden?: boolean;
-}
 
 export const TextInput = ({
   slot, value, onValue, className, email, placeholder, title, readOnly, year, hidden,

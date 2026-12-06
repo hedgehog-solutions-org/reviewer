@@ -1,4 +1,4 @@
-import type { AppState, SettingsChange } from '@domain/app';
+import type { AppState, SettingsChange } from '@typings/app';
 
 const withSettings = (state: AppState, change: SettingsChange): AppState => ({
   ...state,

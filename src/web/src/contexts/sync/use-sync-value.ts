@@ -2,10 +2,10 @@ import {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import dialogStack from '@hooks/dialog-stack';
+import type { Sync } from '@typings/sync-context';
 import { useEditing } from '../editing';
 import { useReview } from '../review';
 import reportBug from '../services/report-bug';
-import type { Sync } from './sync-context';
 import useActionGuard from './use-action-guard';
 import useSyncActions from './use-sync-actions';
 import useRepositoryView from './use-repository-view';

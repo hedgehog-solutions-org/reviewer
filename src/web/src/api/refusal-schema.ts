@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Refusal } from '@domain/app';
+import type { Refusal } from '@typings/app';
 import { UnusableReason } from '@domain/book';
 import { SignInNeed } from '@domain/sync';
 import { openEnum, shape } from './schema';

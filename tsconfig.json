@@ -20,7 +20,8 @@
       "@models/*": ["./src/web/src/models/*"],
       "@pages/*": ["./src/web/src/pages/*"],
       "@platform/*": ["./src/web/src/platform/*"],
-      "@styles/*": ["./src/web/src/styles/*"]
+      "@styles/*": ["./src/web/src/styles/*"],
+      "@typings/*": ["./src/web/src/types/*"]
     },
     "strict": true,
     "noUncheckedIndexedAccess": true,

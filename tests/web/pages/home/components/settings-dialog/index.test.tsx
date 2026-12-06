@@ -2,7 +2,8 @@ import { screen, waitFor, within } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
-import { type AppState, Theme } from '@domain/app';
+import Theme from '@domain/app';
+import type { AppState } from '@typings/app';
 import { Screen } from '@app';
 import { atHome } from '../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../support/fake-http';

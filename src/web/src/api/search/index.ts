@@ -1,5 +1,5 @@
-import type { AppState } from '@domain/app';
-import type { BookSearch, HeldAnswer, RecordSearch } from '@domain/repository';
+import type { AppState } from '@typings/app';
+import type { BookSearch, HeldAnswer, RecordSearch } from '@typings/repository';
 import { appStateSchema } from '../app/app-schema';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Answer } from '@api/answer';
-import type { BookSearch, BookSummary } from '@domain/repository';
+import type { BookSearch, BookSummary } from '@typings/repository';
 import { Translator } from '@i18n/translator';
 import BrowseModel from '@models/search/browse-model';
 import BookSummaryText, { SummaryTone } from '@models/search/book-summary-text';

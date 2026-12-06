@@ -2,7 +2,7 @@ import { screen } from '@testing-library/preact';
 import {
   describe, expect, it, vi,
 } from 'vitest';
-import type { RecordHit as Hit } from '@domain/repository';
+import type { RecordHit as Hit } from '@typings/repository';
 import translatorFor from '@i18n/translator-for';
 import type { HitRow } from '@models/search/record-search-model';
 import RecordHitText from '@models/search/record-hit-text';

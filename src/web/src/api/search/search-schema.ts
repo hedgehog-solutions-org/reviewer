@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type {
   BookSearch, HeldAnswer, RecordHit, RecordSearch,
-} from '@domain/repository';
+} from '@typings/repository';
 import { listOf, shape } from '../schema';
 import { archiveSchema, bookSummariesSchema, lastLineSchema } from '../shared-schema';
 

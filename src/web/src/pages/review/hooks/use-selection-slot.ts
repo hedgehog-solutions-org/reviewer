@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect } from 'preact/hooks';
 import { useIssues } from '@contexts/issues';
 import { MarkKind, MarkedText } from '@domain/marked-text';
-import {
-  type MarkRange, type Selected, type Slot, type ValuePlace, caretSlot, markRange,
-} from '@models/issue-slots';
+import { caretSlot, markRange } from '@models/issue-slots';
+import type {
+  MarkRange, Selected, Slot, ValuePlace,
+} from '@typings/issue-slots';
 import ShownText from '../models/shown-text';
 import { offsetIn, selectBetween } from './text-offsets';
 

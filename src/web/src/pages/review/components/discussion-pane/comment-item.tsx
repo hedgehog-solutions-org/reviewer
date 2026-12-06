@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { CommentVia, type Comment } from '@domain/discussion';
+import CommentVia from '@domain/discussion';
+import type { Comment } from '@typings/discussion';
 import Enums from '@domain/enums';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';

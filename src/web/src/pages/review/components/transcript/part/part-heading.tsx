@@ -1,5 +1,6 @@
 import type { Ref } from 'preact';
-import BookDocument, { type Part, type PartStatus } from '@domain/book';
+import BookDocument, { type PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
 import type { HistoryTarget } from '@models/history/item-lines';
 import type { ItemMarks } from '../../../models/drawn-marks';
 import EdgeMark from '../record/edge-mark';

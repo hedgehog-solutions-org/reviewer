@@ -2,10 +2,10 @@ import {
   useCallback, useEffect, useRef, useState,
 } from 'preact/hooks';
 import useAsk from '@hooks/use-ask';
+import type { SaveResult } from '@typings/save-result';
+import type { ValueHandle } from '@typings/value-handle';
 import { useReview } from '../review';
 import PendingEdits from './pending-edits';
-import type { SaveResult } from './save-result';
-import type { ValueHandle } from './value-handle';
 
 export interface BookLeave {
   readonly leaveQuestion: string | null;

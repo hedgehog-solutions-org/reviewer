@@ -1,12 +1,13 @@
-import type { Part } from '@domain/book';
-import type { SyncView } from '@domain/sync';
+import type { Part } from '@typings/book';
+import type { SyncView } from '@typings/sync';
 import CommitDialogState from '@models/commit/commit-dialog-state';
 import CommitRows, { CommitArea } from '@models/commit/commit-rows';
 import CommitSelection from '@models/commit/commit-selection';
 import type {
   ChangeItem, ChangeTarget, ConflictItem, RejectedItem,
-} from '@models/commit/local-changes-model';
-import { type CardAction, CommitFocus, type CommitFocusRequest } from './commit-context';
+} from '@typings/local-changes-model';
+import type { CommitFocusRequest } from '@typings/commit-context';
+import { type CardAction, CommitFocus } from './commit-context';
 
 export type CommitItem = ChangeItem | ConflictItem | RejectedItem;
 

@@ -5,9 +5,8 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { SyncProvider } from '@contexts/sync';
-import {
-  ChangeKind, ChangeState, Review, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, Review } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import Transcript from '@pages/review/components/transcript';
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';

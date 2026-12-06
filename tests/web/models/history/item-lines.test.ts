@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { HistoryItem, type LastLine } from '@domain/history';
+import { HistoryItem } from '@domain/history';
+import type { LastLine } from '@typings/history';
 import {
-  type Change, ChangeKind, ChangeState, HeldCode, Review, type SyncView,
+  ChangeKind, ChangeState, HeldCode, Review,
 } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import ItemLines from '@models/history/item-lines';

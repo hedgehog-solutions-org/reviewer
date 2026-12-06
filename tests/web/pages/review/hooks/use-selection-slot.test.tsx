@@ -5,7 +5,7 @@ import {
 import { DetailsProvider } from '@contexts/details';
 import { IssuesProvider, useIssues } from '@contexts/issues';
 import { SyncProvider } from '@contexts/sync';
-import type { Book } from '@domain/book';
+import type { Book } from '@typings/book';
 import Panel from '@pages/review/components/panel';
 import Transcript from '@pages/review/components/transcript';
 import PanelModel from '@pages/review/models/panel-model';

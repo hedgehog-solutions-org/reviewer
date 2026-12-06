@@ -1,6 +1,6 @@
 import { useTranslator } from '@i18n/provider';
 import HeldReasons from '@models/commit/held-reasons';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 import Problems from './problems';
 
 const Standing = ({ item }: { item: ChangeItem }) => {

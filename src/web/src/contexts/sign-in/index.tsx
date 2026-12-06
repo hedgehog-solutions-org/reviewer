@@ -3,7 +3,7 @@ import {
   useCallback, useContext, useMemo, useRef, useState,
 } from 'preact/hooks';
 import useAsk from '@hooks/use-ask';
-import type { RepositoryRef } from '@domain/repository';
+import type { RepositoryRef } from '@typings/repository';
 
 export { SignInFormContext } from './sign-in-form';
 export { default as useSignInQuestion } from './use-sign-in-question';

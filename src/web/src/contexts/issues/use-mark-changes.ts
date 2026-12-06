@@ -2,10 +2,13 @@ import { type RefObject } from 'preact';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import { MarkKind } from '@domain/marked-text';
 import {
-  type Selected, type Slot, type Slots, type ValuePlace, afterDismiss, dismissed, markAt, marked,
-  slotOf,
+  afterDismiss, dismissed, markAt, marked, slotOf,
 } from '@models/issue-slots';
-import { type ValueHandle, useEditing } from '../editing';
+import type {
+  Selected, Slot, Slots, ValuePlace,
+} from '@typings/issue-slots';
+import type { ValueHandle } from '@typings/value-handle';
+import { useEditing } from '../editing';
 import { useReview } from '../review';
 import reportBug from '../services/report-bug';
 

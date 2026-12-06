@@ -3,17 +3,17 @@ import {
 } from 'preact/hooks';
 import type {
   Comment, Discussion, DiscussionSummary, NewComment,
-} from '@domain/discussion';
+} from '@typings/discussion';
 import { RefusalCode } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';
 import historyFailure from '@models/history/history-failure';
+import type { DiscussionBoard, DiscussionSheet } from '@typings/discussion-context';
 import { useReview } from '../review';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import { useSync } from '../sync';
-import type { DiscussionBoard, DiscussionSheet } from './discussion-context';
 
 const SUMMARY_STALE_MS = 60_000;
 

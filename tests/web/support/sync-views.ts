@@ -1,4 +1,4 @@
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 
 export const LOCAL: SyncView = {
   repository: null,

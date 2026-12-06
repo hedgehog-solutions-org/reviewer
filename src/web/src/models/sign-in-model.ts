@@ -1,4 +1,4 @@
-import type { SignInRequest } from '@domain/repository';
+import type { SignInRequest } from '@typings/repository';
 
 export enum SignInStep {
   Email = 'email',

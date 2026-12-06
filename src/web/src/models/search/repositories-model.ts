@@ -1,7 +1,6 @@
 import Enums from '@domain/enums';
-import {
-  AccountRole, type Account, type Repository, type RepositoryList,
-} from '@domain/repository';
+import AccountRole from '@domain/repository';
+import type { Account, Repository, RepositoryList } from '@typings/repository';
 import type { Translator } from '@i18n/translator';
 import Messages, { type Rejection } from '../messages';
 

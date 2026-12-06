@@ -1,4 +1,4 @@
-import type { NewComment } from '@domain/discussion';
+import type { NewComment } from '@typings/discussion';
 import bookPath from '../book-path';
 
 export const serializeDiscussionToApi = (id: string): string => bookPath(id, 'discussion');

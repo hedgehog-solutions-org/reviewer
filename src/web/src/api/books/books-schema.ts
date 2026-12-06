@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import type {
-  BookEntry, BookPayload, DoneChange, DonePayload, StatusChange, ValueChange, VersionPayload,
-  Book, BookRecord, Field, Part, PartProgress,
-} from '@domain/book';
+  BookEntry, BookPayload, DoneChange, DonePayload, StatusChange, ValueChange, VersionPayload, Book,
+  BookRecord, Field, Part, PartProgress,
+} from '@typings/book';
 import type {
-  BookDetails, DetailsChange, DetailsHeader, DetailsPart,
-  PartDetails,
-} from '@domain/details';
+  BookDetails, DetailsChange, DetailsHeader, DetailsPart, PartDetails,
+} from '@typings/details';
 import { PartStatus, UnusableReason } from '@domain/book';
 import { listOf, openEnum, shape } from '../schema';
 import { archiveSchema } from '../shared-schema';

@@ -4,9 +4,9 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { PartStatus } from '@domain/book';
-import type { Editing } from '@contexts/editing';
+import type { Editing } from '@typings/editing-context';
 import { GuardOutcome } from '@contexts/editing/edit-guard';
-import type { ValueHandle } from '@contexts/editing/value-handle';
+import type { ValueHandle } from '@typings/value-handle';
 import { atHome, reviewing } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import EditingProbe from '../../support/editing-probe';

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import { type CommitListRow, RowPlace } from '@contexts/commit';
+import { RowPlace } from '@contexts/commit';
+import type { CommitListRow } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
 import type { Translator } from '@i18n/translator';
 import { PartTick } from '@models/commit/commit-selection';

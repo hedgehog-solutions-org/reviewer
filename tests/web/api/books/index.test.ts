@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { BookEntry, BookPayload } from '@domain/book';
-import type { BookDetails, DetailsChange } from '@domain/details';
+import type { BookEntry, BookPayload } from '@typings/book';
+import type { BookDetails, DetailsChange } from '@typings/details';
 import { PartStatus } from '@domain/book';
 import BooksApi from '@api/books';
 import fakeHttp, { ok } from '../../support/fake-http';

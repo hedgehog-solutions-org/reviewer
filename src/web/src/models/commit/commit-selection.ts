@@ -1,4 +1,5 @@
-import { type Change, ChangeKind, ChangeState } from '@domain/sync';
+import { ChangeKind, ChangeState } from '@domain/sync';
+import type { Change } from '@typings/sync';
 import Enums from '@domain/enums';
 
 export enum PartTick {

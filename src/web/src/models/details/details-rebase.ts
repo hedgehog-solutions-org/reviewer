@@ -1,6 +1,6 @@
+import type { AuthorRow, DetailsNote, DetailsState } from '@typings/details-types';
 import {
-  ARCHIVE, AUTHOR_KEYS, type AuthorRow, BOOK_TEXT, DetailsField, type DetailsNote,
-  type DetailsState, PART_KEYS, SCAN_SOURCE_KEYS,
+  ARCHIVE, AUTHOR_KEYS, BOOK_TEXT, DetailsField, PART_KEYS, SCAN_SOURCE_KEYS,
 } from './details-types';
 
 export interface RebaseResult {

@@ -1,4 +1,4 @@
-import type { HeldAnswer } from '@domain/repository';
+import type { HeldAnswer } from '@typings/repository';
 
 export interface HeldReply {
   readonly ok: boolean;

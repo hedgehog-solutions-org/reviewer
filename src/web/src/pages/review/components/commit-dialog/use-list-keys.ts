@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useCallback } from 'preact/hooks';
-import { type CommitSheet, useCommit } from '@contexts/commit';
+import { useCommit } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import BookLogModel from '@models/history/book-log-model';
 
 const useListKeys = (

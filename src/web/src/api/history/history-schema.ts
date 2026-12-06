@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type {
   BookLog, DiffLine, HistoryEntry, ItemHistory, LogEntry,
-} from '@domain/history';
+} from '@typings/history';
 import { listOf, shape } from '../schema';
 
 const diffLineSchema = shape({

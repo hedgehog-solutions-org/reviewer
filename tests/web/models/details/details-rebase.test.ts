@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BookDetails } from '@domain/details';
+import type { BookDetails } from '@typings/details';
 import DetailsModel, {
   AuthorKey, DetailsField, PartDetail, ScanSourceKey,
 } from '@models/details/details-model';

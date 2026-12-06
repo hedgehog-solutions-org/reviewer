@@ -1,11 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import ReviewContext, { type Review } from './review-context';
+import type { Review } from '@typings/review-context';
+import ReviewContext from './review-context';
 import useReviewValue from './use-review-value';
 
-export type { Review } from './review-context';
-export type { Landed, Revealed, TakenValue } from './state';
-export { Opening, type OpenBook } from './review-context';
+export { Opening } from './review-context';
 
 export const ReviewProvider = ({ children }: { children: ComponentChildren }) => {
   const value = useReviewValue();

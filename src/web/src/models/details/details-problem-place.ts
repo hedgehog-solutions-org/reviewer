@@ -1,6 +1,5 @@
-import {
-  ARCHIVE, DetailsField, type DetailsProblem, TOP, type Where,
-} from './details-types';
+import type { DetailsProblem, Where } from '@typings/details-types';
+import { ARCHIVE, DetailsField, TOP } from './details-types';
 
 const LINE_KEYS: Readonly<Record<string, DetailsField>> = {
   title: DetailsField.Title,

@@ -5,7 +5,7 @@ import {
 import { useState } from 'preact/hooks';
 import { setupRerender, teardown } from 'preact/test-utils';
 import type { RawAnswer } from '@api/answer';
-import type { Place } from '@domain/app';
+import type { Place } from '@typings/app';
 import Dialog from '@components/dialog';
 import { useReview } from '@contexts/review';
 import { atHome, reviewing } from '../../support/app-state';

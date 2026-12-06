@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Translator } from '@i18n/translator';
-import type { Repository } from '@domain/repository';
+import type { Repository } from '@typings/repository';
 import RepositoryLabel from '@models/search/repository-label';
 
 const label = new RepositoryLabel(new Translator());

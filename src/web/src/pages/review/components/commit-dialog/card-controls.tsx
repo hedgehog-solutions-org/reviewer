@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { CardAction, useCommit } from '@contexts/commit';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 
 interface ButtonProps {
   readonly action: CardAction;

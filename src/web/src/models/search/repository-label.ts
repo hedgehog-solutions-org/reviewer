@@ -1,4 +1,4 @@
-import type { Repository } from '@domain/repository';
+import type { Repository } from '@typings/repository';
 import type { Translator } from '@i18n/translator';
 
 class RepositoryLabel {

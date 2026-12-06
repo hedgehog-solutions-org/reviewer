@@ -1,5 +1,5 @@
 import { useApp } from '@contexts/app';
-import type { RecentFolder as Folder } from '@domain/app';
+import type { RecentFolder as Folder } from '@typings/app';
 import { useTranslator } from '@i18n/provider';
 
 interface Props {

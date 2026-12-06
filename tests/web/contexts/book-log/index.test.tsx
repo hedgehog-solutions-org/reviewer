@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import type { LogEntry } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
 import { SyncProvider } from '@contexts/sync';
 import { BookLogProvider, useBookLog, useBookLogOpen } from '@contexts/book-log';

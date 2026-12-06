@@ -1,11 +1,11 @@
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'preact/hooks';
-import type { NewComment, Person } from '@domain/discussion';
+import type { NewComment, Person } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel, { type MentionQuery } from '@models/discussion/discussion-model';
 import ModKey from '@platform/mod-key';
-import type { ComposerRegistry } from './composer-keys';
+import type { ComposerRegistry } from '../../types/composer-keys';
 import MentionPicker from './mention-picker';
 import useComposerKeys from './use-composer-keys';
 

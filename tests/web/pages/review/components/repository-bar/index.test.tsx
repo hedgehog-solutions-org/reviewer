@@ -5,9 +5,11 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { type Publisher, SyncProvider, useSync } from '@contexts/sync';
-import type { Repository } from '@domain/repository';
-import { type Change, ChangeState, type SyncView } from '@domain/sync';
+import { SyncProvider, useSync } from '@contexts/sync';
+import type { Publisher } from '@typings/sync-context';
+import type { Repository } from '@typings/repository';
+import { ChangeState } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import Transcript from '@pages/review/components/transcript';
 import RepositoryBar from '@pages/review/components/repository-bar';
 import deferred from '../../../../support/deferred';

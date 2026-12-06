@@ -1,6 +1,7 @@
 import { useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
-import { type PublishQuestion, PublishStep, usePublish } from '@contexts/publish';
+import { PublishStep, usePublish } from '@contexts/publish';
+import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
 import CandidateBooks from './candidate-books';
 import PublishButtons from './publish-buttons';

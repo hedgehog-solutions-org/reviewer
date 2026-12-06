@@ -159,7 +159,8 @@ make. Each folder has one job:
 
 | Path | Role |
 |---|---|
-| `domain/` | the types and pure rules of books, records, doubt marks, repositories and their histories; imports nothing else |
+| `domain/` | the enums and pure rules of books, records, doubt marks, repositories and their histories; imports nothing but `types/` |
+| `types/` | the interfaces and type aliases of a file that held only types, or whose type declarations ran to 20 lines or more, when they are used by more than one folder (the shapes of books, repositories, sync, histories and discussions, and the values of the contexts); such types used inside one folder are in that folder's own `types/` directory (`models/types/`, `contexts/types/`, `pages/<page>/types/`), and a smaller type stays beside its code. No code runs here, and a file imports other folders only with `import type` |
 | `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
 | `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
 | `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
@@ -234,6 +235,8 @@ The project's own lint rules, beside Airbnb's:
 
 - The layers import only what the design allows (`import-x/no-restricted-paths`), and models
   import nothing of Preact.
+- A file in a `types/` directory imports only with `import type`
+  (`@typescript-eslint/consistent-type-imports`), so it runs no code and adds no import cycle.
 - No comments in the page's code but single-line `// WHY: <reason>` ones, for what neither
   the code nor its test can say (`eslint/why-comments.js`, with its own test).
 - A function is an arrow function held in a const, and a default export is a line of its
@@ -253,8 +256,9 @@ The project's own lint rules, beside Airbnb's:
 
 The tests are kept apart from the code, under `tests/`: the test of `src/web/src/x.ts` is
 `tests/web/x.test.ts`, and it imports the code by its folder's alias, as `@domain/x`
-(`@<folder>` is `src/web/src/<folder>`; the code imports another folder the same way, and its
-own folder by a relative path). `tests/web/support/` holds the tests' helpers: `fakeHttp` (a
+(`@<folder>` is `src/web/src/<folder>`, except `@typings`, which is `src/web/src/types`: `@types` is
+TypeScript's own prefix; the code imports another folder the same way, and its own folder by a
+relative path). `tests/web/support/` holds the tests' helpers: `fakeHttp` (a
 faked `HttpClient` with the requests it was sent), `renderApp` (a page or a probe under every
 app provider), `mountReview` and the other `mount…` helpers (the review page's providers over a
 book), `deferred` (an answer given when the test says), `flush`, and fixtures. The lint rules'

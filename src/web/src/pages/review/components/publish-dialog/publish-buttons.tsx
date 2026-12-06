@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
-import { type PublishQuestion, PublishStep, usePublish } from '@contexts/publish';
+import { PublishStep, usePublish } from '@contexts/publish';
+import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
 
 const GO_LABELS: Partial<Readonly<Record<PublishStep, string>>> = {

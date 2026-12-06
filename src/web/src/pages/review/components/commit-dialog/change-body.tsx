@@ -2,7 +2,7 @@ import Enums from '@domain/enums';
 import RecordDiff from '@domain/record-diff';
 import { ChangeKind } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 import RecordDiffLabels from '../../models/record-diff-labels';
 import RecordDiffView, { DiffSide, RecordDiffSingle } from '../record-diff';
 import statusWord from './status-word';

@@ -1,6 +1,7 @@
-import type { Entry, Part } from '@domain/book';
+import type { Entry, Part } from '@typings/book';
 import Enums from '@domain/enums';
-import { HistoryAction, type HistoryEntry, HistoryItem } from '@domain/history';
+import { HistoryAction, HistoryItem } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import { MarkedText } from '@domain/marked-text';
 import type { Translator } from '@i18n/translator';
 import type { HistoryTarget } from './item-lines';

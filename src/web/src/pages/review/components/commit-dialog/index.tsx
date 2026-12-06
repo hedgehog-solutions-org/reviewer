@@ -1,6 +1,7 @@
 import { useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
-import { type CommitSheet, useCommit } from '@contexts/commit';
+import { useCommit } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
 import ChangeList from './change-list';
 import Pane from './pane';

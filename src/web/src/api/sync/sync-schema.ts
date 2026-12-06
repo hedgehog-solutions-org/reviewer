@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import type { BookList } from '@domain/repository';
+import type { BookList } from '@typings/repository';
 import type {
-  BookRemoved, Change, ChangeRefusal, ChangedHere, Conflict, ItemReview, Kept, LastLines,
-  MovedFrom, Progress, Published, Pulled, Pushed, RejectedRecord, Reviews, SuggestionRefusal,
-  SyncView, Throttled, UndoTarget,
-} from '@domain/sync';
+  BookRemoved, Change, ChangeRefusal, ChangedHere, Conflict, ItemReview, Kept, LastLines, MovedFrom,
+  Progress, Published, Pulled, Pushed, RejectedRecord, Reviews, SuggestionRefusal, SyncView,
+  Throttled, UndoTarget,
+} from '@typings/sync';
 import {
   ChangeKind, ChangeState, Goes, HeldCode, KeptSide,
 } from '@domain/sync';

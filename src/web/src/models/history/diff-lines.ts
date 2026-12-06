@@ -1,6 +1,8 @@
-import BookDocument, { type Part, PartStatus } from '@domain/book';
+import BookDocument, { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
 import Enums from '@domain/enums';
-import { type DiffLine, HistoryItem } from '@domain/history';
+import { HistoryItem } from '@domain/history';
+import type { DiffLine } from '@typings/history';
 import type { DiffRow } from '@domain/record-diff';
 import type { Translator } from '@i18n/translator';
 

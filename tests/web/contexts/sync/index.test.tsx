@@ -8,12 +8,14 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
-import type { Repository } from '@domain/repository';
-import { RefusalCode, type SyncView } from '@domain/sync';
+import type { Repository } from '@typings/repository';
+import { RefusalCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { useEditing } from '@contexts/editing';
 import {
-  type Publisher, SyncAction, SyncProvider, useSync, useSyncView,
+  SyncAction, SyncProvider, useSync, useSyncView,
 } from '@contexts/sync';
+import type { Publisher } from '@typings/sync-context';
 import { payload } from '../../support/books';
 import deferred from '../../support/deferred';
 import FakeHandle from '../../support/fake-handle';

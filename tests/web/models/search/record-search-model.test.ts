@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Answer } from '@api/answer';
-import type { RecordHit, RecordSearch } from '@domain/repository';
+import type { RecordHit, RecordSearch } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import SearchFold from '@models/search/search-fold';

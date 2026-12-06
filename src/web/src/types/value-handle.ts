@@ -1,4 +1,4 @@
-import type { EditedValue } from './pending-edits';
+import type { EditedValue } from '@contexts/editing/pending-edits';
 
 export interface ValueHandle extends EditedValue {
   readonly bookId: string;

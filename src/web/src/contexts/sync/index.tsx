@@ -1,12 +1,11 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import type { SyncView } from '@domain/sync';
-import SyncContext, { type Sync, SyncViewContext } from './sync-context';
+import type { SyncView } from '@typings/sync';
+import type { Sync } from '@typings/sync-context';
+import SyncContext, { SyncViewContext } from './sync-context';
 import useSyncValue from './use-sync-value';
 
-export {
-  type Publisher, type Sync, SyncAction, type SyncPause,
-} from './sync-context';
+export { SyncAction } from './sync-context';
 
 export const SyncProvider = ({ children }: { children: ComponentChildren }) => {
   const value = useSyncValue();

@@ -4,7 +4,7 @@ import {
 } from 'vitest';
 import { EditingProvider } from '@contexts/editing';
 import { useReview } from '@contexts/review';
-import type { Book } from '@domain/book';
+import type { Book } from '@typings/book';
 import Transcript from '@pages/review/components/transcript';
 import { reviewing } from '../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../support/fake-http';

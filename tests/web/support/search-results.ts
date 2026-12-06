@@ -1,6 +1,6 @@
 import type { RawAnswer } from '@api/answer';
 import { serializeHeldToApi, serializeSearchToApi } from '@api/search/search-serializer';
-import type { BookSummary, RecordHit, Repository } from '@domain/repository';
+import type { BookSummary, RecordHit, Repository } from '@typings/repository';
 import { ok } from './fake-http';
 
 export const HEDGEHOG: Repository = {

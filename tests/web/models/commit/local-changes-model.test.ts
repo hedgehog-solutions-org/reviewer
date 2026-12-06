@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Part, PartStatus } from '@domain/book';
+import { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
 import {
-  type Change, ChangeKind, ChangeState, type Conflict, Goes, HeldCode, type MovedFrom,
-  type SyncView,
+  ChangeKind, ChangeState, Goes, HeldCode,
 } from '@domain/sync';
+import type {
+  Change, Conflict, MovedFrom, SyncView,
+} from '@typings/sync';
 import { ChangeTone } from '@models/commit/change-tones';
-import LocalChangesModel, { ChangeBadge, type ChangeGroup } from '@models/commit/local-changes-model';
+import LocalChangesModel, { ChangeBadge } from '@models/commit/local-changes-model';
+import type { ChangeGroup } from '@typings/local-changes-model';
 import { linked } from '../../support/sync-views';
 
 const FIELDS = [{ key: 'child', label: { uk: 'Дитина' } }];

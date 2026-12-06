@@ -1,5 +1,5 @@
-import type { DoneChange, StatusChange, ValueChange } from '@domain/book';
-import type { DetailsChange } from '@domain/details';
+import type { DoneChange, StatusChange, ValueChange } from '@typings/book';
+import type { DetailsChange } from '@typings/details';
 import {
   detailsChangeSchema, doneChangeSchema, statusChangeSchema, valueChangeSchema,
 } from './books-schema';

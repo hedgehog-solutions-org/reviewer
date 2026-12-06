@@ -1,6 +1,5 @@
-import {
-  type Change, ChangeKind, ChangeState, type Conflict, HeldCode, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, HeldCode } from '@domain/sync';
+import type { Change, Conflict, SyncView } from '@typings/sync';
 import { linked } from './sync-views';
 
 export const edited = (record: string, more: Partial<Change> = {}): Change => ({

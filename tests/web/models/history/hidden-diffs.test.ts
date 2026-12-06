@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HistoryItem } from '@domain/history';
-import { Review, type SyncView } from '@domain/sync';
+import { Review } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import hiddenDiffs from '@models/history/hidden-diffs';
 import { linked } from '../../support/sync-views';
 

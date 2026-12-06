@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { HttpClient } from '@api/http-client';
-import type { AppState } from '@domain/app';
+import type { AppState } from '@typings/app';
 import { AppProvider, Page, useApp } from '@contexts/app';
 import { SignInProvider } from '@contexts/sign-in';
 import { ServicesProvider } from '@contexts/services';

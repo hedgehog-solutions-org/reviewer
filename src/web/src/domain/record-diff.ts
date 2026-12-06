@@ -1,4 +1,5 @@
-import BookDocument, { type Field } from './book';
+import type { Field } from '@typings/book';
+import BookDocument from './book';
 
 export type Content = Readonly<Record<string, unknown>>;
 

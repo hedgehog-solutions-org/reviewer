@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useId, useMemo } from 'preact/hooks';
-import { type PublishQuestion, usePublish } from '@contexts/publish';
+import { usePublish } from '@contexts/publish';
+import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
 import RepositoryLabel from '@models/search/repository-label';
 

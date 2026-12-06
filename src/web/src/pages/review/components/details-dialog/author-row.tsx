@@ -1,6 +1,5 @@
-import {
-  type DetailsAuthorView, authorSlot, useDetails,
-} from '@contexts/details';
+import { authorSlot, useDetails } from '@contexts/details';
+import type { DetailsAuthorView } from '@typings/details-context';
 import { AuthorRole } from '@domain/details';
 import Enums from '@domain/enums';
 import { useTranslator } from '@i18n/provider';

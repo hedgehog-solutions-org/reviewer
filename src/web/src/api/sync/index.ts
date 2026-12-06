@@ -1,5 +1,6 @@
-import type { BookList } from '@domain/repository';
-import type { KeptSide, SyncView, UndoTarget } from '@domain/sync';
+import type { BookList } from '@typings/repository';
+import type { KeptSide } from '@domain/sync';
+import type { SyncView, UndoTarget } from '@typings/sync';
 import { Answer } from '../answer';
 import bookPath from '../book-path';
 import { HttpClient, HttpMethod } from '../http-client';

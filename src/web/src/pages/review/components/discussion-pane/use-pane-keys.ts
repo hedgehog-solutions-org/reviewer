@@ -1,6 +1,6 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { ComposerRegistry } from './composer-keys';
+import type { ComposerRegistry } from '../../types/composer-keys';
 
 const usePaneKeys = (
   paneRef: RefObject<HTMLElement | null>,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BookSummary } from '@domain/repository';
+import type { BookSummary } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import BookSummaryText, { SummarySize, SummaryTone } from '@models/search/book-summary-text';

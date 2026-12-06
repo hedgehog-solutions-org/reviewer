@@ -1,4 +1,4 @@
-import type { HistoryEntry } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import type { Translator } from '@i18n/translator';
 import DiffLines from '@models/history/diff-lines';
 

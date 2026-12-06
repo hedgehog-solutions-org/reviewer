@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
-import type { HistoryEntry } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import EntryDetailBlock from '@pages/review/components/entry-detail';
 import { reviewing } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';

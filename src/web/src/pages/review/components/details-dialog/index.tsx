@@ -1,6 +1,7 @@
 import { useRef } from 'preact/hooks';
 import Dialog, { Box } from '@components/dialog';
-import { type DetailsForm, DetailsPurpose, useDetails } from '@contexts/details';
+import { DetailsPurpose, useDetails } from '@contexts/details';
+import type { DetailsForm } from '@typings/details-context';
 import { useTranslator } from '@i18n/provider';
 import Archive from './archive';
 import Authors from './authors';

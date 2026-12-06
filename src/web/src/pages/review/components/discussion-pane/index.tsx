@@ -1,14 +1,15 @@
 import {
   useCallback, useMemo, useRef, useState,
 } from 'preact/hooks';
-import { type DiscussionSheet, useDiscussion } from '@contexts/discussion';
+import { useDiscussion } from '@contexts/discussion';
+import type { DiscussionSheet } from '@typings/discussion-context';
 import { useReview } from '@contexts/review';
-import type { NewComment } from '@domain/discussion';
+import type { NewComment } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';
 import CommentItem from './comment-item';
 import Composer from './composer';
-import type { ComposerRegistry } from './composer-keys';
+import type { ComposerRegistry } from '../../types/composer-keys';
 import usePaneKeys from './use-pane-keys';
 
 const MODERATING_ROLES = new Set(['moderator', 'admin']);

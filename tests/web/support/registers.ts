@@ -1,4 +1,4 @@
-import type { Book, Field } from '@domain/book';
+import type { Book, Field } from '@typings/book';
 
 const FIELDS: readonly Field[] = [
   { key: 'name', label: { en: 'Name', uk: 'Ім’я' } },

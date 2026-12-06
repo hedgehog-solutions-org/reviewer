@@ -1,7 +1,8 @@
 import { HistoryItem } from '@domain/history';
-import {
-  type Published, type Pulled, type Pushed, RefusalCode, type SuggestionRefusal,
-} from '@domain/sync';
+import { RefusalCode } from '@domain/sync';
+import type {
+  Published, Pulled, Pushed, SuggestionRefusal,
+} from '@typings/sync';
 import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import DiffLines from '../history/diff-lines';

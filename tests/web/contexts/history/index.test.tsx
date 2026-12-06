@@ -2,7 +2,8 @@ import { screen, waitFor } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { HistoryItem } from '@domain/history';
-import { Review, type SyncView } from '@domain/sync';
+import { Review } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { SyncProvider, useSync } from '@contexts/sync';
 import {
   HistoryProvider, HistoryStatus, useHistory, useHistoryOpen,

@@ -1,11 +1,11 @@
 import { useMemo } from 'preact/hooks';
 import { CardAction, useCommit } from '@contexts/commit';
 import { useSyncView } from '@contexts/sync';
-import type { Part } from '@domain/book';
+import type { Part } from '@typings/book';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
 import LineDates from '@models/line-dates';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 import ItemLines from '@models/history/item-lines';
 import DescriptionLines from '../../models/description-lines';
 import RecordDiffView from '../record-diff';

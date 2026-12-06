@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ChangeKind, ChangeState, Review, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, Review } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import { ChangeMark } from '@models/commit/change-tones';

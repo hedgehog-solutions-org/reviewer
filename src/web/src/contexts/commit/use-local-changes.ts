@@ -1,5 +1,5 @@
 import { useCallback } from 'preact/hooks';
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';
 

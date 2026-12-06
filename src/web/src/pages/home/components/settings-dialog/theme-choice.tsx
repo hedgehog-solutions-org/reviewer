@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '@contexts/app';
-import { Theme } from '@domain/app';
+import Theme from '@domain/app';
 import Enums from '@domain/enums';
 import { useTranslator } from '@i18n/provider';
 

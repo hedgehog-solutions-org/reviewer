@@ -1,4 +1,4 @@
-import type { Part } from '@domain/book';
+import type { Part } from '@typings/book';
 
 class RecordNumber {
   static of(parts: readonly Part[], id: string): string | null {

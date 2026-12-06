@@ -1,5 +1,5 @@
 import { useMemo } from 'preact/hooks';
-import type { AppState, SettingsChange } from '@domain/app';
+import type { AppState, SettingsChange } from '@typings/app';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 

@@ -4,7 +4,8 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { SignInField, SignInStep } from '@models/sign-in-model';
-import { type SignInForm, SignInFormContext } from '@contexts/sign-in/sign-in-form';
+import { SignInFormContext } from '@contexts/sign-in/sign-in-form';
+import type { SignInForm } from '@contexts/types/sign-in-form';
 import SignInDialog from '@components/sign-in-dialog';
 import { atHome } from '../../support/app-state';
 import renderApp from '../../support/render-app';

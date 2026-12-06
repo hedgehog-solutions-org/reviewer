@@ -1,5 +1,5 @@
-import type { Refusal } from '@domain/app';
-import type { BookSummary, Repository, RepositoryRef } from '@domain/repository';
+import type { Refusal } from '@typings/app';
+import type { BookSummary, Repository, RepositoryRef } from '@typings/repository';
 import type { Translator } from '@i18n/translator';
 import RepositoryLabel from '../search/repository-label';
 

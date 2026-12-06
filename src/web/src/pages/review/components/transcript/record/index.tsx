@@ -1,10 +1,10 @@
 import memo from '@components/memo';
-import type { BookRecord, Field } from '@domain/book';
+import type { BookRecord, Field } from '@typings/book';
 import RecordValues from '@domain/record-values';
 import { useTranslator } from '@i18n/provider';
 import ChangeTones from '@models/commit/change-tones';
 import type { HistoryTarget } from '@models/history/item-lines';
-import type { ChangeTarget } from '@models/commit/local-changes-model';
+import type { ChangeTarget } from '@typings/local-changes-model';
 import type { ItemMarks } from '../../../models/drawn-marks';
 import RecordLines from '../../../models/record-lines';
 import EdgeMark from './edge-mark';

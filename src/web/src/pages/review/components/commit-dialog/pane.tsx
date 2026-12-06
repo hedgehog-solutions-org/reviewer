@@ -1,4 +1,5 @@
-import { type CommitSheet, RowPlace } from '@contexts/commit';
+import { RowPlace } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import Enums from '@domain/enums';
 import { ChangeKind } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';

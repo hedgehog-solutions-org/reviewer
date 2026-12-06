@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
-import { CommitFocus, type CommitSheet } from '@contexts/commit';
+import { CommitFocus } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 
 const FOLD = 'fold';
 

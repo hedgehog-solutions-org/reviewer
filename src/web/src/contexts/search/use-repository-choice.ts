@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'preact/hooks';
-import type { Repository } from '@domain/repository';
+import type { Repository } from '@typings/repository';
 import { useTranslator } from '@i18n/provider';
 import refusalSentence from '@models/refusal-sentence';
 import type { AliveRef } from '@hooks/use-alive-ref';

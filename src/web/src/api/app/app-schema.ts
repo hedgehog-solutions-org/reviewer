@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { AppState, Place, SettingsChange } from '@domain/app';
-import { Theme } from '@domain/app';
+import type { AppState, Place, SettingsChange } from '@typings/app';
+import Theme from '@domain/app';
 import Enums from '@domain/enums';
 import { listOf, shape } from '../schema';
 

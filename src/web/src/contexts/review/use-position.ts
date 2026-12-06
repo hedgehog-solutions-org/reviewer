@@ -1,7 +1,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useRef,
 } from 'preact/hooks';
-import type { Place } from '@domain/app';
+import type { Place } from '@typings/app';
 import { useTimer } from '@hooks/use-timer';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';

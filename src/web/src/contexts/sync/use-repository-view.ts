@@ -1,38 +1,16 @@
 import { useCallback, useRef, useState } from 'preact/hooks';
-import type { Repository } from '@domain/repository';
-import { RefusalCode, type SyncView } from '@domain/sync';
+import type { Repository } from '@typings/repository';
+import { RefusalCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import useAliveRef from '@hooks/use-alive-ref';
+import type { SyncPause } from '@typings/sync-context';
 import { useReview } from '../review';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';
-import type { SyncPause } from './sync-context';
 import SyncPauses from './sync-pauses';
-
-interface Shown {
-  readonly bookId: string;
-  readonly view: SyncView | null;
-}
+import type { Shown, RepositoryViewState } from '../types/use-repository-view';
 
 const NOTHING: Shown = { bookId: '', view: null };
-
-export interface RepositoryViewState {
-  readonly view: SyncView | null;
-  readonly repositories: number;
-  readonly pause: SyncPause;
-  readonly unsaved: boolean;
-  viewNow(): SyncView | null;
-  show(view: SyncView | null): void;
-  take(bookId: string, view: SyncView): void;
-  closed(minutes: number | null): void;
-  answered(): void;
-  supersede(): void;
-  listed(repositories: readonly Repository[]): void;
-  refresh(check?: boolean): Promise<void>;
-  recheck(): Promise<void>;
-  opened(bookId: string): void;
-  written(): void;
-  typed(): void;
-}
 
 const useRepositoryView = (busy: () => boolean): RepositoryViewState => {
   const { bookId: openBookId, openNow } = useReview();

@@ -7,9 +7,11 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { RefusalCode, type SyncView } from '@domain/sync';
+import { RefusalCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { DetailsProvider } from '@contexts/details';
-import { type Publisher, SyncProvider, useSync } from '@contexts/sync';
+import { SyncProvider, useSync } from '@contexts/sync';
+import type { Publisher } from '@typings/sync-context';
 import SyncContext from '@contexts/sync/sync-context';
 import { PublishProvider, usePublish } from '@contexts/publish';
 import { details } from '../../support/book-details';

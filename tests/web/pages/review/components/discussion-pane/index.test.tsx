@@ -6,7 +6,7 @@ import {
 } from 'vitest';
 import { DiscussionProvider } from '@contexts/discussion';
 import { SyncProvider } from '@contexts/sync';
-import type { Comment, Discussion } from '@domain/discussion';
+import type { Comment, Discussion } from '@typings/discussion';
 import DiscussionPane from '@pages/review/components/discussion-pane';
 import RepositoryBar from '@pages/review/components/repository-bar';
 import { type Route, ok } from '../../../../support/fake-http';

@@ -2,7 +2,7 @@ import {
   useRef, useState,
 } from 'preact/hooks';
 import type { Answer } from '@api/answer';
-import type { RepositoryRef, SignInRequest } from '@domain/repository';
+import type { RepositoryRef, SignInRequest } from '@typings/repository';
 import { SignInNeed } from '@domain/sync';
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
@@ -12,7 +12,7 @@ import {
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
-import type { SignInForm } from './sign-in-form';
+import type { SignInForm } from '../types/sign-in-form';
 import signInRefusal from './sign-in-refusal';
 import useAddressShown from './use-address-shown';
 

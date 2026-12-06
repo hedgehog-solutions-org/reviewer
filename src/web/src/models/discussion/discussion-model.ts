@@ -1,4 +1,4 @@
-import type { Comment, Person } from '@domain/discussion';
+import type { Comment, Person } from '@typings/discussion';
 
 export interface Placed {
   readonly comment: Comment;

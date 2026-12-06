@@ -1,10 +1,10 @@
-import {
-  ChangeKind, ChangeState, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import Enums from '@domain/enums';
-import type { Part } from '@domain/book';
+import type { Part } from '@typings/book';
+import type { ChangeItem, ChangeTarget } from '@typings/local-changes-model';
 import RecordNumber from '../record-number';
-import LocalChangesModel, { type ChangeItem, type ChangeTarget } from './local-changes-model';
+import LocalChangesModel from './local-changes-model';
 
 export interface ChangeRow {
   readonly id: string;

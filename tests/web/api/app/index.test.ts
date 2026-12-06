@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '@domain/app';
-import { Theme } from '@domain/app';
+import type { AppState } from '@typings/app';
+import Theme from '@domain/app';
 import AppApi from '@api/app';
 import fakeHttp, { ok } from '../../support/fake-http';
 

@@ -1,4 +1,5 @@
-import { type CommitSheet, useCommit } from '@contexts/commit';
+import { useCommit } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
 import cardOf from './card-of';
 import ConflictCard from './conflict-card';

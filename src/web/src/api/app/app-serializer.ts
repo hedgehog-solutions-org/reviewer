@@ -1,4 +1,4 @@
-import type { Place, SettingsChange } from '@domain/app';
+import type { Place, SettingsChange } from '@typings/app';
 import { placeSchema, settingsChangeSchema } from './app-schema';
 
 export const serializeSettingsToApi = (change: SettingsChange): SettingsChange => (

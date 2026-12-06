@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
-import { type Editing, EditingProvider, useEditing } from '@contexts/editing';
-import type { ValueHandle } from '@contexts/editing/value-handle';
+import { EditingProvider, useEditing } from '@contexts/editing';
+import type { Editing } from '@typings/editing-context';
+import type { ValueHandle } from '@typings/value-handle';
 
 interface Props {
   readonly handles: readonly ValueHandle[];

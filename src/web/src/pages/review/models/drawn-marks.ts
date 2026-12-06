@@ -1,4 +1,4 @@
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import type { Translator } from '@i18n/translator';
 import ItemLines, { type ItemLine } from '@models/history/item-lines';
 import LocalEdges, { type LocalEdge } from './local-edges';

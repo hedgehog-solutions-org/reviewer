@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import DetailsModel, {
-  AuthorKey, DetailsCheck, DetailsField, type DetailsProblem, LONG_TEXT_MAX, PartDetail,
-  ScanSourceKey, TEXT_MAX,
+  AuthorKey, DetailsCheck, DetailsField, LONG_TEXT_MAX, PartDetail, ScanSourceKey, TEXT_MAX,
 } from '@models/details/details-model';
+import type { DetailsProblem } from '@typings/details-types';
 import { details, only } from '../../support/book-details';
 
 const problemOf = (change: (model: DetailsModel) => void, base = details()): DetailsProblem => {

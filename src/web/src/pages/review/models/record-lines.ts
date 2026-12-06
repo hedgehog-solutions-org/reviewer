@@ -1,4 +1,5 @@
-import BookDocument, { type Field } from '@domain/book';
+import BookDocument from '@domain/book';
+import type { Field } from '@typings/book';
 import RecordValues from '@domain/record-values';
 
 export interface RecordLine {

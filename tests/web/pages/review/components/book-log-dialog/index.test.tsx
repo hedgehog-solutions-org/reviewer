@@ -8,7 +8,7 @@ import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
 import { BookLogProvider, useBookLogOpen } from '@contexts/book-log';
 import { SyncProvider } from '@contexts/sync';
-import type { LogEntry } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import BookLogDialog from '@pages/review/components/book-log-dialog';
 import deferred from '../../../../support/deferred';
 import { type Call, type Route, ok } from '../../../../support/fake-http';

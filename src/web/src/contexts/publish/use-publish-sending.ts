@@ -1,6 +1,7 @@
 import type { Answer } from '@api/answer';
-import type { RepositoryRef } from '@domain/repository';
-import { RefusalCode, type SyncView } from '@domain/sync';
+import type { RepositoryRef } from '@typings/repository';
+import { RefusalCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { useTranslator } from '@i18n/provider';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';

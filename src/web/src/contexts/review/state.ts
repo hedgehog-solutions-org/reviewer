@@ -1,40 +1,11 @@
-import type { Place } from '@domain/app';
+import type { Place } from '@typings/app';
+import type { PartStatus } from '@domain/book';
 import type {
-  BookEntry, BookPayload, Book, BookRecord, PartStatus,
-} from '@domain/book';
+  BookEntry, BookPayload, Book, BookRecord,
+} from '@typings/book';
 import BookDocument from '@domain/book';
 import RecordValues from '@domain/record-values';
-
-export interface Revealed {
-  readonly index: number;
-  readonly tick: number;
-}
-
-export interface Landed {
-  readonly placed: boolean;
-  readonly tick: number;
-}
-
-export interface TakenValue {
-  readonly recordIndex: number;
-  readonly key: string;
-  readonly text: string;
-}
-
-export interface ReviewState {
-  readonly listed: boolean;
-  readonly books: readonly BookEntry[];
-  readonly bookIndex: number;
-  readonly bookId: string;
-  readonly document: BookDocument | null;
-  readonly version: string;
-  readonly recordIndex: number;
-  readonly scanIndex: number;
-  readonly openParts: ReadonlySet<string>;
-  readonly done: ReadonlySet<string>;
-  readonly revealed: Revealed | null;
-  readonly landed: Landed | null;
-}
+import type { TakenValue, ReviewState } from '@typings/state';
 
 export const initialState: ReviewState = {
   listed: false,

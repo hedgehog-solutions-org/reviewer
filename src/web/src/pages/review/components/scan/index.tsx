@@ -2,7 +2,7 @@ import type { Ref, RefObject } from 'preact';
 import { useImperativeHandle, useState } from 'preact/hooks';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
-import type { ScanCommands } from '../../hooks/scan-commands';
+import type { ScanCommands } from '../../types/scan-commands';
 import useScanView from '../../hooks/use-scan-view';
 import { transformOf } from '../../models/scan-view';
 import { widthOf } from '../../models/split';

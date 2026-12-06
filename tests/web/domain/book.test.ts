@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import BookDocument, { type Book, PartStatus } from '@domain/book';
+import BookDocument, { PartStatus } from '@domain/book';
+import type { Book } from '@typings/book';
 
 const field = (key: string) => ({ key, label: { en: key } });
 

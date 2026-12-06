@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { PartStatus } from '@domain/book';
 import {
-  type ReviewState, documentTaken, entryOf, firstUsable, initialState, listed, opened, partToggled,
-  recordOf, rememberedIndex, revealSelection, scanShown, selected, statusTaken, ticked,
+  documentTaken, entryOf, firstUsable, initialState, listed, opened, partToggled, recordOf,
+  rememberedIndex, revealSelection, scanShown, selected, statusTaken, ticked,
 } from '@contexts/review/state';
+import type { ReviewState } from '@typings/state';
 import {
   entry, onePart, payload, twoParts,
 } from '../../support/books';

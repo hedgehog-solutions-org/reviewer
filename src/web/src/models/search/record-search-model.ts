@@ -1,13 +1,13 @@
-import type { RecordHit, RecordSearch } from '@domain/repository';
+import type { RecordHit, RecordSearch } from '@typings/repository';
 import { RefusalCode } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
+import type { BrowseFailure, SearchAnswer, Timer } from '@typings/browse-model';
 import LineDates from '../line-dates';
 import Messages from '../messages';
-import RecordHitText, { type HitLines } from './record-hit-text';
+import RecordHitText from './record-hit-text';
+import type { HitLines } from '../types/record-hit-text';
 import SearchFold from './search-fold';
-import BrowseModel, {
-  type BrowseFailure, type SearchAnswer, type Timer,
-} from './browse-model';
+import BrowseModel from './browse-model';
 
 export type RecordSearcher = (
   repository: string,

@@ -1,8 +1,9 @@
-import BookDocument, { type BookRecord, RecordKey } from '@domain/book';
+import BookDocument, { RecordKey } from '@domain/book';
+import type { BookRecord } from '@typings/book';
 import RecordValues from '@domain/record-values';
 import { useTranslator } from '@i18n/provider';
 import type { HistoryTarget } from '@models/history/item-lines';
-import type { ChangeTarget } from '@models/commit/local-changes-model';
+import type { ChangeTarget } from '@typings/local-changes-model';
 import type { ItemMarks } from '../../../models/drawn-marks';
 import ValueField from '../value-field';
 import LastLine from './last-line';

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { describe, expect, it } from 'vitest';
-import type { BookEntry } from '@domain/book';
+import type { BookEntry } from '@typings/book';
 import { DetailsProvider } from '@contexts/details';
 import { EditingProvider } from '@contexts/editing';
 import { IssuesProvider } from '@contexts/issues';

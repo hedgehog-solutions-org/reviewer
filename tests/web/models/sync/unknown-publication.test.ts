@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BookSummary, Repository } from '@domain/repository';
+import type { BookSummary, Repository } from '@typings/repository';
 import { Translator } from '@i18n/translator';
 import UnknownPublication from '@models/sync/unknown-publication';
 

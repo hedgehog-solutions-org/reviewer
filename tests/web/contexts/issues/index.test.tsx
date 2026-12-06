@@ -5,10 +5,10 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import type { Book } from '@domain/book';
+import type { Book } from '@typings/book';
 import Direction from '@domain/direction';
 import { MarkKind } from '@domain/marked-text';
-import type { Selected, Slot } from '@models/issue-slots';
+import type { Selected, Slot } from '@typings/issue-slots';
 import Transcript from '@pages/review/components/transcript';
 import { IssuesProvider, useIssues } from '@contexts/issues';
 import { reviewing } from '../../support/app-state';

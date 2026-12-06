@@ -3,9 +3,10 @@ import BookDocument from '@domain/book';
 import Direction from '@domain/direction';
 import { MarkKind, type Segment } from '@domain/marked-text';
 import {
-  type Slot, type Slots, afterDismiss, caretSlot, countedBooks, dismissed, locate, markAt,
-  markRange, markable, marked, next, position, retyped, slotOf, slotsOf, textAt, valuesOf,
+  afterDismiss, caretSlot, countedBooks, dismissed, locate, markAt, markRange, markable, marked,
+  next, position, retyped, slotOf, slotsOf, textAt, valuesOf,
 } from '@models/issue-slots';
+import type { Slot, Slots } from '@typings/issue-slots';
 import ShownText from '@pages/review/models/shown-text';
 import { entry } from '../support/books';
 import { registers } from '../support/registers';

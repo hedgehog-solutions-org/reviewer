@@ -1,4 +1,4 @@
-import type { ValueHandle } from '@contexts/editing/value-handle';
+import type { ValueHandle } from '@typings/value-handle';
 
 class FakeHandle implements ValueHandle {
   typed: string;

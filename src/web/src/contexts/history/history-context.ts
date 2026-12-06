@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import type { HistoryEntry } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import type { HistoryTarget } from '@models/history/item-lines';
 
 export enum HistoryStatus {

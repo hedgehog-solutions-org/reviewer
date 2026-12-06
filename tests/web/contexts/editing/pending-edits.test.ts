@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import EditGuard, { GuardOutcome } from '@contexts/editing/edit-guard';
 import PendingEdits from '@contexts/editing/pending-edits';
-import type { SaveResult } from '@contexts/editing/save-result';
+import type { SaveResult } from '@typings/save-result';
 
 class Value {
   focused = false;

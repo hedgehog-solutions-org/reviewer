@@ -1,42 +1,20 @@
 import { useCallback, useMemo, useRef } from 'preact/hooks';
 import type { Answer } from '@api/answer';
-import { type Pulled, RefusalCode, type SyncView } from '@domain/sync';
+import { RefusalCode } from '@domain/sync';
+import type { Pulled, SyncView } from '@typings/sync';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
 import SyncReport from '@models/sync/sync-report';
 import WaitWords from '@models/sync/wait-words';
+import type { Publisher } from '@typings/sync-context';
 import { useNotice } from '../notice';
 import { useReview } from '../review';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';
 import { useSignIn } from '../sign-in';
-import { type Publisher, SyncAction } from './sync-context';
-import type { ActionGuard } from './use-action-guard';
+import { SyncAction } from './sync-context';
 import SyncPauses from './sync-pauses';
-import type { RepositoryViewState } from './use-repository-view';
-
-export interface SyncActions {
-  pull(): Promise<void>;
-  push(only?: readonly string[]): Promise<void>;
-  keepLocal(): Promise<void>;
-  publish(): Promise<void>;
-  signInFirst(): Promise<boolean>;
-  setPublisher(run: Publisher | null): void;
-}
-
-interface Needs {
-  viewNow: RepositoryViewState['viewNow'];
-  showView: RepositoryViewState['show'];
-  closed: RepositoryViewState['closed'];
-  answered: RepositoryViewState['answered'];
-  refresh: RepositoryViewState['refresh'];
-  listed: RepositoryViewState['listed'];
-  guarded: ActionGuard['guarded'];
-  still: ActionGuard['still'];
-  takeFreshBook: ActionGuard['takeFreshBook'];
-  reread: ActionGuard['reread'];
-  unanswered: ActionGuard['unanswered'];
-}
+import type { SyncActions, Needs } from '../types/use-sync-actions';
 
 const useSyncActions = ({
   viewNow, showView, closed, answered, refresh, listed,

@@ -4,9 +4,10 @@ import {
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
+import type { OpenBook } from '@typings/review-context';
 import { GuardOutcome, useEditing } from '../editing';
 import { useNotice } from '../notice';
-import { type OpenBook, useReview } from '../review';
+import { useReview } from '../review';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';

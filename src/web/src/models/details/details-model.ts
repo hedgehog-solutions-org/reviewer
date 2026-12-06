@@ -1,20 +1,21 @@
 import type {
   BookDetails, DetailsAuthor, DetailsChange, DetailsHeader, DetailsPart, DetailsScanSource,
   PartDetails,
-} from '@domain/details';
-import type { Archive } from '@domain/repository';
+} from '@typings/details';
+import type { Archive } from '@typings/repository';
+import type {
+  AuthorRow, DetailsNote, DetailsProblem, DetailsState, PartRow, Snapshot, Where,
+} from '@typings/details-types';
 import placeProblems from './details-problem-place';
 import { rebaseState } from './details-rebase';
 import {
-  ARCHIVE, AUTHOR_KEYS, type AuthorRow, AuthorKey, BOOK_TEXT, DetailsCheck, type DetailsNote,
-  DetailsField, type DetailsProblem, type DetailsState, PART_KEYS, PartDetail, type PartRow,
-  SCAN_SOURCE_KEYS, ScanSourceKey, type Snapshot, TOP, type Where,
+  ARCHIVE, AUTHOR_KEYS, AuthorKey, BOOK_TEXT, DetailsCheck, DetailsField, PART_KEYS, PartDetail,
+  SCAN_SOURCE_KEYS, ScanSourceKey, TOP,
 } from './details-types';
 
 export {
   AuthorKey, DetailsCheck, DetailsField, PartDetail, ScanSourceKey,
 } from './details-types';
-export type { AuthorRow, DetailsNote, DetailsProblem } from './details-types';
 
 export interface Rebased {
   readonly model: DetailsModel;

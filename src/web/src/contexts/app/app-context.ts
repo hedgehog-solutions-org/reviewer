@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import type { AppState } from '@domain/app';
+import type { AppState } from '@typings/app';
 import type { Page } from './page';
 import type { AppActions } from './use-app-actions';
 

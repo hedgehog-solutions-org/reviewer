@@ -1,6 +1,7 @@
 import Enums from '@domain/enums';
 import { HistoryItem } from '@domain/history';
-import { Review, type SyncView } from '@domain/sync';
+import { Review } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import type { HistoryTarget } from './item-lines';
 
 const hiddenDiffs = (view: SyncView | null, target: HistoryTarget): boolean => {

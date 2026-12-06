@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type HistoryEntry } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import EntryDetail, { DetailValueKind } from '@pages/review/models/entry-detail';

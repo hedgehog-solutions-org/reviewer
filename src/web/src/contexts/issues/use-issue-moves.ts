@@ -1,12 +1,12 @@
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import Direction from '@domain/direction';
 import { useTranslator } from '@i18n/provider';
-import {
-  type IssueMark, type Slot, type Slots, countedBooks, next,
-} from '@models/issue-slots';
+import { countedBooks, next } from '@models/issue-slots';
+import type { IssueMark, Slot, Slots } from '@typings/issue-slots';
+import type { OpenBook } from '@typings/review-context';
 import { useEditing } from '../editing';
 import { useNotice } from '../notice';
-import { type OpenBook, Opening, useReview } from '../review';
+import { Opening, useReview } from '../review';
 import reportBug from '../services/report-bug';
 
 export interface IssueMoves {

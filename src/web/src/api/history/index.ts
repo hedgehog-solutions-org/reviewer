@@ -1,4 +1,4 @@
-import type { BookLog, ItemHistory } from '@domain/history';
+import type { BookLog, ItemHistory } from '@typings/history';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import { bookLogSchema, itemHistorySchema } from './history-schema';

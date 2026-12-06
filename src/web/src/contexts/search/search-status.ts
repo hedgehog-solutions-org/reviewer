@@ -1,7 +1,7 @@
 import type { Translator } from '@i18n/translator';
 import type BrowseModel from '@models/search/browse-model';
 import type RecordSearchModel from '@models/search/record-search-model';
-import type { SearchStatus } from './search-context';
+import type { SearchStatus } from '@typings/search-context';
 
 export interface StatusSources {
   readonly listFailure: string | null;

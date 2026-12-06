@@ -1,0 +1,31 @@
+import type { PublishFocus } from '@contexts/publish/publish-context';
+import type { PublishStep } from '@models/sync/publish-steps';
+import type { Repository, BookSummary } from './repository';
+
+export interface PublishFocusRequest {
+  readonly target: PublishFocus;
+  readonly tick: number;
+}
+
+export interface PublishQuestion {
+  readonly step: PublishStep;
+  readonly repositories: readonly Repository[];
+  readonly choice: number;
+  readonly question: string;
+  readonly books: readonly BookSummary[];
+  readonly adoptable: boolean;
+  readonly again: string;
+  readonly error: string;
+  readonly problems: readonly string[];
+  readonly busy: boolean;
+  readonly focus: PublishFocusRequest;
+}
+
+export interface Publish {
+  readonly question: PublishQuestion | null;
+  choose(index: number): void;
+  go(): void;
+  again(): void;
+  adopt(book: string): void;
+  cancel(): void;
+}

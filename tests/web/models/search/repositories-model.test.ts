@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { Answer } from '@api/answer';
-import type { Repository, RepositoryList } from '@domain/repository';
+import type { Repository, RepositoryList } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import RepositoriesModel, { RepositoryAction } from '@models/search/repositories-model';

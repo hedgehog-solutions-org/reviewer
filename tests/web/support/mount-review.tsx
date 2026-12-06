@@ -1,8 +1,8 @@
 import { screen } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { EditingProvider } from '@contexts/editing';
-import type { AppState } from '@domain/app';
-import type { Book } from '@domain/book';
+import type { AppState } from '@typings/app';
+import type { Book } from '@typings/book';
 import { reviewing } from './app-state';
 import { entry, onePart, payload } from './books';
 import fakeHttp, { type Route, ok } from './fake-http';

@@ -1,4 +1,4 @@
-import type { Person } from '@domain/discussion';
+import type { Person } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 
 interface Props {

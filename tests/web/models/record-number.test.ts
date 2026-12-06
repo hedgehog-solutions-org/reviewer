@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Part } from '@domain/book';
+import type { Part } from '@typings/book';
 import RecordNumber from '@models/record-number';
 
 const PARTS: readonly Part[] = [

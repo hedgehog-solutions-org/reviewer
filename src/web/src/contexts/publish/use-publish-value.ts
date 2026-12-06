@@ -3,16 +3,19 @@ import {
 } from 'preact/hooks';
 import type { Answer } from '@api/answer';
 import useAsk from '@hooks/use-ask';
-import type { Repository, RepositoryRef } from '@domain/repository';
-import { RefusalCode, type SyncView } from '@domain/sync';
+import type { Repository, RepositoryRef } from '@typings/repository';
+import { RefusalCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import { PublishOutcome, PublishStep } from '@models/sync/publish-steps';
 import UnknownPublication from '@models/sync/unknown-publication';
+import type { Publisher } from '@typings/sync-context';
+import type { Publish, PublishQuestion } from '@typings/publish-context';
 import { DetailsOutcome, DetailsPurpose, useDetails } from '../details';
 import reportBug from '../services/report-bug';
-import { type Publisher, useSync } from '../sync';
-import { type Publish, PublishFocus, type PublishQuestion } from './publish-context';
+import { useSync } from '../sync';
+import { PublishFocus } from './publish-context';
 import PublishAttempt from './publish-attempt';
 import usePublishSending from './use-publish-sending';
 

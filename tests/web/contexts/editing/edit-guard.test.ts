@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import EditGuard, { GuardOutcome } from '@contexts/editing/edit-guard';
-import type { SaveResult } from '@contexts/editing/save-result';
+import type { SaveResult } from '@typings/save-result';
 
 class FakeLock {
   readonly calls: string[] = [];

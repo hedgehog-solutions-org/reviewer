@@ -1,5 +1,5 @@
 import { useMemo } from 'preact/hooks';
-import type { RepositoryRef } from '@domain/repository';
+import type { RepositoryRef } from '@typings/repository';
 import { RepositoryAction } from '@models/search/repositories-model';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';

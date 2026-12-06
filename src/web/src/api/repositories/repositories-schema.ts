@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type {
   Account, AccountRef, Repository, RepositoryList, RepositoryRef,
-} from '@domain/repository';
+} from '@typings/repository';
 import { listOf, shape } from '../schema';
 
 export const accountSchema = shape({

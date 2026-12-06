@@ -1,11 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useContext, useMemo } from 'preact/hooks';
-import DiscussionContext, {
-  type DiscussionBadge, type DiscussionBoard, DiscussionBadgeContext,
-} from './discussion-context';
+import type { DiscussionBadge, DiscussionBoard } from '@typings/discussion-context';
+import DiscussionContext, { DiscussionBadgeContext } from './discussion-context';
 import useDiscussionValue from './use-discussion-value';
-
-export { type DiscussionBadge, type DiscussionBoard, type DiscussionSheet } from './discussion-context';
 
 export const DiscussionProvider = ({ children }: { children: ComponentChildren }) => {
   const value = useDiscussionValue();

@@ -1,6 +1,6 @@
 import { type Dispatch, type StateUpdater, useCallback } from 'preact/hooks';
 import type { Answer } from '@api/answer';
-import type { AppState } from '@domain/app';
+import type { AppState } from '@typings/app';
 import type { Translator } from '@i18n/translator';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';

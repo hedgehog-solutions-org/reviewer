@@ -5,9 +5,8 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import {
-  ChangeKind, ChangeState, HeldCode, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState, HeldCode } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import DetailsDialog from '@pages/review/components/details-dialog';
 import CommitDialog from '@pages/review/components/commit-dialog';
 import {

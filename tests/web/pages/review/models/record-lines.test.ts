@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Field } from '@domain/book';
+import type { Field } from '@typings/book';
 import RecordLines from '@pages/review/models/record-lines';
 
 const FIELDS: readonly Field[] = [

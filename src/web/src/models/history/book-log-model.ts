@@ -1,6 +1,7 @@
 import type BookDocument from '@domain/book';
 import Enums from '@domain/enums';
-import { HistoryItem, type LogEntry } from '@domain/history';
+import { HistoryItem } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import type { Translator } from '@i18n/translator';
 import HistoryModel from './history-model';
 import RecordNumber from '../record-number';

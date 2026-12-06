@@ -3,7 +3,7 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { Theme } from '@domain/app';
+import Theme from '@domain/app';
 import { WindowMode } from '@platform/desktop-bridge';
 import { useTranslator } from '@i18n/provider';
 import { Screen } from '@app';

@@ -3,15 +3,15 @@ import {
 } from 'preact/hooks';
 import type { PartStatus } from '@domain/book';
 import { useTranslator } from '@i18n/provider';
+import type { Editing } from '@typings/editing-context';
+import type { SaveResult } from '@typings/save-result';
+import type { ValueHandle } from '@typings/value-handle';
 import { useNotice } from '../notice';
 import { useReview } from '../review';
 import reportBug from '../services/report-bug';
 import EditGuard from './edit-guard';
-import type { Editing } from './editing-context';
 import PendingEdits, { type FocusTarget } from './pending-edits';
-import type { SaveResult } from './save-result';
 import useBookLeave from './use-book-leave';
-import type { ValueHandle } from './value-handle';
 import useValueSaver from './use-value-saver';
 
 const inOrder = (handles: ReadonlySet<ValueHandle>): ValueHandle[] => (

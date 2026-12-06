@@ -1,6 +1,6 @@
 import type { RefObject } from 'preact';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
-import type { Revealed } from '@contexts/review';
+import type { Revealed } from '@typings/state';
 import type BookDocument from '@domain/book';
 
 interface Needs {

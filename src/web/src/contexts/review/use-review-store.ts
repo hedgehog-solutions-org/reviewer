@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'preact/hooks';
-import { type ReviewState, initialState } from './state';
+import type { ReviewState } from '@typings/state';
+import { initialState } from './state';
 
 export type Update = (change: (state: ReviewState) => ReviewState) => void;
 

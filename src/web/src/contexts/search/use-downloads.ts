@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Rejection } from '@models/messages';
-import type { Repository } from '@domain/repository';
+import type { Repository } from '@typings/repository';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import type { HitRow } from '@models/search/record-search-model';

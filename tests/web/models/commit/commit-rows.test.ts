@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Part, PartStatus } from '@domain/book';
-import {
-  type Change, ChangeKind, ChangeState, type SyncView,
-} from '@domain/sync';
+import { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
+import { ChangeKind, ChangeState } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import CommitRows, { CommitArea } from '@models/commit/commit-rows';
 import { linked } from '../../support/sync-views';
 

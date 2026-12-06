@@ -1,4 +1,5 @@
-import { type CommitSheet, useCommit } from '@contexts/commit';
+import { useCommit } from '@contexts/commit';
+import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
 
 const PushButton = ({ sheet }: { sheet: CommitSheet }) => {

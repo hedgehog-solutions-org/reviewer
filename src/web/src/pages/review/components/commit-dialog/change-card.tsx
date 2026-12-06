@@ -3,7 +3,7 @@ import Enums from '@domain/enums';
 import { ChangeKind } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 import ChangeBody from './change-body';
 import {
   CardButton, CardError, SendAgainButton, SendAgainQuestion, UndoButton,

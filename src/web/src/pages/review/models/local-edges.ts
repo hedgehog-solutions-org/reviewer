@@ -1,6 +1,5 @@
-import {
-  type Change, ChangeKind, ChangeState, type SyncView,
-} from '@domain/sync';
+import { ChangeKind, ChangeState } from '@domain/sync';
+import type { Change, SyncView } from '@typings/sync';
 import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 

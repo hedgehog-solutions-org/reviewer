@@ -1,8 +1,8 @@
 import type { RefObject } from 'preact';
 import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
-import type { Person } from '@domain/discussion';
+import type { Person } from '@typings/discussion';
 import ModKey from '@platform/mod-key';
-import type { ComposerRegistry } from './composer-keys';
+import type { ComposerRegistry } from '../../types/composer-keys';
 
 export interface ComposerState {
   readonly offered: readonly Person[];

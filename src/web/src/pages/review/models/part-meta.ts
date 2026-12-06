@@ -1,4 +1,5 @@
-import BookDocument, { type Part } from '@domain/book';
+import BookDocument from '@domain/book';
+import type { Part } from '@typings/book';
 
 class PartMeta {
   static of(part: Part, done: ReadonlySet<string>): string {

@@ -1,5 +1,5 @@
 import { createContext } from 'preact';
-import type { LogEntry } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
 
 export interface BookLogSheet {

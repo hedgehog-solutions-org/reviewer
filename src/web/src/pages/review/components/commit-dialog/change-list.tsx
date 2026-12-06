@@ -1,8 +1,7 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
-import {
-  type CommitListRow, type CommitSheet, RowPlace, useCommit,
-} from '@contexts/commit';
+import { RowPlace, useCommit } from '@contexts/commit';
+import type { CommitListRow, CommitSheet } from '@typings/commit-context';
 import { useSyncView } from '@contexts/sync';
 import { useTranslator } from '@i18n/provider';
 import LocalEdges from '../../models/local-edges';

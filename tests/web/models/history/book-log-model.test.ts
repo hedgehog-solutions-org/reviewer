@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import BookDocument, { type Part, PartStatus } from '@domain/book';
-import { HistoryItem, type LogEntry } from '@domain/history';
+import BookDocument, { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
+import { HistoryItem } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import { Translator } from '@i18n/translator';
 import BookLogModel from '@models/history/book-log-model';
 

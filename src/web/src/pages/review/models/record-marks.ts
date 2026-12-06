@@ -1,6 +1,7 @@
 import {
-  type Change, ChangeKind, ChangeState, HeldCode, type ItemReview, Review, type SyncView,
+  ChangeKind, ChangeState, HeldCode, Review,
 } from '@domain/sync';
+import type { Change, ItemReview, SyncView } from '@typings/sync';
 import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import { ChangeMark } from '@models/commit/change-tones';

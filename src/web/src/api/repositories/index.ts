@@ -1,4 +1,4 @@
-import type { RepositoryList } from '@domain/repository';
+import type { RepositoryList } from '@typings/repository';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import { repositoryListSchema } from './repositories-schema';

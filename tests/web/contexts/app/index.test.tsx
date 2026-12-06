@@ -3,7 +3,7 @@ import {
   describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { Theme } from '@domain/app';
+import Theme from '@domain/app';
 import { useApp } from '@contexts/app';
 import { atHome, reviewing } from '../../support/app-state';
 import deferred from '../../support/deferred';

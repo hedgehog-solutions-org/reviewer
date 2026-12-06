@@ -1,4 +1,4 @@
-import type { BookEntry } from '@domain/book';
+import type { BookEntry } from '@typings/book';
 import { PartStatus } from '@domain/book';
 import type { Translator } from '@i18n/translator';
 

@@ -1,4 +1,4 @@
-import type { SaveResult } from './save-result';
+import type { SaveResult } from '@typings/save-result';
 
 export interface EditLock {
   hold(): void;

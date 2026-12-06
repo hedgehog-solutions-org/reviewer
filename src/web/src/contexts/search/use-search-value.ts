@@ -4,8 +4,8 @@ import {
 import { useTranslator } from '@i18n/provider';
 import { SearchMode } from '@models/search/browse-model';
 import useAliveRef from '@hooks/use-alive-ref';
+import type { Search } from '@typings/search-context';
 import reportBug from '../services/report-bug';
-import type { Search } from './search-context';
 import searchStatus from './search-status';
 import useDownloads from './use-downloads';
 import useRepositoryChoice from './use-repository-choice';

@@ -1,5 +1,6 @@
 import { HistoryItem } from '@domain/history';
-import BookDocument, { type Field, type Part } from '@domain/book';
+import BookDocument from '@domain/book';
+import type { Field, Part } from '@typings/book';
 import type { Translator } from '@i18n/translator';
 import DiffLines from '@models/history/diff-lines';
 

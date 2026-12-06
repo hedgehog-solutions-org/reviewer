@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  type Change, ChangeKind, ChangeState, type Conflict, HeldCode, type ItemReview, Review,
-  type SyncView,
+  ChangeKind, ChangeState, HeldCode, Review,
 } from '@domain/sync';
+import type {
+  Change, Conflict, ItemReview, SyncView,
+} from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import ChangeTones, { ChangeMark, ChangeTone } from '@models/commit/change-tones';

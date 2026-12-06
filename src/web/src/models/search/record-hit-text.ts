@@ -1,35 +1,13 @@
 import BookDocument from '@domain/book';
 import Enums from '@domain/enums';
-import type { RecordHit } from '@domain/repository';
+import type { RecordHit } from '@typings/repository';
 import { Review } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
 import LastLineText from '../history/last-line-text';
 import SearchFold from './search-fold';
-
-export interface HitValue {
-  readonly key: string;
-  readonly label: string;
-  readonly value: string;
-  readonly matched: boolean;
-}
-
-export interface HitLines {
-  readonly key: string;
-  readonly headline: string;
-  readonly values: readonly HitValue[];
-  readonly notReviewed: boolean;
-  readonly last: string;
-}
-
-export interface HitGroup {
-  readonly book: RecordHit['book'];
-  readonly hits: readonly RecordHit[];
-}
-
-export interface BookHeading {
-  readonly title: string;
-  readonly detail: string;
-}
+import type {
+  HitValue, HitLines, HitGroup, BookHeading,
+} from '../types/record-hit-text';
 
 class RecordHitText {
   private static readonly SHOWN = 3;

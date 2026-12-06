@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Field } from '@domain/book';
+import type { Field } from '@typings/book';
 import RecordDiff, { ValueKind } from '@domain/record-diff';
 
 const FIELDS: readonly Field[] = [

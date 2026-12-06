@@ -1,4 +1,4 @@
-import type { SignInRequest } from '@domain/repository';
+import type { SignInRequest } from '@typings/repository';
 import { signInRequestSchema } from './account-schema';
 
 export const serializeCodeRequestToApi = (repository: string, email: string) => ({

@@ -2,7 +2,7 @@ import {
   useCallback, useEffect, useState,
 } from 'preact/hooks';
 import type { Answer } from '@api/answer';
-import type { RepositoryList } from '@domain/repository';
+import type { RepositoryList } from '@typings/repository';
 import useAliveRef from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import type { Translator } from '@i18n/translator';

@@ -1,6 +1,6 @@
 import { CardAction, useCommit } from '@contexts/commit';
 import { useTranslator } from '@i18n/provider';
-import type { ChangeItem } from '@models/commit/local-changes-model';
+import type { ChangeItem } from '@typings/local-changes-model';
 import MarkedWords from '../marked-words';
 
 interface TitleProps {

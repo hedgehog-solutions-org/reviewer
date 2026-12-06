@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RecordHit } from '@domain/repository';
+import type { RecordHit } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import RecordHitText from '@models/search/record-hit-text';

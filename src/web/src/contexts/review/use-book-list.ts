@@ -1,5 +1,5 @@
 import { useCallback } from 'preact/hooks';
-import type { BookEntry } from '@domain/book';
+import type { BookEntry } from '@typings/book';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';

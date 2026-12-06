@@ -2,7 +2,7 @@ import { CardAction, useCommit } from '@contexts/commit';
 import RecordDiff from '@domain/record-diff';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
-import type { RejectedItem } from '@models/commit/local-changes-model';
+import type { RejectedItem } from '@typings/local-changes-model';
 import RecordDiffLabels from '../../models/record-diff-labels';
 import { DiffSide, RecordDiffSingle } from '../record-diff';
 import {

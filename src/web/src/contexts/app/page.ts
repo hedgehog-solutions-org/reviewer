@@ -1,4 +1,4 @@
-import type { AppState } from '@domain/app';
+import type { AppState } from '@typings/app';
 
 export enum Page {
   Home = 'home',

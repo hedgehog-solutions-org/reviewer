@@ -1,11 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import PublishContext, { type Publish } from './publish-context';
+import type { Publish } from '@typings/publish-context';
+import PublishContext from './publish-context';
 import usePublishValue from './use-publish-value';
 
-export {
-  type Publish, PublishFocus, type PublishFocusRequest, type PublishQuestion,
-} from './publish-context';
+export { PublishFocus } from './publish-context';
 export { PublishStep } from '@models/sync/publish-steps';
 
 export const PublishProvider = ({ children }: { children: ComponentChildren }) => {

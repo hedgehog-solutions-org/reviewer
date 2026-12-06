@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import DetailsModel, { DetailsField, type DetailsProblem } from '@models/details/details-model';
+import DetailsModel, { DetailsField } from '@models/details/details-model';
+import type { DetailsProblem } from '@typings/details-types';
 import { details, only } from '../../support/book-details';
 
 const placed = (line: string): DetailsProblem => (

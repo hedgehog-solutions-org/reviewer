@@ -2,7 +2,7 @@ import type DetailsModel from '@models/details/details-model';
 import {
   DetailsField, PartDetail, ScanSourceKey,
 } from '@models/details/details-types';
-import type { DetailsForm } from './details-context';
+import type { DetailsForm } from '@typings/details-context';
 import type DetailsFormState from './details-form-state';
 import {
   isScanSourceSlot, noteSlot, problemSlot, whereOf,

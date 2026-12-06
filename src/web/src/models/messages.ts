@@ -1,4 +1,4 @@
-import type { Refusal } from '@domain/app';
+import type { Refusal } from '@typings/app';
 import type { Translator } from '@i18n/translator';
 
 export interface Rejection {

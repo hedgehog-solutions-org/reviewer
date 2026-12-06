@@ -1,10 +1,11 @@
 import type { Answer } from '@api/answer';
-import type { BookSummary, Repository, RepositoryRef } from '@domain/repository';
+import type { BookSummary, Repository, RepositoryRef } from '@typings/repository';
 import { RefusalCode } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
 import PublishSteps, { PublishStep } from '@models/sync/publish-steps';
 import refusalSentence from '@models/refusal-sentence';
-import { PublishFocus, type PublishQuestion } from './publish-context';
+import type { PublishQuestion } from '@typings/publish-context';
+import { PublishFocus } from './publish-context';
 
 export interface StepShown {
   readonly books?: readonly BookSummary[];

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { type Part, PartStatus } from '@domain/book';
+import { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import DescriptionLines from '@pages/review/models/description-lines';

@@ -25,7 +25,7 @@ import PublishDialog from './components/publish-dialog';
 import Scan from './components/scan';
 import Topbar from './components/topbar';
 import Transcript from './components/transcript';
-import type { ScanCommands } from './hooks/scan-commands';
+import type { ScanCommands } from './types/scan-commands';
 import useFocusArrival from './hooks/use-focus-arrival';
 import usePageLifecycle from './hooks/use-page-lifecycle';
 import useSelectionSlot from './hooks/use-selection-slot';

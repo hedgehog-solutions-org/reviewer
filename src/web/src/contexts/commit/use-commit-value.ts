@@ -2,12 +2,11 @@ import {
   useCallback, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import { KeptSide } from '@domain/sync';
+import type { Commit, CommitSheet, ShownInBook } from '@typings/commit-context';
 import { useDetails } from '../details';
 import { useReview } from '../review';
 import { useSync } from '../sync';
-import {
-  CardAction, type Commit, CommitFocus, type CommitSheet, type ShownInBook,
-} from './commit-context';
+import { CardAction, CommitFocus } from './commit-context';
 import type CommitChoices from './commit-choices';
 import commitSheet from './commit-sheet';
 import LateRefusals from './late-refusals';

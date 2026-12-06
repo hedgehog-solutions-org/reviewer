@@ -2,7 +2,7 @@ import { CardAction, useCommit } from '@contexts/commit';
 import RecordDiff from '@domain/record-diff';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
-import type { ConflictItem } from '@models/commit/local-changes-model';
+import type { ConflictItem } from '@typings/local-changes-model';
 import RecordDiffLabels from '../../models/record-diff-labels';
 import RecordDiffView from '../record-diff';
 import { CardButton, CardError } from './card-controls';

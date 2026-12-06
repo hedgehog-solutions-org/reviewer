@@ -1,5 +1,6 @@
 import Enums from '@domain/enums';
-import { HistoryAction, type LastLine } from '@domain/history';
+import { HistoryAction } from '@domain/history';
+import type { LastLine } from '@typings/history';
 import type { Translator } from '@i18n/translator';
 
 export interface LineParts {

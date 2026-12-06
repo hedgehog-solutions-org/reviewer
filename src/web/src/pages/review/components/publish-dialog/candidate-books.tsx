@@ -1,6 +1,7 @@
 import { useMemo } from 'preact/hooks';
 import BookSummary from '@components/book-summary';
-import { type PublishQuestion, usePublish } from '@contexts/publish';
+import { usePublish } from '@contexts/publish';
+import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
 import BookSummaryText from '@models/search/book-summary-text';
 

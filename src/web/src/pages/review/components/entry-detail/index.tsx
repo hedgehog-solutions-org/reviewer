@@ -1,5 +1,5 @@
 import { Fragment } from 'preact';
-import type { HistoryEntry } from '@domain/history';
+import type { HistoryEntry } from '@typings/history';
 import { useTranslator } from '@i18n/provider';
 import EntryDetail, { type DetailValue, DetailValueKind } from '../../models/entry-detail';
 import MarkedWords from '../marked-words';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Part } from '@domain/book';
+import type { Part } from '@typings/book';
 import PartMeta from '@pages/review/models/part-meta';
 
 const part = (more: Partial<Part> = {}): Part => ({

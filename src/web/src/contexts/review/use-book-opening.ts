@@ -1,15 +1,15 @@
 import { useCallback, useRef } from 'preact/hooks';
-import type { Book } from '@domain/book';
+import type { Book } from '@typings/book';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
+import type { OpenBook } from '@typings/review-context';
+import type { ReviewState, TakenValue } from '@typings/state';
 import { useNotice } from '../notice';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';
-import { type OpenBook, Opening } from './review-context';
-import {
-  type ReviewState, type TakenValue, documentTaken, opened, valueTaken,
-} from './state';
+import { Opening } from './review-context';
+import { documentTaken, opened, valueTaken } from './state';
 import type { Update } from './use-review-store';
 
 export interface BookOpening {

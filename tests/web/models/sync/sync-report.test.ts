@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Pushed } from '@domain/sync';
+import type { Pushed } from '@typings/sync';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import SyncReport from '@models/sync/sync-report';

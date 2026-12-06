@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { Archive, BookSummary } from '@domain/repository';
-import type { LastLine } from '@domain/history';
-import type { RecordContent } from '@domain/sync';
+import type { Archive, BookSummary } from '@typings/repository';
+import type { LastLine } from '@typings/history';
+import type { RecordContent } from '@typings/sync';
 import { shape } from './schema';
 
 export const emptySchema = shape({}) satisfies z.ZodType<object>;

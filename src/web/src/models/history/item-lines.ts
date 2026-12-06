@@ -1,6 +1,8 @@
 import Enums from '@domain/enums';
-import { HistoryItem, type LastLine } from '@domain/history';
-import { type ItemReview, Review, type SyncView } from '@domain/sync';
+import { HistoryItem } from '@domain/history';
+import type { LastLine } from '@typings/history';
+import { Review } from '@domain/sync';
+import type { ItemReview, SyncView } from '@typings/sync';
 import type { Translator } from '@i18n/translator';
 import LastLineText from './last-line-text';
 

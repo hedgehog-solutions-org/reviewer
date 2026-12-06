@@ -25,7 +25,7 @@ const SRC = 'src/web/src';
 
 const LAYERS = [
   'domain', 'api', 'contexts', 'pages', 'components', 'models', 'hooks', 'i18n', 'platform',
-  'app',
+  'app', 'types',
 ];
 
 const ZONE_MESSAGE = 'Layer rule of the design: see "What each layer may do".';
@@ -192,8 +192,8 @@ const config = [
       'reviewer/why-comments': 'error',
       'import-x/no-restricted-paths': ['error', {
         zones: [
-          zone('domain', without('domain')),
-          zone('api', without('domain', 'api')),
+          zone('domain', without('domain', 'types')),
+          zone('api', without('domain', 'api', 'types')),
           zone('models', MODEL_FORBIDDEN.concat('pages')),
           zone('pages/*/models', MODEL_FORBIDDEN),
           zone('pages', ['api', 'contexts/services']),
@@ -203,6 +203,28 @@ const config = [
           zone('i18n', ['contexts/services']),
           zone('platform', ['contexts/services']),
         ],
+      }],
+    },
+  },
+  {
+    // A `types/` directory holds only declarations. It may name anything in any layer, but only
+    // as a type: no import of it runs, so it adds no import cycle at run time.
+    name: 'reviewer/types',
+    files: [`${SRC}/types/**/*.ts`, `${SRC}/**/types/**/*.ts`],
+    rules: {
+      '@typescript-eslint/consistent-type-imports': ['error', {
+        prefer: 'type-imports',
+        fixStyle: 'separate-type-imports',
+      }],
+      'import-x/consistent-type-specifier-style': ['error', 'prefer-top-level'],
+      'no-restricted-syntax': ['error', ...AIRBNB_RESTRICTED_SYNTAX, {
+        selector: 'TSUnionType:has(> TSLiteralType)',
+        message: 'Use an enum instead of a union of literal types.',
+      }, {
+        selector: ':matches(Program, ExportNamedDeclaration, ExportDefaultDeclaration) > '
+          + ':matches(VariableDeclaration, FunctionDeclaration, ClassDeclaration, '
+          + 'TSEnumDeclaration, ExpressionStatement)',
+        message: 'A types/ file holds only interfaces and type aliases: no code runs here.',
       }],
     },
   },

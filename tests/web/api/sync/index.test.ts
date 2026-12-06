@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { BookSummary } from '@domain/repository';
+import type { BookSummary } from '@typings/repository';
 import {
   ChangeKind, ChangeState, Goes, HeldCode, KeptSide, RefusalCode, Review,
 } from '@domain/sync';
-import type { Change, Conflict, SyncView } from '@domain/sync';
+import type { Change, Conflict, SyncView } from '@typings/sync';
 import SyncApi from '@api/sync';
 import { linked, LOCAL } from '../../support/sync-views';
 import fakeHttp, { type Route, ok } from '../../support/fake-http';

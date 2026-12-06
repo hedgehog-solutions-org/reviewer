@@ -1,63 +1,17 @@
-import type { BookEntry } from '@domain/book';
+import type { BookEntry } from '@typings/book';
 import type BookDocument from '@domain/book';
 import { RecordKey } from '@domain/book';
 import Direction from '@domain/direction';
 import { MarkKind, MarkedText, type Segment } from '@domain/marked-text';
 import RecordValues from '@domain/record-values';
-
-export interface ValuePlace {
-  readonly record: number;
-  readonly key: string;
-}
-
-export interface Slot extends ValuePlace {
-  readonly idx: number;
-  readonly vacant: boolean;
-}
-
-export interface ValueText extends ValuePlace {
-  readonly text: string;
-}
-
-export interface IssueMark extends ValuePlace {
-  readonly idx: number;
-  readonly kind: MarkKind;
-  readonly value: number;
-}
-
-export interface Slots {
-  readonly values: readonly ValueText[];
-  readonly marks: readonly IssueMark[];
-}
-
-export interface Location {
-  readonly index: number;
-  readonly occupied: boolean;
-}
-
-export interface TextRange {
-  readonly start: number;
-  readonly end: number;
-}
-
-export interface Selected extends ValuePlace, TextRange {}
-
-export interface Marked {
-  readonly text: string;
-  readonly idx: number;
-}
-
-export type Typed = (place: ValuePlace) => string | undefined;
+import type {
+  ValuePlace, Slot, ValueText, IssueMark, Slots, Location, TextRange, Marked, Typed, Span,
+  MarkRange,
+} from '@typings/issue-slots';
 
 const same = (a: ValuePlace, b: ValuePlace): boolean => a.record === b.record && a.key === b.key;
 
 const isMark = (segment: Segment): boolean => segment.kind !== MarkKind.Text;
-
-interface Span {
-  readonly segment: Segment;
-  readonly start: number;
-  readonly end: number;
-}
 
 const spansOf = (text: string): Span[] => {
   let at = 0;
@@ -192,10 +146,6 @@ export const caretSlot = (
 
   return { ...place, idx: before, vacant: true };
 };
-
-export interface MarkRange extends TextRange {
-  readonly kind: MarkKind;
-}
 
 export const markRange = (text: string, idx: number): MarkRange | null => {
   const span = markSpans(text)[idx];

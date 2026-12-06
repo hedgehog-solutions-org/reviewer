@@ -1,4 +1,5 @@
-import { type AppState, Theme } from '@domain/app';
+import Theme from '@domain/app';
+import type { AppState } from '@typings/app';
 
 export const atHome = (more: Partial<AppState> = {}): AppState => ({
   folder: null,

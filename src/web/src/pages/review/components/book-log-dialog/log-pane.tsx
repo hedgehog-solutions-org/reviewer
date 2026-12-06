@@ -1,6 +1,7 @@
 import type BookDocument from '@domain/book';
 import Enums from '@domain/enums';
-import { HistoryAction, HistoryItem, type LogEntry } from '@domain/history';
+import { HistoryAction, HistoryItem } from '@domain/history';
+import type { LogEntry } from '@typings/history';
 import { useTranslator } from '@i18n/provider';
 import AccountText from '@models/search/account-text';
 import type { LogRow } from '@models/history/book-log-model';

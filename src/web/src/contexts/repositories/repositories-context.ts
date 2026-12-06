@@ -1,6 +1,6 @@
 import { createContext } from 'preact';
 import type { RepositoryRow } from '@models/search/repositories-model';
-import type { RepositoryRef } from '@domain/repository';
+import type { RepositoryRef } from '@typings/repository';
 import type { FocusRequest } from './focus-request';
 
 export interface Repositories {

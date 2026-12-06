@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { ComponentChildren } from 'preact';
 import type { HttpClient } from '@api/http-client';
 import { AppProviders } from '@app';
-import type { AppState } from '@domain/app';
+import type { AppState } from '@typings/app';
 import { DesktopBridge, type WindowApi } from '@platform/desktop-bridge';
 import fakeHttp from './fake-http';
 

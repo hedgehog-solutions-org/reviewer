@@ -1,4 +1,4 @@
-import type { AccountPayload, SignedOut, SignInRequest } from '@domain/repository';
+import type { AccountPayload, SignedOut, SignInRequest } from '@typings/repository';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import { emptySchema } from '../shared-schema';

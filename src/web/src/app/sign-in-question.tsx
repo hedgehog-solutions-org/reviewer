@@ -1,5 +1,5 @@
 import SignInDialog from '@components/sign-in-dialog';
-import type { RepositoryRef } from '@domain/repository';
+import type { RepositoryRef } from '@typings/repository';
 import { SignInFormContext, useSignInAsked, useSignInQuestion } from '@contexts/sign-in';
 
 interface Props {

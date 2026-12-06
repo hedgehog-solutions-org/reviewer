@@ -1,7 +1,8 @@
 import type { ChangeRow } from '@models/commit/commit-rows';
 import { PartTick } from '@models/commit/commit-selection';
 import type CommitSelection from '@models/commit/commit-selection';
-import { type CommitListRow, type CommitSheet, RowPlace } from './commit-context';
+import type { CommitListRow, CommitSheet } from '@typings/commit-context';
+import { RowPlace } from './commit-context';
 import type CommitChoices from './commit-choices';
 
 const changeRow = (

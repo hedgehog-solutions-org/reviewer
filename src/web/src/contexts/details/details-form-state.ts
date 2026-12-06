@@ -1,11 +1,13 @@
-import { type BookDetails, LICENSES } from '@domain/details';
+import { LICENSES } from '@domain/details';
+import type { BookDetails } from '@typings/details';
 import type { Translator } from '@i18n/translator';
 import DetailsModel from '@models/details/details-model';
 import {
-  type AuthorKey, DetailsField, type DetailsNote, type DetailsProblem, PartDetail,
-  type ScanSourceKey,
+  type AuthorKey, DetailsField, PartDetail, type ScanSourceKey,
 } from '@models/details/details-types';
-import { DetailsFocus, type DetailsFocusRequest, DetailsPurpose } from './details-context';
+import type { DetailsNote, DetailsProblem } from '@typings/details-types';
+import type { DetailsFocusRequest } from '@typings/details-context';
+import { DetailsFocus, DetailsPurpose } from './details-context';
 import {
   authorSlot, fieldSlot, noteSlot, partSlot, scanSlot, whereOf,
 } from './details-slots';

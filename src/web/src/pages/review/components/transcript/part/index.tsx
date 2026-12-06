@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import memo from '@components/memo';
-import type { Part, PartStatus } from '@domain/book';
+import type { PartStatus } from '@domain/book';
+import type { Part } from '@typings/book';
 import { useTranslator } from '@i18n/provider';
 import ChangeTones from '@models/commit/change-tones';
 import type { HistoryTarget } from '@models/history/item-lines';
-import type { ChangeTarget } from '@models/commit/local-changes-model';
+import type { ChangeTarget } from '@typings/local-changes-model';
 import type { MarksOf } from '../../../models/drawn-marks';
 import PartMeta from '../../../models/part-meta';
 import RecordCard from '../record';

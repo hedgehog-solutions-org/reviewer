@@ -1,7 +1,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'preact/hooks';
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { useTimer } from '@hooks/use-timer';
 import reportBug from '../services/report-bug';
 import CheckSchedule, { CheckMoment } from './check-schedule';

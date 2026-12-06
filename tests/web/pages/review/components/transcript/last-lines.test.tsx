@@ -4,7 +4,7 @@ import {
 } from 'vitest';
 import { HistoryProvider } from '@contexts/history';
 import { SyncProvider } from '@contexts/sync';
-import type { LastLine } from '@domain/history';
+import type { LastLine } from '@typings/history';
 import HistoryDialog from '@pages/review/components/history-dialog';
 import Transcript from '@pages/review/components/transcript';
 import { type Call, ok } from '../../../../support/fake-http';

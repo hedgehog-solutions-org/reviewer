@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact';
 import { CommitProvider, useCommit } from '@contexts/commit';
 import { DetailsProvider } from '@contexts/details';
 import { SyncProvider, useSync } from '@contexts/sync';
-import type { SyncView } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import { details } from './book-details';
 import { type Call, type Route, ok } from './fake-http';
 import mountReview from './mount-review';

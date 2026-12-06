@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BookLog, ItemHistory } from '@domain/history';
+import type { BookLog, ItemHistory } from '@typings/history';
 import { HistoryAction, HistoryItem } from '@domain/history';
 import HistoryApi from '@api/history';
 import fakeHttp, { ok } from '../../support/fake-http';

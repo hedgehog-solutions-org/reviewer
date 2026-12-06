@@ -1,7 +1,7 @@
 import type {
   BookEntry, BookPayload, DoneChange, DonePayload, StatusChange, ValueChange, VersionPayload,
-} from '@domain/book';
-import type { BookDetails, DetailsChange } from '@domain/details';
+} from '@typings/book';
+import type { BookDetails, DetailsChange } from '@typings/details';
 import { Answer } from '../answer';
 import bookPath from '../book-path';
 import { HttpClient, HttpMethod } from '../http-client';

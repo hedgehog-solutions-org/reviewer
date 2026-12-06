@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { AppState } from '@domain/app';
-import { Theme } from '@domain/app';
-import type { BookSummary, RecordHit } from '@domain/repository';
+import type { AppState } from '@typings/app';
+import Theme from '@domain/app';
+import type { BookSummary, RecordHit } from '@typings/repository';
 import SearchApi from '@api/search';
 import { deserializeBookSummaries } from '@api/shared-schema';
 import fakeHttp, { ok } from '../../support/fake-http';

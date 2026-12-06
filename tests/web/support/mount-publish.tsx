@@ -4,7 +4,7 @@ import type { RawAnswer } from '@api/answer';
 import { DetailsProvider, useDetails } from '@contexts/details';
 import { PublishProvider } from '@contexts/publish';
 import { SyncProvider, useSync } from '@contexts/sync';
-import type { BookSummary, Repository } from '@domain/repository';
+import type { BookSummary, Repository } from '@typings/repository';
 import { details } from './book-details';
 import { type Route, ok } from './fake-http';
 import mountReview from './mount-review';

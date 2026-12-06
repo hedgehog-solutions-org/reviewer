@@ -1,5 +1,6 @@
+import type { BookRecord, Field } from '@typings/book';
 import Enums from './enums';
-import { type BookRecord, type Field, RecordKey } from './book';
+import { RecordKey } from './book';
 
 const FIELD_PREFIX = 'fields.';
 

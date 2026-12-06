@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { BookRecord } from '@domain/book';
+import type { BookRecord } from '@typings/book';
 import RecordValues from '@domain/record-values';
 
 const record = (): BookRecord => ({

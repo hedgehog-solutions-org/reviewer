@@ -10,14 +10,15 @@ import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
 import { IssuesProvider } from '@contexts/issues';
 import { SyncProvider, useSync } from '@contexts/sync';
-import type { Book } from '@domain/book';
-import { ChangeState, type SyncView } from '@domain/sync';
+import type { Book } from '@typings/book';
+import { ChangeState } from '@domain/sync';
+import type { SyncView } from '@typings/sync';
 import Scan from '@pages/review/components/scan';
 import Transcript from '@pages/review/components/transcript';
 import {
   fit, transformOf, zoomAt,
 } from '@pages/review/models/scan-view';
-import type { ScanCommands } from '@pages/review/hooks/scan-commands';
+import type { ScanCommands } from '@pages/review/types/scan-commands';
 import useSelectionSlot from '@pages/review/hooks/use-selection-slot';
 import useShortcuts from '@pages/review/hooks/use-shortcuts';
 import { LOCAL, linked } from '../../../support/sync-views';

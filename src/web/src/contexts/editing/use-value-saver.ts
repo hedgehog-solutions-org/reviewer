@@ -1,13 +1,14 @@
 import { useCallback, useRef } from 'preact/hooks';
-import type { ValueChange } from '@domain/book';
+import type { ValueChange } from '@typings/book';
 import { useTranslator } from '@i18n/provider';
 import Messages from '@models/messages';
+import type { OpenBook } from '@typings/review-context';
+import type { SaveResult } from '@typings/save-result';
+import type { ValueHandle } from '@typings/value-handle';
 import { useNotice } from '../notice';
-import { type OpenBook, useReview } from '../review';
+import { useReview } from '../review';
 import { useServices } from '../services';
 import useRequest from '../services/use-request';
-import type { SaveResult } from './save-result';
-import type { ValueHandle } from './value-handle';
 
 const SAVED: SaveResult = { ok: true };
 

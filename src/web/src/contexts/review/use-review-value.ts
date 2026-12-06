@@ -3,8 +3,9 @@ import {
 } from 'preact/hooks';
 import BooksApi from '@api/books';
 import useAliveRef from '@hooks/use-alive-ref';
+import type { Review } from '@typings/review-context';
 import { useApp } from '../app';
-import { type Review, Opening } from './review-context';
+import { Opening } from './review-context';
 import {
   entryOf, partToggled, recordOf, revealSelection, scanShown, selected,
 } from './state';

@@ -2,12 +2,14 @@ import {
   useCallback, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import {
-  type IssueMark, type Selected, type Slot, type Slots, type ValuePlace, markAt, markable, position,
-  retyped, slotOf, slotsOf, textAt, valuesOf,
+  markAt, markable, position, retyped, slotOf, slotsOf, textAt, valuesOf,
 } from '@models/issue-slots';
+import type {
+  IssueMark, Selected, Slot, Slots, ValuePlace,
+} from '@typings/issue-slots';
+import type { FocusRequest, Issues } from '@typings/issues-context';
 import { useEditing } from '../editing';
 import { useReview } from '../review';
-import type { FocusRequest, Issues } from './issues-context';
 import useIssueMoves from './use-issue-moves';
 import useMarkChanges from './use-mark-changes';
 

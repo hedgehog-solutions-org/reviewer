@@ -1,4 +1,4 @@
-import type { ValueHandle } from '@contexts/editing';
+import type { ValueHandle } from '@typings/value-handle';
 import { MarkedText } from '@domain/marked-text';
 import ShownText from '../../../models/shown-text';
 import drawMarks from './draw-marks';
