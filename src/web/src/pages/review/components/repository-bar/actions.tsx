@@ -9,6 +9,7 @@ import ModKey from '@platform/mod-key';
 import { useTranslator } from '@i18n/provider';
 import type { RepositoryBarState } from '../../hooks/use-repository-bar';
 import type RepositoryBarModel from '../../models/repository-bar-model';
+import DiscussionButton from './discussion-button';
 
 interface ButtonProps {
   readonly kind: string;
@@ -91,6 +92,7 @@ const Actions = ({ model, bar }: Props) => {
 
   return (
     <>
+      <DiscussionButton shown={model.showDiscussion} />
       <BarButton
         kind="icon"
         modifiers={{ log: true }}

@@ -4,6 +4,7 @@ import { useApp } from '@contexts/app';
 import { BookLogProvider } from '@contexts/book-log';
 import { CommitProvider } from '@contexts/commit';
 import { DetailsProvider } from '@contexts/details';
+import { DiscussionProvider, useDiscussionBadge } from '@contexts/discussion';
 import { EditingProvider } from '@contexts/editing';
 import { HistoryProvider } from '@contexts/history';
 import { IssuesProvider } from '@contexts/issues';
@@ -14,6 +15,7 @@ import { SyncProvider } from '@contexts/sync';
 import BookLogDialog from './components/book-log-dialog';
 import CommitDialog from './components/commit-dialog';
 import DetailsDialog from './components/details-dialog';
+import DiscussionPane from './components/discussion-pane';
 import Divider from './components/divider';
 import HistoryDialog from './components/history-dialog';
 import LeaveDialog from './components/leave-dialog';
@@ -44,6 +46,7 @@ const Frame = () => {
   const panesRef = useRef<HTMLDivElement>(null);
   const scanRef = useRef<HTMLDivElement>(null);
   const commandsRef = useRef<ScanCommands>(null);
+  const discussing = useDiscussionBadge().opened;
   usePageLifecycle();
   useFocusArrival();
 
@@ -53,10 +56,11 @@ const Frame = () => {
       <div ref={panesRef} className={resizing ? 'review__panes panes panes--resizing' : 'review__panes panes'}>
         <Scan paneRef={scanRef} share={share} commandsRef={commandsRef} />
         <Divider panesRef={panesRef} scanRef={scanRef} onShare={setShare} onGrab={setResizing} />
-        <div className="panes__text">
+        <div className={discussing ? 'panes__text panes__text--discussion' : 'panes__text'}>
           <Panel />
           <Notice />
           <Transcript />
+          <DiscussionPane />
         </div>
       </div>
       <LeaveDialog />
@@ -81,9 +85,11 @@ const ReviewPage = () => (
               <CommitProvider>
                 <HistoryProvider>
                   <BookLogProvider>
-                    <IssuesProvider>
-                      <Frame />
-                    </IssuesProvider>
+                    <DiscussionProvider>
+                      <IssuesProvider>
+                        <Frame />
+                      </IssuesProvider>
+                    </DiscussionProvider>
                   </BookLogProvider>
                 </HistoryProvider>
               </CommitProvider>

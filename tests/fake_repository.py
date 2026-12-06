@@ -29,7 +29,12 @@ itself) and its `written` line (the newest `created`, `changed`, `approved` or `
 a suggestion's author for an approved suggestion; for a part's status also the `rejected` of a waiting
 `done`); every history entry and line has the `email` of the account that acted; histories carry `diff`s as
 the protocol orders them, an `authors` entry without `email`. `GET /v1/books/{id}/log` answers every entry
-of the book newest first, `limit` (default 50) a page, `before` the `next` of the page before.
+of the book newest first, `limit` (default 50) a page, `before` the `next` of the page before. A book's
+discussion: its comments oldest first (`discussion_page` a page, `after` the `next`), the summary with what
+the caller has not read, the people who may be tagged, writing a comment (text, parent, mentions, checked as
+the protocol says), marking read, and removing one's own comment (or any, as a moderator); the e-mails the
+reference server sends are not imitated. `comment_as(email, book, text, parent=None, via="app")` writes a
+comment as another account would, and `comments` holds them all.
 
 The moderator is played by the test, in memory, with no request (each raises ValueError, the
 protocol's code first in the message, where the protocol answers an error):
@@ -342,6 +347,10 @@ class FakeRepository:
         self.accounts: dict[str, dict] = {}       # by id: id, name, email, role
         self.suggestions: dict[str, Suggestion] = {}
         self._history: dict[tuple, list[dict]] = {}
+        self.comments: list[dict] = []              # every comment, oldest first: id, book, parent, author (an
+        #                                             account id), text, mentions (ids), via, at, removed
+        self._reads: dict[tuple[str, str], int] = {}  # (account, book): how many comments it has read
+        self.discussion_page = 200
         self._order: list[tuple[str, tuple, dict]] = []   # every entry written: (book, item, entry), oldest first
         self._codes: dict[str, dict] = {}
         self._issued: dict[str, list[float]] = {}
@@ -442,6 +451,13 @@ class FakeRepository:
         """Answer the next `POST /v1/books/{id}/changes` `429 too_many_requests` with
         `Retry-After: <retry_after>`, storing nothing; the push after it is taken."""
         self._throttle = retry_after
+
+    def comment_as(self, email: str, book: str, text: str, parent: str | None = None, via: str = "app",
+                   mentions=()) -> str:
+        """Write a comment as the account of `email` (which has signed in once) would: its id."""
+        with self._lock:
+            account = self._by_email(email)
+            return self._write_comment(account, self._book(book), text, parent, list(mentions), via)["id"]
 
     def document_bytes(self, book: str) -> bytes:
         """The book as the repository serves it."""
@@ -669,6 +685,8 @@ class FakeRepository:
         rest = tuple(path[2:])
         known = {("GET", ()), ("GET", ("document",)), ("GET", ("changes",)), ("POST", ("changes",)),
                  ("GET", ("records",)), ("GET", ("description", "history")), ("GET", ("log",))}
+        if rest[:1] == ("discussion",):
+            return self._discussion_request(method, path[1], rest[1:], query, headers, body)
         shaped = (method, rest) in known or (method == "GET" and len(rest) == 3 and rest[0] in ("records", "parts")
                                              and rest[2] == "history")
         if not shaped:
@@ -845,6 +863,91 @@ class FakeRepository:
             entries.append(shown)
         more = offset + int(limit) < len(found)
         return {"entries": entries, "next": self._cursor(offset + int(limit)) if more else None}
+
+    # The discussion
+
+    def _discussion_request(self, method, book_id, rest, query, headers, body):
+        match (method, rest):
+            case ("GET", ()):
+                b = self._book(book_id)
+                found = [c for c in self.comments if c["book"] == b.id]
+                offset = self._offset((query.get("after") or [None])[0])
+                page = found[offset:offset + self.discussion_page]
+                more = offset + self.discussion_page < len(found)
+                return {"comments": [self._shown_comment(c) for c in page],
+                        "next": self._cursor(offset + self.discussion_page) if more else None}
+            case ("GET", ("summary",)):
+                b, account = self._book(book_id), self._account(headers)
+                found = [c for c in self.comments if c["book"] == b.id]
+                read = self._reads.get((account["id"], b.id), 0) if account else 0
+                unread = sum(1 for c in found[read:] if not c["removed"] and c["author"] != account["id"]) \
+                    if account else None
+                return {"count": sum(1 for c in found if not c["removed"]), "unread": unread}
+            case ("GET", ("people",)):
+                return {"people": self._people(self._book(book_id))}
+            case ("POST", ()):
+                account = self._need_account(headers)
+                b = self._book(book_id)
+                data = self._object(body, SMALL_BODY * 2)
+                mentions = data.get("mentions", [])
+                if not isinstance(mentions, list) or not all(isinstance(m, str) for m in mentions):
+                    raise Refusal("invalid_request", "mentions must be a list of account ids.")
+                written = self._write_comment(account, b, data.get("text"), data.get("parent"), mentions, "app")
+                return 201, json.dumps(self._shown_comment(written), ensure_ascii=False).encode("utf-8"), {}
+            case ("POST", ("read",)):
+                account = self._need_account(headers)
+                b = self._book(book_id)
+                found = [c["id"] for c in self.comments if c["book"] == b.id]
+                comment = self._object(body, SMALL_BODY).get("comment")
+                if comment not in found:
+                    raise Refusal("invalid_request", "comment must be the id of a comment of the book.")
+                key = (account["id"], b.id)
+                self._reads[key] = max(self._reads.get(key, 0), found.index(comment) + 1)
+                return None
+            case ("DELETE", (comment_id,)):
+                account = self._need_account(headers)
+                b = self._book(book_id)
+                found = next((c for c in self.comments if c["book"] == b.id and c["id"] == comment_id), None)
+                if found is None:
+                    raise Refusal("not_found", "There is no such comment in the book.")
+                if found["author"] != account["id"] and account["role"] not in ("moderator", "admin"):
+                    raise Refusal("forbidden", "Only its author and a moderator may remove a comment.")
+                found.update(removed=True, text="", mentions=[])
+                return None
+        raise Refusal("not_found", "There is nothing here.")
+
+    def _people(self, b: Book) -> list[dict]:
+        writers = {c["author"] for c in self.comments if c["book"] == b.id and not c["removed"]} - {b.uploader}
+        others = sorted((self.accounts[a] for a in writers), key=lambda a: (a["name"], a["id"]))
+        return [{"id": a["id"], "name": a["name"]} for a in [self.accounts[b.uploader], *others]]
+
+    def _write_comment(self, account, b: Book, text, parent, mentions, via) -> dict:
+        if not isinstance(text, str) or not text.strip() or len(text) > 5000:
+            raise Refusal("invalid_request", "text must be text of 1 to 5,000 characters.")
+        if parent is not None:
+            answered = next((c for c in self.comments if c["book"] == b.id and c["id"] == parent), None)
+            if answered is None:
+                raise Refusal("not_found", "There is no such comment in the book.")
+            if answered["removed"]:
+                raise Refusal("invalid_request", "The comment was removed: it cannot be answered.")
+        allowed = {p["id"] for p in self._people(b)}
+        if len(set(mentions)) > 20 or not set(mentions) <= allowed:
+            raise Refusal("invalid_request", "Only the book's uploader and those who wrote in its discussion may be tagged.")
+        written = {"id": self._new_id(10, {c["id"] for c in self.comments}), "book": b.id, "parent": parent,
+                   "author": account["id"], "text": text.strip("\n"), "mentions": list(dict.fromkeys(mentions)),
+                   "via": via, "at": self._now(), "removed": False}
+        self.comments.append(written)
+        found = [c for c in self.comments if c["book"] == b.id]
+        key = (account["id"], b.id)
+        self._reads[key] = max(self._reads.get(key, 0), len(found))
+        return written
+
+    def _shown_comment(self, c: dict) -> dict:
+        author = self.accounts[c["author"]]
+        return {"id": c["id"], "parent": c["parent"], "author": {"id": author["id"], "name": author["name"]},
+                "at": c["at"], "text": c["text"],
+                "mentions": [{"id": m, "name": self.accounts[m]["name"]} for m in c["mentions"]],
+                "via": c["via"], "removed": c["removed"]}
 
     def _title(self, b: Book, row: Row):
         """The record's first filled field, as it has it now (none for a removed record: its text is gone)."""

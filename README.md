@@ -75,7 +75,8 @@ record by record: what you wrote stays yours to correct, going in at once, until
 accepts it; a change of anything accepted or written by someone else is a suggestion for a
 moderator. Every record shows a line (when, what was done, who wrote it),
 its whole history one click away, and the document icon in the top bar opens the book's
-log, everything anyone did in it; the bar counts what a pull would bring (↓) and what a push
+log, everything anyone did in it; the speech bubble beside it opens the book's discussion,
+comments in threads that tag people with `@` and reach them by e-mail; the bar counts what a pull would bring (↓) and what a push
 would send (↑). **Push** opens a commit dialog, where you see every local change and choose
 which to send. Names and e-mail addresses are public beside what people did, as in a public
 repository. The app knows the Hedgehog
@@ -160,7 +161,7 @@ make. Each folder has one job:
 |---|---|
 | `domain/` | the types and pure rules of books, records, doubt marks, repositories and their histories; imports nothing else |
 | `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
-| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, sync, details, publish, commit, history, the log, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
+| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
 | `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
 | `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
 | `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary |
@@ -217,7 +218,7 @@ Three idioms recur:
   focus request's `tick`. An effect that depends on it runs once more, even when nothing
   else changed.
 - **Stable openers.** What only opens a dialog (`useCommitOpen`, `useHistoryOpen`,
-  `useBookLogOpen`) is its own context whose value never changes, so a card that can open
+  `useBookLogOpen`, `useDiscussionBadge`, which also carries the counts) is its own context whose value never changes, so a card that can open
   one is not drawn again when the dialog's state changes.
 - **Registering upward.** A context lower down hands a function to one above it, which
   calls it later: Publish gives Sync its publisher (`setPublisher`), Editing gives Review

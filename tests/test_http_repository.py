@@ -294,6 +294,54 @@ class ReadingTest(RepositoryCase):
         self.fake.fail_next(200, {"entries": [{"at": "x"}]})
         self.assertEqual(self.repo.log(book), {"entries": [{"at": "x"}]})  # the use case checks the entries
 
+    def test_the_discussion_is_read_and_written(self):
+        book = self.fake.seed(book_copy())
+        self.assertEqual(self.repo.discussion(book), {"comments": [], "next": None})
+        self.assertEqual(self.repo.discussion_summary(book), {"count": 0, "unread": None})
+        self.assertEqual(self.repo.discussion_people(book), {"people": [{"id": self.fake.account_id("seed@fake.invalid"),
+                                                                         "name": "Seed"}]})
+        token = self.sign_in()["token"]
+        seed = self.fake.account_id("seed@fake.invalid")
+        first = self.repo.comment(token, book, "Is it 1946?", None, [seed])
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"]),
+                         {"text": "Is it 1946?", "parent": None, "mentions": [seed]})
+        self.assertEqual((first["text"], first["author"]["name"], first["mentions"], first["via"]),
+                         ("Is it 1946?", "Olena", [{"id": seed, "name": "Seed"}], "app"))
+        answer = self.repo.comment(token, book, "Yes.", first["id"], [])
+        self.assertEqual(answer["parent"], first["id"])
+        self.assertEqual(self.repo.discussion_summary(book, token), {"count": 2, "unread": 0})
+        self.fake.comment_as("seed@fake.invalid", book, "From the uploader")
+        self.assertEqual(self.repo.discussion_summary(book, token)["unread"], 1)
+        self.repo.mark_read(token, book, self.fake.comments[-1]["id"])
+        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/discussion/read")
+        self.assertEqual(self.repo.discussion_summary(book, token)["unread"], 0)
+        self.repo.remove_comment(token, book, first["id"])
+        self.assertEqual(self.fake.requests[-1]["method"], "DELETE")
+        self.assertTrue(self.repo.discussion(book)["comments"][0]["removed"])
+
+    def test_the_discussion_pages_and_refusals(self):
+        book = self.fake.seed(book_copy())
+        token = self.sign_in()["token"]
+        self.fake.discussion_page = 1
+        for text in ("one", "two"):
+            self.repo.comment(token, book, text, None, [])
+        first = self.repo.discussion(book)
+        self.assertEqual([c["text"] for c in first["comments"]], ["one"])
+        second = self.repo.discussion(book, first["next"])
+        self.assertIn("after=", self.fake.requests[-1]["path"])
+        self.assertEqual(([c["text"] for c in second["comments"]], second["next"]), (["two"], None))
+        self.assertEqual(self.refused(self.repo.comment, token, book, " ", None, []).code, "invalid_request")
+        self.assertEqual(self.refused(self.repo.comment, "", book, "x", None, []).code, "unauthorized")
+        self.assertEqual(self.refused(self.repo.remove_comment, token, book, "nosuch").code, "not_found")
+        self.assertEqual(self.refused(self.repo.comment, token, book, "x", ".", []).code, "not_found")
+        for answer in ({"comments": {}}, {"next": None}, {"comments": [], "next": 5}):
+            self.fake.fail_next(200, answer)
+            self.assertEqual(self.refused(self.repo.discussion, book).code, "not_a_repository", answer)
+        self.fake.fail_next(200, {"count": "2", "unread": None})
+        self.assertEqual(self.refused(self.repo.discussion_summary, book).code, "not_a_repository")
+        self.fake.fail_next(201, {"id": "c"})
+        self.assertEqual(self.refused(self.repo.comment, token, book, "x", None, []).code, "not_a_repository")
+
     def test_ids_are_quoted_into_paths(self):
         error = self.refused(self.repo.summary, "../v1/books")
         self.assertEqual(error.code, "not_found")

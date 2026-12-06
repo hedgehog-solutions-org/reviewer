@@ -31,6 +31,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from reviewer.application import discussion as discussing
 from reviewer.application.accounts import Accounts, SignInNeeded
 from reviewer.application.histories import entries, log_entries
 from reviewer.application.library import WORKING, Library
@@ -447,6 +448,70 @@ class Syncing:
         read = self._read(self._open(), book_id)
         state = self._listed_state(read)
         return log_entries(self._asked(read, state, lambda r, t: r.log(state.book, before, t)))
+
+    # The discussion
+
+    def discussion(self, book_id: str) -> dict:
+        """The book's discussion: {comments, people, count, unread, me}. Every comment, oldest
+        first (each names the one it answers, `parent`); who a comment may tag; how many there
+        are and how many others wrote since this account last read (None when not signed in);
+        the account signed in, or None. Reading writes nothing."""
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        found: list[dict] = []
+        after = None
+        for _ in range(discussing.MAX_PAGES):
+            page, after = discussing.comments_page(
+                self._asked(read, state, lambda r, _t, a=after: r.discussion(state.book, a)))
+            found.extend(page)
+            if after is None:
+                break
+        people = discussing.people(self._asked(read, state, lambda r, _t: r.discussion_people(state.book)))
+        counted = discussing.summary(self._asked(read, state, lambda r, t: r.discussion_summary(state.book, t)))
+        return {"comments": found, "people": people, **counted, "me": self._accounts.signed_in(state.repository)}
+
+    def discussion_summary(self, book_id: str) -> dict:
+        """{count, unread}: how many comments the book has, and how many others wrote since this
+        account last read them (None when not signed in)."""
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        return discussing.summary(self._asked(read, state, lambda r, t: r.discussion_summary(state.book, t)))
+
+    def comment(self, book_id: str, text, parent=None, mentions=()) -> dict:
+        """Write a comment as the account signed in: an answer to `parent` when given, tagging
+        `mentions` (account ids). The comment as the repository stored it."""
+        text = discussing.checked_text(text)
+        parent = None if parent is None else discussing.checked_id(parent)
+        mentions = discussing.checked_mentions(list(mentions))
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        return discussing.comment(self._signed(
+            read, state, lambda r, t: r.comment(t, state.book, text, parent, mentions)))
+
+    def mark_read(self, book_id: str, comment: str) -> dict:
+        """Mark the comments read up to `comment`: the summary after it."""
+        comment = discussing.checked_id(comment)
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        self._signed(read, state, lambda r, t: r.mark_read(t, state.book, comment))
+        return discussing.summary(self._asked(read, state, lambda r, t: r.discussion_summary(state.book, t)))
+
+    def remove_comment(self, book_id: str, comment: str) -> dict:
+        """Remove a comment of this account's (or any, as a moderator): {} once removed."""
+        comment = discussing.checked_id(comment)
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        self._signed(read, state, lambda r, t: r.remove_comment(t, state.book, comment))
+        return {}
+
+    def _signed(self, read, state, ask):
+        """As `_asked`, for a request that needs the session: SignInNeeded without one."""
+        try:
+            return self._accounts.call(state.repository, ask)
+        except RepositoryError as problem:
+            if problem.code == "book_removed":
+                self._mark_removed(read, problem)
+            raise
 
     def _asked(self, read, state, ask):
         """What the repository of `state` answers to `ask(repository, token)`, with the session's

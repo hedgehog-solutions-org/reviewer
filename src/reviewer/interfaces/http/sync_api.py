@@ -22,6 +22,13 @@ pulling, pushing, undoing and resolving; and, for a local book, publishing it.
     GET    /api/books/<id>/description/history        {entries}: the history of the book's description
     GET    /api/books/<id>/log?before=<cursor>        {entries, next}: a page of the book's log, newest first;
            an entry has the history entry's keys and `item`, `record`, `part`, `title`
+    GET    /api/books/<id>/discussion                 {comments, people, count, unread, me}: every comment,
+           oldest first, each {id, parent, author, at, text, mentions, via, removed}; who may be tagged; the
+           account signed in or null
+    GET    /api/books/<id>/discussion/summary         {count, unread}: unread is null when not signed in
+    POST   /api/books/<id>/discussion {text, parent?, mentions?}   the comment written (signed in)
+    POST   /api/books/<id>/discussion/read {comment}  {count, unread}, the comments read up to that one
+    DELETE /api/books/<id>/discussion/<comment>       {}: the comment removed (its author, or a moderator)
 
 Signed in, a history is asked with the token (an author sees the changes of their own rejected
 record); each entry is the protocol's keys only, its `diff` lines {path, before?, after?}
@@ -40,9 +47,11 @@ from reviewer.interfaces.http.repositories_api import FAILURES, failure
 ROUTES = {("GET", "sync"), ("POST", "sync/check"), ("POST", "pull"), ("POST", "push"), ("POST", "sync/undo"),
           ("POST", "sync/resolve"), ("POST", "sync/send-again"), ("POST", "sync/remove"),
           ("POST", "sync/unlink"), ("GET", "duplicates"),
-          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"), ("GET", "log")}
+          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"), ("GET", "log"),
+          ("GET", "discussion"), ("GET", "discussion/summary"), ("POST", "discussion"), ("POST", "discussion/read")}
 HISTORY = "history"  # GET records/<record>/history, parts/<part>/history: the id is in the middle of the route
 HISTORY_ITEMS = ("records", "parts")
+COMMENT = "comment"  # DELETE discussion/<comment>: the id is the last part of the route
 
 
 class SyncApi:
@@ -52,7 +61,7 @@ class SyncApi:
     @staticmethod
     def owns(parts: list[str]) -> bool:
         return len(parts) >= 4 and parts[:2] == ["api", "books"] \
-            and ("/".join(parts[3:]) in {r for _, r in ROUTES} or SyncApi._history(parts))
+            and ("/".join(parts[3:]) in {r for _, r in ROUTES} or SyncApi._history(parts) or SyncApi._comment(parts))
 
     def answer(self, method: str, request: Request) -> Response:
         book, route = request.parts[2], "/".join(request.parts[3:])
@@ -60,10 +69,12 @@ class SyncApi:
             if method != "GET":
                 return error(404, NOT_FOUND)
             route = HISTORY
+        elif method == "DELETE" and self._comment(request.parts):
+            route = COMMENT
         elif (method, route) not in ROUTES:
             return error(404, NOT_FOUND)
         try:
-            action = self._action(book, route, request)
+            action = self._action(book, route, request, method)
         except (ValueError, KeyError, TypeError):
             return error(400, MALFORMED)
         try:
@@ -79,7 +90,7 @@ class SyncApi:
         except REFUSED as problem:
             return _written(problem, refusal(problem))
 
-    def _action(self, book: str, route: str, request: Request) -> Callable[[], dict]:
+    def _action(self, book: str, route: str, request: Request, method: str) -> Callable[[], dict]:
         """What the request asks for, its body read and checked first."""
         syncing = self._syncing
         if route == "sync":
@@ -94,6 +105,13 @@ class SyncApi:
             return lambda: syncing.log(book, before)
         if route == "description/history":
             return lambda: syncing.history(book, description=True)
+        if route == COMMENT:
+            comment = request.parts[4]
+            return lambda: syncing.remove_comment(book, comment)
+        if route == "discussion/summary":
+            return lambda: syncing.discussion_summary(book)
+        if route == "discussion" and method == "GET":
+            return lambda: syncing.discussion(book)
         if route == "sync/unlink":
             return lambda: syncing.keep_local(book)
         if route == "sync/check":
@@ -112,6 +130,16 @@ class SyncApi:
                 raise KeyError("repository")
             return lambda: syncing.duplicates(book, repository)
         body = request.body()
+        if route == "discussion":
+            text, parent, mentions = body["text"], self._name(body, "parent"), body.get("mentions", [])
+            if not isinstance(text, str) or not isinstance(mentions, list):
+                raise TypeError
+            return lambda: syncing.comment(book, text, parent, mentions)
+        if route == "discussion/read":
+            comment = body["comment"]
+            if not isinstance(comment, str):
+                raise TypeError
+            return lambda: syncing.mark_read(book, comment)
         if route == "publish":
             repository, force = body["repository"], body.get("force", False)
             if not isinstance(repository, str) or not isinstance(force, bool):
@@ -147,6 +175,11 @@ class SyncApi:
     @staticmethod
     def _history(parts: list[str]) -> bool:
         return len(parts) == 6 and parts[:2] == ["api", "books"] and parts[3] in HISTORY_ITEMS and parts[5] == HISTORY
+
+    @staticmethod
+    def _comment(parts: list[str]) -> bool:
+        return len(parts) == 5 and parts[:2] == ["api", "books"] and parts[3] == "discussion" \
+            and parts[4] not in ("summary", "read")
 
     @staticmethod
     def _name(body: dict, key: str) -> str | None:

@@ -59,6 +59,12 @@ describe('repository-bar-model', () => {
     expect(model(linked({ bookRemoved: { note: null } })).showLog).toBe(false);
   });
 
+  it('the discussion button is offered where the log button is', () => {
+    expect(model(linked()).showDiscussion).toBe(true);
+    expect(model(LOCAL).showDiscussion).toBe(false);
+    expect(model(linked({ bookRemoved: { note: null } })).showDiscussion).toBe(false);
+  });
+
   it('incoming is hidden when not asked or nothing is new', () => {
     expect(model(linked({ incoming: null })).incoming).toBe(null);
     expect(model(linked({ incoming: 0 })).incoming).toBe(null);
@@ -389,7 +395,10 @@ describe('repository-bar-model', () => {
 
     const bar = offline(linked({ canPush: true, changes: [change(ChangeState.Local)] }));
     expect(bar.offline).toBe(true);
-    expect([bar.showLog, bar.showPull, bar.showPush]).toEqual([false, false, false]);
+
+    expect([bar.showLog, bar.showDiscussion, bar.showPull, bar.showPush])
+      .toEqual([false, false, false, false]);
+
     expect(bar.pushEnabled).toBe(false);
     expect(bar.outgoing).toBe(1);
     expect(model(linked()).offline).toBe(false);

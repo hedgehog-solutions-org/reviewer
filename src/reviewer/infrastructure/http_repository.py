@@ -239,6 +239,32 @@ class HttpRepository:
             raise self._not_a_repository(200)
         return self._shaped(data, entries=lambda v: isinstance(v, list))
 
+    def discussion(self, book: str, after: str | None = None) -> dict:
+        path = self._book(book) + "/discussion" + self._query({"after": after})
+        data = self._json("GET", path)
+        if not _is_cursor(data.get("next")):
+            raise self._not_a_repository(200)
+        return self._shaped(data, comments=lambda v: isinstance(v, list))
+
+    def discussion_summary(self, book: str, token: str | None = None) -> dict:
+        data = self._json("GET", self._book(book) + "/discussion/summary", token=token)
+        return self._shaped(data, count=_is_int, unread=lambda v: v is None or _is_int(v))
+
+    def discussion_people(self, book: str) -> dict:
+        data = self._json("GET", self._book(book) + "/discussion/people")
+        return self._shaped(data, people=lambda v: isinstance(v, list))
+
+    def comment(self, token: str, book: str, text: str, parent: str | None, mentions: list[str]) -> dict:
+        body = {"text": text, "parent": parent, "mentions": list(mentions)}
+        data = self._json("POST", self._book(book) + "/discussion", token=token, body=body, ok=(201,))
+        return self._shaped(data, id=_is_text, author=self._is_account, text=lambda v: isinstance(v, str))
+
+    def mark_read(self, token: str, book: str, comment: str) -> None:
+        self._nothing("POST", self._book(book) + "/discussion/read", token=token, body={"comment": comment})
+
+    def remove_comment(self, token: str, book: str, comment: str) -> None:
+        self._nothing("DELETE", f"{self._book(book)}/discussion/{self._quote(comment)}", token=token)
+
     def request_code(self, email: str) -> None:
         self._nothing("POST", "/v1/auth/code", body={"email": email})
 

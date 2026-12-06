@@ -5,14 +5,23 @@ is the one in `src/reviewer/version.py`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
+### Added
+
+- A discussion for each book of a repository. The speech-bubble icon in the bar shows how
+  many comments the book has, with a dot while some are new to you. It opens the comments in
+  the right-hand pane, in place of the records, in threads, where you can answer any of them, tag someone by typing `@` and their name, and
+  remove your own comment (a moderator can remove any). Comments are plain text. Anyone can
+  read them; you sign in to write. The repository e-mails the person who published the book
+  about every comment, and everyone else only about answers to their comments and comments
+  that tag them. A reply to such an e-mail goes into the discussion, marked **by e-mail**.
+
 ### Changed
 
 - The line on a record, a part's status and the description, and the line of a record found by
   a search, no longer show an e-mail address: the item's history and the book's log keep it,
   beside each entry.
-
-### Changed
-
 - The page is rewritten as a Preact app, bundled by Vite, with no change in what it does
   or how it looks. Its sources are under `src/web/src`; the app carries the built page.
 

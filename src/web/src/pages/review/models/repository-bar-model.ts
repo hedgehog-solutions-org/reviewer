@@ -98,6 +98,10 @@ class RepositoryBarModel {
     return !this.local && !this.removed && !this.disconnected;
   }
 
+  get showDiscussion(): boolean {
+    return this.showLog;
+  }
+
   get showPull(): boolean {
     return !this.local && !this.removed && !this.offerSignIn && !this.disconnected;
   }

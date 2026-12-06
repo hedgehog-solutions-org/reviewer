@@ -3,6 +3,7 @@ import { useContext, useMemo } from 'preact/hooks';
 import AccountApi from '@api/account';
 import AppApi from '@api/app';
 import BooksApi from '@api/books';
+import DiscussionApi from '@api/discussion';
 import HistoryApi from '@api/history';
 import { HttpClient } from '@api/http-client';
 import RepositoriesApi from '@api/repositories';
@@ -18,6 +19,7 @@ export interface Services {
   readonly search: SearchApi;
   readonly sync: SyncApi;
   readonly history: HistoryApi;
+  readonly discussion: DiscussionApi;
   readonly desktop: DesktopBridge;
 }
 
@@ -41,6 +43,7 @@ export const ServicesProvider = ({ http, desktop, children }: Props) => {
       search: new SearchApi(client),
       sync: new SyncApi(client),
       history: new HistoryApi(client),
+      discussion: new DiscussionApi(client),
       desktop: desktop ?? new DesktopBridge(),
     };
   }, [http, desktop]);

@@ -263,7 +263,9 @@ When the open book belongs to a repository, the top of the review screen shows:
 - **↑** with a number, in amber: your changes that a push would send. Each number is shown
   only when it is above 0; point at it for the full sentence. A change that cannot be sent
   as it is, or one already sent, is not counted;
-- three icon buttons, each with its words and its key as the hover title: the document icon,
+- four icon buttons, each with its words and its key as the hover title: the speech bubble,
+  **Discussion**, which opens [the book's discussion](#the-books-discussion), with the number of
+  comments beside it and a dot while some are new to you; the document icon,
   **History of changes**, which opens [the book's log](#the-books-log); the arrow down, which
   pulls («Take in what changed in the repository», ⌘F, or Ctrl+F on Windows); and the arrow
   up (⌘K, Ctrl+K), which pushes and opens [the commit dialog](#the-commit-dialog). Pull and
@@ -273,8 +275,8 @@ When the open book belongs to a repository, the top of the review screen shows:
 - the buttons that stay worded, because they are rare and say what they do: **Publish…**,
   **Sign in** and **Keep as a local book**.
 
-While the computer has no network connection, the bar says **Offline** in place of the three
-icon buttons: the log, Pull and Push all need the repository. What you would send is still
+While the computer has no network connection, the bar says **Offline** in place of the four
+icon buttons: the discussion, the log, Pull and Push all need the repository. What you would send is still
 counted (**↑**), and your edits are saved here as always. When the connection is back the
 buttons return, and the app asks the repository at once what is new.
 
@@ -524,6 +526,40 @@ offered only for a record this copy holds.
 The list loads in pages: more rows come as you scroll near the end, until the whole history
 is read. Close the log with Esc or ×. A book that a moderator removed has no log.
 
+### The book's discussion
+
+The speech bubble in the top bar, **Discussion**, opens the book's comments: questions about a
+reading, notes on a part, anything to say about the book to the people who work on it. Beside
+the bubble is the number of comments, and a dot while some are new to you; the app asks the
+repository for them when you open the book, and again when it checks for changes.
+
+The discussion opens in the right-hand pane, in place of the records, so the scan stays in
+sight on the left. Press the bubble again, or × or Esc, to go back to the records, as you
+left them.
+
+The comments are in threads: each answer is under the comment it answers, indented, and each
+thread reads from the oldest. A comment shows who wrote it and when; **new** marks the ones
+written since you last opened the discussion (opening it marks them read), and **by e-mail**
+the ones written as a reply to an e-mail. Anyone can read the discussion, signed in or not.
+
+To write, type in the box at the bottom and press **Comment** (or ⌘Enter, Ctrl+Enter on
+Windows). **Reply** under a comment opens a box under it for the answer; Esc closes it. A
+comment is plain text, at most 5,000 characters: no formatting, no pictures, no files. Type
+`@` to tag someone: a list of the people you can tag appears (the person who published the
+book, and everyone who has written in the discussion); pick one with the arrows and Enter, or
+with the mouse. If you are not signed in, the app asks you to sign in when you send your
+first comment.
+
+**Remove** under your own comment takes it away after asking; a moderator can remove anyone's.
+A removed comment keeps its place, so the answers to it stay in their thread, and says
+**This comment was removed.**
+
+The repository tells people by e-mail. The person who published the book gets an e-mail about
+every comment; everyone else gets one when someone answers their comment or tags them. A reply
+to that e-mail, sent from the same address, goes into the discussion as an answer to the
+comment the e-mail was about; write it above the line the e-mail starts with. Each e-mail has
+a link that stops the e-mails about that book.
+
 ### The book's details
 
 **Book details**, the gear beside the book select, opens the book's details in a form: its
@@ -590,7 +626,10 @@ may then publish it again, to that repository or another.
   transcript includes its own `authors`: the names and e-mail addresses written in the book
   become public with it, in every download of it. The publish confirmation says so.
 - **Your name** is shown with everything you write, suggest and decide: in the histories, in
-  the book's log, on the line of every item you changed or decided, and in the lists.
+  the book's log, on the line of every item you changed or decided, in the lists, and with
+  your comments in a book's discussion. A comment is public: anyone who reads the book can
+  read it. Your e-mail address is not shown with your comments; the repository uses it to
+  e-mail you about answers to them and comments that tag you.
 - **Your e-mail address** is shown beside your name in the histories and the log of every
   book you write in (the lines on the items name you alone), to anyone who reads them, signed
   in or not, as a public repository shows who wrote what. The repository's admin sees it too. It
@@ -678,7 +717,7 @@ changed. The other books of the folder work as usual.
 ### Which versions of the spec the app reads
 
 Every version of the app reads the spec up to one version and no further: `SPEC` in
-`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.1.0 · spec
+`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.2.0 · spec
 1.0»). A transcript says which version it follows in its `spec` key.
 
 - A later minor version of the same major one (`1.3` in an app that reads `1.0`) opens:

@@ -37,6 +37,9 @@ Messages are English and fixed: the page translates them by their exact text
     GET    /api/books/<id>/parts/<part>/history       a part status's history: the same
     GET    /api/books/<id>/description/history        the description's history: the same
     GET    /api/books/<id>/log?before=                a page of the book's log in its repository, newest first
+    GET    /api/books/<id>/discussion, .../summary    the book's discussion in its repository: sync_api.py
+    POST   /api/books/<id>/discussion, .../read       a comment written, the comments read: the same
+    DELETE /api/books/<id>/discussion/<comment>       a comment removed: the same
 """
 import threading
 from collections.abc import Callable
@@ -177,6 +180,8 @@ class Api:
     def delete(self, request: Request) -> Response:
         if self._is_repositories(request):
             return self.repositories.answer("DELETE", request)
+        if self._is_sync(request):
+            return self.sync.answer("DELETE", request)
         if request.parts != ["api", "recent"]:
             return error(404, NOT_FOUND)
         try:

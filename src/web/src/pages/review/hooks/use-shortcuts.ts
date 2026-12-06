@@ -171,7 +171,8 @@ const useShortcuts = (scanRef: RefObject<ScanCommands | null>): void => {
 
   useLayoutEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (leaving()) {
+      // WHY: a pane with keys of its own (the discussion) is typed in, not reviewed
+      if (leaving() || (event.target instanceof Element && event.target.closest('[data-own-keys]'))) {
         return;
       }
 

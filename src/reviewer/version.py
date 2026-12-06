@@ -1,5 +1,5 @@
 """The app's version: shown on the home screen and written into the built app."""
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 # The highest version of the Genealogical Document Spec this version of the app reads and
 # writes, as MAJOR.MINOR. The app opens every document of this major version or an

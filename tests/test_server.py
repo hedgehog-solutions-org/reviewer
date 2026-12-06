@@ -1549,5 +1549,76 @@ class DownloadRoutesTest(ServerCase):
         self.assertEqual(self.json("GET", "/api/state")[1]["folder"], None)
 
 
+
+class DiscussionRoutesTest(SyncRoutesCase):
+    """A book's discussion, read and written through its repository."""
+
+    def test_the_discussion_is_read_whole_with_the_people_and_what_is_new(self):
+        self.fake.discussion_page = 2
+        for text in ("one", "two", "three"):
+            self.fake.comment_as("seed@fake.invalid", self.book, text)
+        status, answer = self.json("GET", "/api/books/0/discussion")
+        self.assertEqual(status, 200)
+        self.assertEqual(sorted(answer), ["comments", "count", "me", "people", "unread"])
+        self.assertEqual([c["text"] for c in answer["comments"]], ["one", "two", "three"])
+        self.assertEqual(answer["comments"][0], {
+            "id": answer["comments"][0]["id"], "parent": None,
+            "author": {"id": self.fake.account_id("seed@fake.invalid"), "name": "Seed"},
+            "at": answer["comments"][0]["at"], "text": "one", "mentions": [], "via": "app", "removed": False})
+        self.assertEqual((answer["count"], answer["unread"], answer["me"]), (3, None, None))
+        self.assertEqual([p["name"] for p in answer["people"]], ["Seed"])
+        self.sign_in()
+        answer = self.json("GET", "/api/books/0/discussion")[1]
+        self.assertEqual((answer["unread"], answer["me"]["name"]), (3, "Олена"))
+        self.assertEqual(self.json("GET", "/api/books/0/discussion/summary"), (200, {"count": 3, "unread": 3}))
+        last = answer["comments"][-1]["id"]
+        self.assertEqual(self.json("POST", "/api/books/0/discussion/read", {"comment": last}),
+                         (200, {"count": 3, "unread": 0}))
+
+    def test_a_comment_is_written_answered_tagged_and_removed(self):
+        self.fake.comment_as("seed@fake.invalid", self.book, "A question")
+        question = self.fake.comments[-1]["id"]
+        self.assertEqual(self.json("POST", "/api/books/0/discussion", {"text": "Hi"}),
+                         (409, {"error": "sign in first", "code": "sign_in_needed", "repository": self.address}))
+        self.sign_in()
+        seed = self.fake.account_id("seed@fake.invalid")
+        status, written = self.json("POST", "/api/books/0/discussion",
+                                    {"text": "@Seed yes", "parent": question, "mentions": [seed]})
+        self.assertEqual((status, written["parent"], written["mentions"], written["author"]["name"]),
+                         (200, question, [{"id": seed, "name": "Seed"}], "Олена"))
+        self.assertEqual(self.fake.requests[-1]["headers"]["Authorization"],
+                         f"Bearer {self.repositories.token(self.address)}")
+        self.assertEqual(self.json("DELETE", f"/api/books/0/discussion/{question}")[0], 403)
+        self.assertEqual(self.json("DELETE", f"/api/books/0/discussion/{written['id']}"), (200, {}))
+        comments = self.json("GET", "/api/books/0/discussion")[1]["comments"]
+        self.assertEqual([(c["text"], c["removed"]) for c in comments], [("A question", False), ("", True)])
+
+    def test_what_the_page_sends_is_checked_first(self):
+        self.sign_in()
+        cases = (({"text": "  "}, 400, "write something first"),
+                 ({"text": "x" * 5001}, 400, "a comment is at most 5,000 characters"),
+                 ({"text": "x", "parent": "../x"}, 400, "that is not a comment of this book"),
+                 ({"text": "x", "mentions": ["a"] * 2 + [str(i) for i in range(20)]}, 400,
+                  "a comment tags at most 20 people"),
+                 ({"text": "x", "mentions": [5]}, 400, "that is not someone this comment can tag"))
+        for body, status, message in cases:
+            self.assertEqual(self.json("POST", "/api/books/0/discussion", body), (status, {"error": message}), body)
+        for body in ({}, {"text": 5}, {"text": "x", "parent": 5}, {"text": "x", "mentions": "a"}, b"not json"):
+            self.assertEqual(self.json("POST", "/api/books/0/discussion", body), (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("POST", "/api/books/0/discussion/read", {"comment": 5}),
+                         (400, {"error": "malformed request"}))
+        self.assertEqual(self.json("DELETE", "/api/books/0/discussion/a.b"),
+                         (400, {"error": "that is not a comment of this book"}))
+        self.assertEqual(self.json("GET", "/api/books/1/discussion"),
+                         (409, {"error": "this book does not belong to a repository"}))
+        self.assertEqual(self.json("PUT", "/api/books/0/discussion")[0], 404)
+        self.assertEqual(self.json("GET", "/api/books/0/discussion/nothing")[0], 404)
+        self.assertEqual([r for r in self.fake.requests if "/discussion" in r["path"] and r["method"] != "GET"], [])
+
+    def test_a_removed_book_is_marked_so(self):
+        self.fake.remove_book(self.book, "A copy.")
+        self.assertEqual(self.json("GET", "/api/books/0/discussion")[0], 410)
+        self.assertEqual(self.json("GET", "/api/books/0/sync")[1]["bookRemoved"], {"note": "A copy."})
+
 if __name__ == "__main__":
     unittest.main()

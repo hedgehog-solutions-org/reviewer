@@ -274,6 +274,18 @@ describe('the review page’s shortcuts', () => {
       expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
     });
 
+    it('a pane with keys of its own (the discussion) gets them, not the review', async () => {
+      const { image } = await mount();
+      const pane = document.createElement('section');
+      pane.setAttribute('data-own-keys', '');
+      const area = document.createElement('textarea');
+      pane.append(area);
+      document.body.append(pane);
+      expect(fireEvent.keyDown(area, { code: 'ArrowRight', ctrlKey: true })).toBe(true);
+      expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
+      pane.remove();
+    });
+
     it('Ctrl+Shift+← is left to the browser', async () => {
       await mount();
       expect(key({ code: 'ArrowLeft', ctrlKey: true, shiftKey: true })).toBe(true);

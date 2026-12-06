@@ -97,6 +97,20 @@
       color: var(--error-text);
     }
 
+    &--discussion {
+      position: relative;
+      gap: 3px;
+    }
+
+    &--discussion#{&}--fresh {
+      color: var(--info-text);
+    }
+
+    &--discussion#{&}--on {
+      background: var(--control-hover);
+      color: var(--text);
+    }
+
     &--busy {
       opacity: $disabled-opacity;
       cursor: progress;
@@ -113,6 +127,31 @@
     width: 18px;
     height: 18px;
     flex: none;
+  }
+
+  &__talk-count {
+    font-size: $text-xs;
+    font-weight: $weight-semibold;
+    font-variant-numeric: tabular-nums;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__dot {
+    position: absolute;
+    top: 2px;
+    left: 17px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--info-strong-line);
+    box-shadow: 0 0 0 2px var(--page);
+
+    &[hidden] {
+      display: none;
+    }
   }
 
   &--busy {

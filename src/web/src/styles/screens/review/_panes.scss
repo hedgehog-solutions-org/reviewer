@@ -21,6 +21,11 @@
     background: var(--card);
   }
 
+  // WHY: the review stays mounted under the discussion, so closing it loses nothing
+  &__text--discussion > :not(.discussion) {
+    display: none;
+  }
+
   &__body {
     position: relative;
     flex: 1;

@@ -102,6 +102,31 @@ class CodeLog:
     def mark(self) -> int:
         return self.path.stat().st_size
 
+    def mails(self, since: int) -> list[dict]:
+        """The e-mails about comments the server wrote to its output after `since`, oldest first."""
+        with self.path.open("rb") as log:
+            log.seek(since)
+            lines = log.read().decode("utf-8", "replace").splitlines()
+        found = []
+        for line in lines:
+            start = line.find("{")
+            try:
+                entry = json.loads(line[start:]) if start >= 0 else None
+            except ValueError:
+                continue
+            if isinstance(entry, dict) and entry.get("event") == "discussion_mail":
+                found.append(entry)
+        return found
+
+    def mail(self, to: str, since: int) -> dict:
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            found = [m for m in self.mails(since) if m.get("to") == to]
+            if found:
+                return found[-1]
+            time.sleep(0.2)
+        raise AssertionError(f"no e-mail about a comment to {to} in {self.path}")
+
     def code(self, email: str, since: int) -> str:
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
@@ -806,6 +831,72 @@ class EndToEndTest(unittest.TestCase):
         rest = self.olena.ok("GET", f"/api/books/{olena}/log?before={urllib.parse.quote(page['next'])}")
         self.assertEqual(log[5:5 + len(rest["entries"])], rest["entries"])
         self.assertNotIn("@", json.dumps([e.get("diff", []) for e in log]))
+
+    def reply_by_mail(self, sender: str, reply_to: str, text: str) -> tuple[int, str]:
+        """Send `text` to the server's e-mail handler as `sender`'s reply to an e-mail: the status
+        and what the handler said (a refusal's reason)."""
+        raw = (f"From: {sender}\r\nTo: {reply_to}\r\nSubject: Re: a comment\r\nMIME-Version: 1.0\r\n"
+               f"Message-ID: <{secrets.token_hex(8)}@example.org>\r\nDate: Mon, 7 Dec 2026 10:00:00 +0000\r\n"
+               "Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n"
+               f"{text}\r\n\r\nOn Mon, someone wrote:\r\n> ## Write your reply above this line ##\r\n")
+        query = urllib.parse.urlencode({"from": sender, "to": reply_to})
+        request = urllib.request.Request(f"{self.url}/cdn-cgi/handler/email?{query}", data=raw.encode(),
+                                         method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=60) as answer:
+                return answer.status, answer.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as error:
+            return error.code, error.read().decode("utf-8", "replace")
+
+    def test_16b_the_books_discussion(self):
+        olena, bohdan = self.ids()
+        path = "/api/books/{}/discussion"
+        self.assertEqual(self.olena.ok("GET", path.format(olena))["comments"], [])
+        # Bohdan asks; Olena, who published the book, is told by e-mail and sees it as new.
+        mark = self.log.mark()
+        question = self.bohdan.ok("POST", path.format(bohdan), {"text": "Is the year 1946?"})
+        self.assertEqual((question["author"]["name"], question["via"], question["parent"]), ("Богдан", "app", None))
+        told = self.log.mail(self.olena_email, mark)
+        self.assertEqual(told["reason"], "comment")
+        self.assertEqual(self.olena.ok("GET", f"{path.format(olena)}/summary"), {"count": 1, "unread": 1})
+        self.assertEqual(self.bohdan.ok("GET", f"{path.format(bohdan)}/summary"), {"count": 1, "unread": 0})
+        # Olena answers it in the app, tagging Bohdan: he is told once, for the tag.
+        whole = self.olena.ok("GET", path.format(olena))
+        self.assertEqual((whole["unread"], whole["me"]["name"]), (1, "Олена"))
+        bohdan_id = next(p["id"] for p in whole["people"] if p["name"] == "Богдан")
+        mark = self.log.mark()
+        answer = self.olena.ok("POST", path.format(olena), {"text": "@Богдан yes, 1946.", "parent": question["id"],
+                                                             "mentions": [bohdan_id]})
+        self.assertEqual(answer["mentions"], [{"id": bohdan_id, "name": "Богдан"}])
+        told = self.log.mail(self.bohdan_email, mark)
+        self.assertEqual(told["reason"], "mention")
+        self.assertEqual([m["to"] for m in self.log.mails(mark)], [self.bohdan_email])
+        self.olena.ok("POST", f"{path.format(olena)}/read", {"comment": answer["id"]})
+        # Bohdan answers by e-mail; from another address the reply bounces.
+        status, said = self.reply_by_mail(self.olena_email, told["replyTo"], "Forged")
+        self.assertEqual(status, 400)
+        self.assertIn("Send your reply from the address the e-mail came to.", said)
+        mark = self.log.mark()
+        self.assertEqual(self.reply_by_mail(self.bohdan_email, told["replyTo"], "Thank you!")[0], 200)
+        comments = self.bohdan.ok("GET", path.format(bohdan))["comments"]
+        self.assertEqual([(c["text"], c["via"], c["parent"]) for c in comments],
+                         [("Is the year 1946?", "app", None), ("@Богдан yes, 1946.", "app", question["id"]),
+                          ("Thank you!", "email", answer["id"])])
+        self.assertEqual(self.log.mail(self.olena_email, mark)["reason"], "reply")
+        self.assertEqual(self.olena.ok("GET", f"{path.format(olena)}/summary"), {"count": 3, "unread": 1})
+        # Olena removes her own comment; Bohdan cannot.
+        self.assertEqual(self.bohdan.json("DELETE", f"{path.format(bohdan)}/{answer['id']}")[0], 403)
+        self.olena.ok("DELETE", f"{path.format(olena)}/{answer['id']}")
+        comments = self.reader_discussion(olena)
+        self.assertEqual([(c["removed"], c["text"]) for c in comments], [(False, "Is the year 1946?"), (True, ""),
+                                                                          (False, "Thank you!")])
+        self.assertNotIn("@example.org", json.dumps(comments))
+
+    def reader_discussion(self, olena) -> list[dict]:
+        status, answer = self.repo("GET", f"/v1/books/{self.book}/discussion")
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(len(answer["comments"]), len(self.olena.ok("GET", f"/api/books/{olena}/discussion")["comments"]))
+        return answer["comments"]
 
     def test_17_the_description_changed_by_its_author_and_by_another(self):
         olena, bohdan = self.ids()

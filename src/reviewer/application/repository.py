@@ -101,6 +101,27 @@ class Repository(Protocol):
         newest first; `before` is the `next` of the page before. With a valid token the diffs of
         a rejected record come to its author."""
 
+    def discussion(self, book: str, after: str | None = None) -> dict:
+        """`GET /v1/books/{id}/discussion`: a page of the book's comments, {comments, next}, oldest
+        first; `after` is the `next` of the page before."""
+
+    def discussion_summary(self, book: str, token: str | None = None) -> dict:
+        """{count, unread}: the comments not removed, and (with a valid token; else None) those
+        others wrote since the caller last marked them read."""
+
+    def discussion_people(self, book: str) -> dict:
+        """{people: [{id, name}]}: who a comment may tag."""
+
+    def comment(self, token: str, book: str, text: str, parent: str | None, mentions: list[str]) -> dict:
+        """Write a comment, an answer to `parent` when given, tagging `mentions` (account ids):
+        the comment as stored."""
+
+    def mark_read(self, token: str, book: str, comment: str) -> None:
+        """Mark the book's comments read up to `comment`."""
+
+    def remove_comment(self, token: str, book: str, comment: str) -> None:
+        ...
+
     def request_code(self, email: str) -> None:
         """Have a sign-in code mailed to `email`."""
 
