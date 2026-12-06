@@ -7,7 +7,7 @@ export interface ProgressView {
   readonly complete: boolean;
 }
 
-export default class PanelModel {
+class PanelModel {
   static bookLabel(book: BookEntry, spec: string, i18n: Translator): string {
     const name = { name: book.name };
 
@@ -50,3 +50,5 @@ export default class PanelModel {
     };
   }
 }
+
+export default PanelModel;

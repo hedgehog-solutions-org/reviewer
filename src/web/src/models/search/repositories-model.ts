@@ -26,7 +26,7 @@ export interface RepositoryRow {
   readonly notice: string | null;
 }
 
-export default class RepositoriesModel {
+class RepositoriesModel {
   private static readonly ROLES: Readonly<Record<AccountRole, string>> = {
     [AccountRole.Contributor]: 'roleContributor',
     [AccountRole.Moderator]: 'roleModerator',
@@ -184,3 +184,5 @@ export default class RepositoriesModel {
     });
   }
 }
+
+export default RepositoriesModel;

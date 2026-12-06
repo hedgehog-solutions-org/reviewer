@@ -27,7 +27,7 @@ export interface EntryDetailView {
   readonly rows: readonly DetailRow[];
 }
 
-export default class EntryDetail {
+class EntryDetail {
   private static readonly MARKED = 'date';
 
   private static readonly MARKED_PREFIX = 'fields.';
@@ -66,3 +66,5 @@ export default class EntryDetail {
     return { kind: marked ? DetailValueKind.Marked : DetailValueKind.Plain, text };
   }
 }
+
+export default EntryDetail;

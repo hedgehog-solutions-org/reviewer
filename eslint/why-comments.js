@@ -2,7 +2,7 @@ const ESLINT_DIRECTIVE = /^eslint(?:-disable(?:-next-line|-line)?|-enable)?\b/;
 const TS_DIRECTIVE = /^@ts-(?:expect-error|ignore|nocheck|check)\b/;
 const WHY = /^ WHY: \S/;
 
-export default {
+const whyComments = {
   meta: {
     type: 'suggestion',
     schema: [],
@@ -46,3 +46,5 @@ export default {
     };
   },
 };
+
+export default whyComments;

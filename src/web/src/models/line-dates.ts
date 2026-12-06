@@ -1,7 +1,7 @@
 import { Language } from '@i18n/dictionary';
 import type { Translator } from '@i18n/translator';
 
-export default class LineDates {
+class LineDates {
   private static readonly FORMATS: Readonly<Record<Language, Intl.DateTimeFormatOptions>> = {
     [Language.English]: { month: 'short', day: 'numeric', year: 'numeric' },
     [Language.Ukrainian]: { day: '2-digit', month: '2-digit', year: 'numeric' },
@@ -49,3 +49,5 @@ export default class LineDates {
     return Date.UTC(time.getFullYear(), time.getMonth(), time.getDate()) / LineDates.DAY;
   }
 }
+
+export default LineDates;

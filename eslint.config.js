@@ -2,13 +2,15 @@
 // information. The page is a Preact app under src/web, bundled by Vite; it runs in the
 // system's web view, so it must work in Safari 15. The project's own rules: the layers may
 // import only what the design allows, comments are single `// WHY:` lines, a component file
-// is at most 150 lines, a fixed set of values is an enum, and a function is an arrow function
-// held in a const (where Airbnb asks for a declaration), and every `if`, `else` and loop has
+// is at most 150 lines, a fixed set of values is an enum, a function is an arrow function
+// held in a const (where Airbnb asks for a declaration), a default export is its own statement
+// by name after the definition, and every `if`, `else` and loop has
 // braces (where Airbnb lets a one-line body go without). A statement of several lines, and a
 // `return`, is set apart by blank lines.
 import { configs, plugins } from 'eslint-config-airbnb-extended';
 import globals from 'globals';
 import arrowFunctions from './eslint/arrow-functions.js';
+import defaultExportApart from './eslint/default-export-apart.js';
 import whyComments from './eslint/why-comments.js';
 
 // Airbnb's own restrictions, repeated because a rule's options are replaced, not merged.
@@ -50,7 +52,11 @@ const PREACT_IMPORTS = [
 ];
 
 const reviewer = {
-  rules: { 'arrow-functions': arrowFunctions, 'why-comments': whyComments },
+  rules: {
+    'arrow-functions': arrowFunctions,
+    'default-export-apart': defaultExportApart,
+    'why-comments': whyComments,
+  },
 };
 
 // A statement of several lines is a paragraph of its own, with a blank line on each side.
@@ -67,7 +73,7 @@ const PAGE_FILES = ['src/web/**/*.{ts,tsx}', `${TESTS}/**/*.{ts,tsx}`, 'vite.con
 const reactConfigs = [...configs.react.recommended, ...configs.react.typescript]
   .map((config) => ({ ...config, files: PAGE_FILES }));
 
-export default [
+const config = [
   {
     ignores: ['build/**', 'dist/**', 'packaging/**'],
   },
@@ -85,6 +91,7 @@ export default [
     plugins: { reviewer },
     rules: {
       'reviewer/arrow-functions': 'error',
+      'reviewer/default-export-apart': 'error',
       curly: ['error', 'all'],
       '@stylistic/padding-line-between-statements': ['error',
         { blankLine: 'always', prev: '*', next: 'return' },
@@ -211,3 +218,5 @@ export default [
     rules: { 'max-lines': ['error', { max: 150, skipBlankLines: true }] },
   },
 ];
+
+export default config;

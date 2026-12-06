@@ -3,7 +3,7 @@ import { type BookRecord, type Field, RecordKey } from './book';
 
 const FIELD_PREFIX = 'fields.';
 
-export default class RecordValues {
+class RecordValues {
   constructor(private readonly record: BookRecord) {}
 
   static fieldKey(field: Field): string {
@@ -42,3 +42,5 @@ export default class RecordValues {
     }
   }
 }
+
+export default RecordValues;

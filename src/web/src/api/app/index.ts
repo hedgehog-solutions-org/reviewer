@@ -5,7 +5,7 @@ import { emptySchema } from '../shared-schema';
 import { appStateSchema } from './app-schema';
 import { serializePathToApi, serializePlaceToApi, serializeSettingsToApi } from './app-serializer';
 
-export default class AppApi {
+class AppApi {
   constructor(private readonly http: HttpClient) {}
 
   async get(): Promise<Answer<AppState>> {
@@ -42,3 +42,5 @@ export default class AppApi {
     return Answer.parse(raw, emptySchema);
   }
 }
+
+export default AppApi;

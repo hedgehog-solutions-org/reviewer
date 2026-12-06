@@ -14,7 +14,7 @@ export interface FocusTarget {
   closest(selector: string): unknown;
 }
 
-export default class PendingEdits {
+class PendingEdits {
   static readonly ACTION_AREAS = '.repository-bar, .dialog';
 
   static savesOnLeaving(target: FocusTarget | null): boolean {
@@ -88,3 +88,5 @@ export default class PendingEdits {
     }, Promise.resolve({ ok: true }));
   }
 }
+
+export default PendingEdits;

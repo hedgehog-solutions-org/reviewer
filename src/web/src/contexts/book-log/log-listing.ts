@@ -2,7 +2,7 @@ import type { BookLog as BookLogPage, LogEntry } from '@domain/history';
 import BookLogModel from '@models/history/book-log-model';
 import type { BookLogSheet } from './book-log-context';
 
-export default class LogListing {
+class LogListing {
   private entries: readonly LogEntry[] = [];
 
   private next: string | null = null;
@@ -76,3 +76,5 @@ export default class LogListing {
     };
   }
 }
+
+export default LogListing;

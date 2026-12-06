@@ -17,7 +17,7 @@ const toServer: ProxyOptions = {
   },
 };
 
-export default defineConfig({
+const config = defineConfig({
   root: 'src/web',
   plugins: [preact()],
   resolve: { tsconfigPaths: true },
@@ -35,3 +35,5 @@ export default defineConfig({
     setupFiles: ['../../tests/web/support/setup.ts'],
   },
 });
+
+export default config;

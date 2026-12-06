@@ -27,7 +27,7 @@ export const NO_MARKS: ItemMarks = {
 
 const NONE = JSON.stringify(NO_MARKS);
 
-export default class DrawnMarks {
+class DrawnMarks {
   private drawn = new Map<string, Drawn>();
 
   private language: string | null = null;
@@ -83,3 +83,5 @@ export default class DrawnMarks {
     return marks;
   }
 }
+
+export default DrawnMarks;

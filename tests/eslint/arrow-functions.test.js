@@ -1,7 +1,7 @@
 import { RuleTester } from 'eslint';
 import { parser } from 'typescript-eslint';
 import { describe, it } from 'vitest';
-import rule from '../../eslint/arrow-functions.js';
+import arrowFunctions from '../../eslint/arrow-functions.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -17,7 +17,7 @@ const tester = new RuleTester({
 
 const errors = [{ messageId: 'arrow' }];
 
-tester.run('arrow-functions', rule, {
+tester.run('arrow-functions', arrowFunctions, {
   valid: [
     'const Localized = () => null;',
     'const read = async () => 1;',

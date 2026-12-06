@@ -27,7 +27,7 @@ interface Props {
   onLine(target: HistoryTarget): void;
 }
 
-const RecordCard = ({
+const RecordCardView = ({
   bookId, record, marks, fields, index, selected, done, locked, redrawn, onTick, onChip,
   onLine,
 }: Props) => {
@@ -72,4 +72,6 @@ const RecordCard = ({
   );
 };
 
-export default memo(RecordCard);
+const RecordCard = memo(RecordCardView);
+
+export default RecordCard;

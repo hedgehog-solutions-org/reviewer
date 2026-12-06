@@ -1,6 +1,6 @@
 import type { Translator } from '@i18n/translator';
 
-export default class WaitWords {
+class WaitWords {
   private static readonly HOUR = 60;
 
   static say(minutes: number, i18n: Translator): string {
@@ -13,3 +13,5 @@ export default class WaitWords {
     return i18n.tn(Math.ceil(whole / WaitWords.HOUR), 'hour');
   }
 }
+
+export default WaitWords;

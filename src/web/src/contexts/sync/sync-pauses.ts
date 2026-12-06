@@ -1,7 +1,7 @@
 import type { Answer } from '@api/answer';
 import type { SyncView } from '@domain/sync';
 
-export default class SyncPauses {
+class SyncPauses {
   private static readonly MINUTE = 60000;
 
   private static readonly SECONDS = 60;
@@ -73,3 +73,5 @@ export default class SyncPauses {
     this.reopens = null;
   }
 }
+
+export default SyncPauses;

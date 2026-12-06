@@ -25,7 +25,7 @@ const FIELD_PREFIX = 'fields.';
 
 const HEADER_PREFIX = 'header.';
 
-export default class RecordDiff {
+class RecordDiff {
   private static readonly OWN: readonly string[] = ['no', 'date', 'type', 'year', 'scans'];
 
   private static readonly NOT_ROWS: readonly string[] = ['id', 'fields'];
@@ -194,3 +194,5 @@ export default class RecordDiff {
     return JSON.stringify(value);
   }
 }
+
+export default RecordDiff;

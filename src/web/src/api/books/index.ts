@@ -14,7 +14,7 @@ import {
   serializeStatusToApi, serializeValueToApi,
 } from './books-serializer';
 
-export default class BooksApi {
+class BooksApi {
   constructor(private readonly http: HttpClient) {}
 
   async getAll(): Promise<Answer<BookEntry[]>> {
@@ -73,3 +73,5 @@ export default class BooksApi {
     return serializeScanPathToApi(id, scan);
   }
 }
+
+export default BooksApi;

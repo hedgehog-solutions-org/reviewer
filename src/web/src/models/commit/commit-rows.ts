@@ -32,7 +32,7 @@ export interface CommitPlace {
   readonly id: string;
 }
 
-export default class CommitRows {
+class CommitRows {
   private static readonly HEAD_PREFIX = 'head:';
 
   readonly description: ChangeRow | null;
@@ -180,3 +180,5 @@ export default class CommitRows {
     return Enums.parse(ChangeKind, item.change.kind);
   }
 }
+
+export default CommitRows;

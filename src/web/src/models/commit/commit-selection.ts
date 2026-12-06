@@ -7,7 +7,7 @@ export enum PartTick {
   None = 'none',
 }
 
-export default class CommitSelection {
+class CommitSelection {
   private static readonly SENDABLE: readonly ChangeState[] = [
     ChangeState.Local, ChangeState.Rejected, ChangeState.Outdated,
   ];
@@ -154,3 +154,5 @@ export default class CommitSelection {
     return state !== undefined && CommitSelection.SENDABLE.includes(state) && !held;
   }
 }
+
+export default CommitSelection;

@@ -15,7 +15,7 @@ export interface LocalEdge {
   readonly title: string;
 }
 
-export default class LocalEdges {
+class LocalEdges {
   private static readonly TITLES: Readonly<Record<LocalEdgeKind, string>> = {
     [LocalEdgeKind.Changed]: 'markChangedTitle',
     [LocalEdgeKind.New]: 'markNewTitle',
@@ -97,3 +97,5 @@ export default class LocalEdges {
     return { kind, title: this.i18n.t(LocalEdges.TITLES[kind]) };
   }
 }
+
+export default LocalEdges;

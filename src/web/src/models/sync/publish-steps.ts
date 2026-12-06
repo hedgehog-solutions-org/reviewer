@@ -22,7 +22,7 @@ export enum PublishOutcome {
   Published = 'published',
 }
 
-export default class PublishSteps {
+class PublishSteps {
   static readonly first = PublishStep.Details;
 
   constructor(private readonly repositories: number) {}
@@ -56,3 +56,5 @@ export default class PublishSteps {
     return step;
   }
 }
+
+export default PublishSteps;

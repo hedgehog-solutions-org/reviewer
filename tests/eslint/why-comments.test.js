@@ -1,13 +1,13 @@
 import { RuleTester } from 'eslint';
 import { describe, it } from 'vitest';
-import rule from '../../eslint/why-comments.js';
+import whyComments from '../../eslint/why-comments.js';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: 2022, sourceType: 'module' } });
 
-tester.run('why-comments', rule, {
+tester.run('why-comments', whyComments, {
   valid: [
     '// WHY: Preact must not re-render under the caret.\nconst a = 1;',
     '// eslint-disable-next-line no-console',

@@ -1,6 +1,6 @@
 import type { Translator } from '@i18n/translator';
 
-export default class RecordDiffLabels {
+class RecordDiffLabels {
   static of(i18n: Translator): Readonly<Record<string, string>> {
     return {
       no: i18n.t('recordNumber'),
@@ -11,3 +11,5 @@ export default class RecordDiffLabels {
     };
   }
 }
+
+export default RecordDiffLabels;

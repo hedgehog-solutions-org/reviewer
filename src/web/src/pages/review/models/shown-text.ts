@@ -7,7 +7,7 @@ const opening = (segment: Segment): number => (BRACKETED.has(segment.kind) ? 2 :
 const SPACE = /\s/;
 
 // WHY: the page may hold runs of spaces the saved text makes one; places are carried across.
-export default class ShownText {
+class ShownText {
   readonly text: string;
 
   private readonly domToRaw: number[] = [];
@@ -98,3 +98,5 @@ export default class ShownText {
     return dom;
   }
 }
+
+export default ShownText;

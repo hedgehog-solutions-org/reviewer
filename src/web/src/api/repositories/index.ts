@@ -6,7 +6,7 @@ import serializeAddressToApi from './repositories-serializer';
 
 const PATH = '/api/repositories';
 
-export default class RepositoriesApi {
+class RepositoriesApi {
   constructor(private readonly http: HttpClient) {}
 
   async getAll(): Promise<Answer<RepositoryList>> {
@@ -25,3 +25,5 @@ export default class RepositoriesApi {
     return Answer.parse(raw, repositoryListSchema);
   }
 }
+
+export default RepositoriesApi;

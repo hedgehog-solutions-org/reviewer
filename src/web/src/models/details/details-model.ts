@@ -34,7 +34,7 @@ const CONTROLS_ALLOWED: readonly string[] = ['\t', '\n', '\r'];
 export const TEXT_MAX = 2000;
 export const LONG_TEXT_MAX = 20000;
 
-export default class DetailsModel {
+class DetailsModel {
   private readonly text = new Map<DetailsField, string>();
 
   private readonly source: Record<ScanSourceKey, string>;
@@ -464,3 +464,5 @@ export default class DetailsModel {
     return YEAR.test(text.trim()) ? Number(text) : Number.NaN;
   }
 }
+
+export default DetailsModel;

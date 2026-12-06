@@ -5,7 +5,7 @@ import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import WaitWords from '@models/sync/wait-words';
 
-export default class RepositoryBarModel {
+class RepositoryBarModel {
   private static readonly SENDABLE: readonly ChangeState[] = [
     ChangeState.Local, ChangeState.Rejected, ChangeState.Outdated,
   ];
@@ -239,3 +239,5 @@ export default class RepositoryBarModel {
     return count > 0 ? count : null;
   }
 }
+
+export default RepositoryBarModel;

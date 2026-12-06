@@ -1,6 +1,6 @@
 import type CommitChoices from './commit-choices';
 
-export default class LateRefusals {
+class LateRefusals {
   private bookId: string | null = null;
 
   private readonly messages = new Map<string, string>();
@@ -28,3 +28,5 @@ export default class LateRefusals {
     this.messages.clear();
   }
 }
+
+export default LateRefusals;

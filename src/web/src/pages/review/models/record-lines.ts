@@ -8,7 +8,7 @@ export interface RecordLine {
   readonly placeholder: string;
 }
 
-export default class RecordLines {
+class RecordLines {
   static readonly NO_VALUE = '—';
 
   static of(fields: readonly Field[], language: string): RecordLine[] {
@@ -25,3 +25,5 @@ export default class RecordLines {
     });
   }
 }
+
+export default RecordLines;

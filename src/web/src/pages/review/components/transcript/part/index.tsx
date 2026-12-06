@@ -27,7 +27,7 @@ interface Props {
   onLine(target: HistoryTarget): void;
 }
 
-const PartSection = ({
+const PartSectionView = ({
   bookId, part, marks, first, open, selected, done, locked, redrawn, onToggle, onStatus,
   onTick, onChip, onLine,
 }: Props) => {
@@ -103,4 +103,6 @@ const PartSection = ({
   );
 };
 
-export default memo(PartSection);
+const PartSection = memo(PartSectionView);
+
+export default PartSection;

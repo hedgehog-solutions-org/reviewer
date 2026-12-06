@@ -11,7 +11,7 @@ export interface CheckQuestion {
   readonly busy: boolean;
 }
 
-export default class CheckSchedule {
+class CheckSchedule {
   static readonly INTERVAL = 5 * 60_000;
 
   static readonly STALE_ON_RETURN = 60_000;
@@ -53,3 +53,5 @@ export default class CheckSchedule {
     return left > 0 && left <= this.interval ? left : this.interval;
   }
 }
+
+export default CheckSchedule;

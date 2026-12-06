@@ -29,7 +29,7 @@ export interface SummaryLines {
   readonly lines: readonly SummaryLine[];
 }
 
-export default class BookSummaryText {
+class BookSummaryText {
   constructor(private readonly i18n: Translator) {}
 
   candidate(book: BookSummary): SummaryLines {
@@ -123,3 +123,5 @@ export default class BookSummaryText {
     return { size, pieces: pieces.filter((piece) => piece.text) };
   }
 }
+
+export default BookSummaryText;

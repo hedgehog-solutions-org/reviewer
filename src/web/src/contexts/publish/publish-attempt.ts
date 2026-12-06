@@ -12,7 +12,7 @@ export interface StepShown {
   readonly again?: string;
 }
 
-export default class PublishAttempt {
+class PublishAttempt {
   readonly steps: PublishSteps;
 
   private shownStep = PublishSteps.first;
@@ -132,3 +132,5 @@ export default class PublishAttempt {
     };
   }
 }
+
+export default PublishAttempt;

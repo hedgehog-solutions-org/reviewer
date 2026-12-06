@@ -3,7 +3,7 @@ import type { BookSummary, Repository, RepositoryRef } from '@domain/repository'
 import type { Translator } from '@i18n/translator';
 import RepositoryLabel from '../search/repository-label';
 
-export default class UnknownPublication {
+class UnknownPublication {
   private constructor(
     readonly listed: boolean,
     readonly question: string,
@@ -57,3 +57,5 @@ export default class UnknownPublication {
     );
   }
 }
+
+export default UnknownPublication;

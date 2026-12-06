@@ -238,6 +238,10 @@ The project's own lint rules, beside Airbnb's:
 - A function is an arrow function held in a const, and a default export is a line of its
   own after it (`eslint/arrow-functions.js`, with its own test; `eslint --fix` rewrites a
   declaration). Airbnb's own rule asks for a declaration, so this one replaces it.
+- Every default export is a statement of its own, by name, after the definition: a class
+  (`class SyncApi { … }` then `export default SyncApi;`), a memoised component, a config
+  (`eslint/default-export-apart.js`, with its own test; `eslint --fix` moves a class or a
+  function).
 - A component file (`.tsx`) is at most 150 lines, and does one job.
 - A fixed set of values is an enum, never a union of literal types.
 - Every `if`, `else` and loop has braces, also around a single statement (`curly`, where

@@ -9,7 +9,7 @@ import {
   serializePushToApi, serializeRecordToApi, serializeResolutionToApi, serializeUndoTargetToApi,
 } from './sync-serializer';
 
-export default class SyncApi {
+class SyncApi {
   constructor(private readonly http: HttpClient) {}
 
   get(id: string): Promise<Answer<SyncView>> {
@@ -78,3 +78,5 @@ export default class SyncApi {
     return Answer.parse(await this.http.request(method, path, body), syncViewSchema);
   }
 }
+
+export default SyncApi;

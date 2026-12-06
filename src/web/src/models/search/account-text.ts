@@ -1,4 +1,4 @@
-export default class AccountText {
+class AccountText {
   static readonly MOST = 24;
 
   static short(email: string, most = AccountText.MOST): string {
@@ -21,3 +21,5 @@ export default class AccountText {
     return email ? `${name} (${AccountText.short(email, most)})` : name;
   }
 }
+
+export default AccountText;

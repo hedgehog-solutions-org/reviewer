@@ -16,7 +16,7 @@ export interface GuardResult {
   readonly reason?: string;
 }
 
-export default class EditGuard {
+class EditGuard {
   private running = false;
 
   constructor(
@@ -54,3 +54,5 @@ export default class EditGuard {
     }
   }
 }
+
+export default EditGuard;

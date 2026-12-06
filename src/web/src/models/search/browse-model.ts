@@ -36,7 +36,7 @@ export interface BrowseRow {
   readonly error: string | null;
 }
 
-export default class BrowseModel {
+class BrowseModel {
   static readonly DELAY = 350;
 
   private static readonly UNREACHABLE = 'the repository cannot be reached';
@@ -314,3 +314,5 @@ export default class BrowseModel {
     return Messages.asSentence(this.messages.refusal(answer.refusal, answer.status));
   }
 }
+
+export default BrowseModel;

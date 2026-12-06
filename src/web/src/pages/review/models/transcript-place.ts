@@ -16,7 +16,7 @@ export interface Anchor {
   readonly top: number;
 }
 
-export default class TranscriptPlace {
+class TranscriptPlace {
   static shows(box: Box, top: number): boolean {
     return box.height > 0 && box.bottom > top;
   }
@@ -49,3 +49,5 @@ export default class TranscriptPlace {
     return lengths.length ? [lengths.length - 1, lengths[lengths.length - 1] ?? 0] : null;
   }
 }
+
+export default TranscriptPlace;

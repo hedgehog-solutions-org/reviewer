@@ -11,7 +11,7 @@ export interface Orphan {
   readonly message: string;
 }
 
-export default class CommitDialogState {
+class CommitDialogState {
   private readonly errors = new Map<string, string>();
 
   private readonly expanded = new Set<string>();
@@ -89,3 +89,5 @@ export default class CommitDialogState {
     this.expanded.clear();
   }
 }
+
+export default CommitDialogState;

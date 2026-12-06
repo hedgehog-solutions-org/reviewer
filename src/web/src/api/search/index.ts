@@ -8,7 +8,7 @@ import {
   serializeDownloadToApi, serializeHeldToApi, serializeOpenToApi, serializeSearchToApi,
 } from './search-serializer';
 
-export default class SearchApi {
+class SearchApi {
   constructor(private readonly http: HttpClient) {}
 
   async searchBooks(
@@ -56,3 +56,5 @@ export default class SearchApi {
     return Answer.parse(raw, appStateSchema);
   }
 }
+
+export default SearchApi;

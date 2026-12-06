@@ -1,6 +1,6 @@
 import type { ValueHandle } from '@contexts/editing/value-handle';
 
-export default class FakeHandle implements ValueHandle {
+class FakeHandle implements ValueHandle {
   typed: string;
 
   saved: string;
@@ -58,3 +58,5 @@ export default class FakeHandle implements ValueHandle {
     this.saved = text;
   }
 }
+
+export default FakeHandle;

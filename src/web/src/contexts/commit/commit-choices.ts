@@ -10,7 +10,7 @@ import { type CardAction, CommitFocus, type CommitFocusRequest } from './commit-
 
 export type CommitItem = ChangeItem | ConflictItem | RejectedItem;
 
-export default class CommitChoices {
+class CommitChoices {
   view: SyncView | null = null;
 
   parts: readonly Part[] = [];
@@ -126,6 +126,8 @@ export default class CommitChoices {
     };
   }
 }
+
+export default CommitChoices;
 
 export const isConflict = (item: CommitItem): item is ConflictItem => !('change' in item);
 

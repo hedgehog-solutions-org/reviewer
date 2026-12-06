@@ -4,7 +4,7 @@ import { type DiffLine, HistoryItem } from '@domain/history';
 import type { DiffRow } from '@domain/record-diff';
 import type { Translator } from '@i18n/translator';
 
-export default class DiffLines {
+class DiffLines {
   static readonly ABSENT = '—';
 
   private static readonly RECORD_KEYS: Readonly<Record<string, string>> = {
@@ -197,3 +197,5 @@ export default class DiffLines {
     return JSON.stringify(value);
   }
 }
+
+export default DiffLines;

@@ -1,6 +1,6 @@
 import BookDocument, { type Part } from '@domain/book';
 
-export default class PartMeta {
+class PartMeta {
   static of(part: Part, done: ReadonlySet<string>): string {
     const ticked = BookDocument.doneIn(part.records, done);
 
@@ -12,3 +12,5 @@ export default class PartMeta {
       .join(' · ');
   }
 }
+
+export default PartMeta;

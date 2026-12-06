@@ -31,7 +31,7 @@ export interface BookHeading {
   readonly detail: string;
 }
 
-export default class RecordHitText {
+class RecordHitText {
   private static readonly SHOWN = 3;
 
   constructor(
@@ -130,3 +130,5 @@ export default class RecordHitText {
     return label[this.i18n.language] ?? label.en ?? Object.values(label)[0] ?? '';
   }
 }
+
+export default RecordHitText;

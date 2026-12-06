@@ -8,7 +8,7 @@ export interface LineParts {
   readonly who: string;
 }
 
-export default class LastLineText {
+class LastLineText {
   private static readonly ACTIONS: Readonly<Partial<Record<HistoryAction, string>>> = {
     [HistoryAction.Created]: 'lineWordCreated',
     [HistoryAction.Changed]: 'lineWordChanged',
@@ -29,3 +29,5 @@ export default class LastLineText {
     return [parts.when, parts.what, parts.who].join(' · ');
   }
 }
+
+export default LastLineText;

@@ -23,7 +23,7 @@ export interface ScrollBox {
   readonly scrollHeight: number;
 }
 
-export default class BookLogModel {
+class BookLogModel {
   static readonly NEAR = 200;
 
   constructor(
@@ -124,3 +124,5 @@ export default class BookLogModel {
     return left <= BookLogModel.NEAR;
   }
 }
+
+export default BookLogModel;

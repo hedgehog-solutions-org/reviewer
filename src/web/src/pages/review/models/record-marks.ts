@@ -12,7 +12,7 @@ export interface RecordMark {
   readonly title: string;
 }
 
-export default class RecordMarks {
+class RecordMarks {
   private static readonly LABELS: Readonly<Record<ChangeMark, readonly [string, string]>> = {
     [ChangeMark.Rejected]: ['markSuggestionRejected', 'stateRejectedTitle'],
     [ChangeMark.Outdated]: ['stateOutdated', 'stateOutdatedTitle'],
@@ -204,3 +204,5 @@ export default class RecordMarks {
     }
   }
 }
+
+export default RecordMarks;

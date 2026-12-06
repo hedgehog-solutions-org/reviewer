@@ -11,7 +11,7 @@ export interface FoldSegment {
 }
 
 // WHY: mirrors src/reviewer/domain/search_fold.py; its tests hold the same cases: keep in step.
-export default class SearchFold {
+class SearchFold {
   static readonly MIN_WORD = 2;
 
   static readonly MAX_WORDS = 8;
@@ -141,3 +141,5 @@ export default class SearchFold {
     }).join('');
   }
 }
+
+export default SearchFold;

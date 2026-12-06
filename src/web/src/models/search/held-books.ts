@@ -10,7 +10,7 @@ export type HeldAsker = (
   books: readonly string[],
 ) => Promise<HeldReply>;
 
-export default class HeldBooks {
+class HeldBooks {
   private repository: string | null = null;
 
   private readonly asked = new Set<string>();
@@ -68,3 +68,5 @@ export default class HeldBooks {
     return this.held.has(book);
   }
 }
+
+export default HeldBooks;

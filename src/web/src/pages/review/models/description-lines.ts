@@ -17,7 +17,7 @@ export interface DescriptionText {
 
 type Values = Readonly<Record<string, unknown>>;
 
-export default class DescriptionLines {
+class DescriptionLines {
   private static readonly PARTS = 'parts';
 
   private static readonly ORDER = 'partOrder';
@@ -164,3 +164,5 @@ export default class DescriptionLines {
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Values : {};
   }
 }
+
+export default DescriptionLines;

@@ -6,7 +6,7 @@ import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import DiffLines from '../history/diff-lines';
 
-export default class SyncReport {
+class SyncReport {
   private static readonly SEPARATOR = ' · ';
 
   constructor(private readonly i18n: Translator) {}
@@ -193,3 +193,5 @@ export default class SyncReport {
     return Enums.parse(RefusalCode, refusal.code) === RefusalCode.Behind;
   }
 }
+
+export default SyncReport;

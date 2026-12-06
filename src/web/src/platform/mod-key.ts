@@ -1,4 +1,4 @@
-export default class ModKey {
+class ModKey {
   private static readonly MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
   static held(event: KeyboardEvent): boolean {
@@ -11,3 +11,5 @@ export default class ModKey {
     return ModKey.MAC ? `⌘${key}` : `Ctrl+${key}`;
   }
 }
+
+export default ModKey;

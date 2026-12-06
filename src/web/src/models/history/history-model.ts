@@ -23,7 +23,7 @@ export interface KeyedRow {
   readonly row: HistoryRow;
 }
 
-export default class HistoryModel {
+class HistoryModel {
   private static readonly ACTIONS: Readonly<Record<HistoryAction, string>> = {
     [HistoryAction.Created]: 'historyCreated',
     [HistoryAction.Changed]: 'historyChanged',
@@ -146,3 +146,5 @@ export default class HistoryModel {
     }
   }
 }
+
+export default HistoryModel;

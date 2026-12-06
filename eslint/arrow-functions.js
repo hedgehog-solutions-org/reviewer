@@ -6,7 +6,7 @@ const isLoneTypeParameter = (typeParameters) => (
   && !typeParameters.params[0].default
 );
 
-export default {
+const arrowFunctions = {
   meta: {
     type: 'suggestion',
     fixable: 'code',
@@ -104,3 +104,5 @@ export default {
     };
   },
 };
+
+export default arrowFunctions;

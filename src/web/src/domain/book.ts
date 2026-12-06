@@ -124,7 +124,7 @@ export interface DonePayload {
   readonly done: readonly string[];
 }
 
-export default class BookDocument {
+class BookDocument {
   readonly entries: readonly Entry[];
 
   constructor(readonly book: Book) {
@@ -188,3 +188,5 @@ export default class BookDocument {
     return field.label[language] ?? field.label.en ?? Object.values(field.label)[0] ?? field.key;
   }
 }
+
+export default BookDocument;

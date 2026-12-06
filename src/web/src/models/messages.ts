@@ -6,7 +6,7 @@ export interface Rejection {
   readonly refusal: Refusal | null;
 }
 
-export default class Messages {
+class Messages {
   constructor(private readonly i18n: Translator) {}
 
   refusal(refusal: Refusal | null, status: number): string {
@@ -33,3 +33,5 @@ export default class Messages {
     return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}${stop}`;
   }
 }
+
+export default Messages;

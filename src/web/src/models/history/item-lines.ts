@@ -20,7 +20,7 @@ export interface ItemLine {
   readonly opens: HistoryTarget;
 }
 
-export default class ItemLines {
+class ItemLines {
   constructor(
     private readonly view: SyncView | null,
     private readonly i18n: Translator,
@@ -116,3 +116,5 @@ export default class ItemLines {
     };
   }
 }
+
+export default ItemLines;

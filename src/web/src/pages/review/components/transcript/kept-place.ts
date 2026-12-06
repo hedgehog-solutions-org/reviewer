@@ -125,7 +125,7 @@ const setCaret = (element: HTMLElement, [start, end]: readonly [number, number])
   selection?.addRange(range);
 };
 
-export default class KeptPlace {
+class KeptPlace {
   private constructor(
     readonly scrollTop: number,
     private readonly anchor: Anchor | null,
@@ -164,3 +164,5 @@ export default class KeptPlace {
     }
   }
 }
+
+export default KeptPlace;

@@ -1,7 +1,7 @@
 import type { Repository } from '@domain/repository';
 import type { Translator } from '@i18n/translator';
 
-export default class RepositoryLabel {
+class RepositoryLabel {
   constructor(private readonly i18n: Translator) {}
 
   of(repository: Repository): string {
@@ -12,3 +12,5 @@ export default class RepositoryLabel {
       : this.i18n.t('repositoryLabel', { name, address });
   }
 }
+
+export default RepositoryLabel;

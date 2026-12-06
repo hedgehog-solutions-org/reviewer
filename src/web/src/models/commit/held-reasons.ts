@@ -2,7 +2,7 @@ import { HeldCode } from '@domain/sync';
 import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 
-export default class HeldReasons {
+class HeldReasons {
   private static readonly KEYS: Readonly<Record<HeldCode, string>> = {
     [HeldCode.Conflict]: 'heldConflict',
     [HeldCode.Awaiting]: 'heldAwaiting',
@@ -46,3 +46,5 @@ export default class HeldReasons {
     return known !== undefined && HeldReasons.NOTED.includes(known);
   }
 }
+
+export default HeldReasons;

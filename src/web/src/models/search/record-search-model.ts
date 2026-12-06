@@ -28,7 +28,7 @@ export interface HitRowGroup {
   readonly rows: readonly HitRow[];
 }
 
-export default class RecordSearchModel {
+class RecordSearchModel {
   static readonly CAP = 200;
 
   static readonly MAX_TEXT = 100;
@@ -350,3 +350,5 @@ export default class RecordSearchModel {
     return { text: Messages.asSentence(reason), retry: false };
   }
 }
+
+export default RecordSearchModel;

@@ -12,7 +12,7 @@ import {
 
 const LICENSE_REF = 'LicenseRef-';
 
-export default class DetailsFormState {
+class DetailsFormState {
   model: DetailsModel | null = null;
 
   version = '';
@@ -243,3 +243,5 @@ export default class DetailsFormState {
     this.notes = this.notes.filter((note) => note.author === null);
   }
 }
+
+export default DetailsFormState;

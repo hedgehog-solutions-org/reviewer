@@ -7,7 +7,7 @@ import {
   serializeRecordHistoryToApi,
 } from './history-serializer';
 
-export default class HistoryApi {
+class HistoryApi {
   constructor(private readonly http: HttpClient) {}
 
   async getRecord(id: string, record: string): Promise<Answer<ItemHistory>> {
@@ -34,3 +34,5 @@ export default class HistoryApi {
     return Answer.parse(await this.http.request(HttpMethod.Get, path), bookLogSchema);
   }
 }
+
+export default HistoryApi;

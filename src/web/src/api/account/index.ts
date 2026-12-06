@@ -10,7 +10,7 @@ import {
 const CODE = '/api/repositories/code';
 const SESSION = '/api/repositories/session';
 
-export default class AccountApi {
+class AccountApi {
   constructor(private readonly http: HttpClient) {}
 
   async requestCode(repository: string, email: string): Promise<Answer<object>> {
@@ -32,3 +32,5 @@ export default class AccountApi {
     return Answer.parse(await this.http.request(HttpMethod.Delete, SESSION, body), signedOutSchema);
   }
 }
+
+export default AccountApi;

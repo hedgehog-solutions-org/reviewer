@@ -12,7 +12,7 @@ export interface FieldPlace {
   readonly key: string;
 }
 
-export default class FieldHandle implements ValueHandle {
+class FieldHandle implements ValueHandle {
   constructor(
     private readonly element: HTMLElement,
     private readonly place: { readonly current: FieldPlace },
@@ -75,3 +75,5 @@ export default class FieldHandle implements ValueHandle {
     this.element.dataset.saved = text;
   }
 }
+
+export default FieldHandle;

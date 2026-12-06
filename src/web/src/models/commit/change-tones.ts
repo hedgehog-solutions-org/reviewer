@@ -19,7 +19,7 @@ export enum ChangeTone {
   Pending = 'pending',
 }
 
-export default class ChangeTones {
+class ChangeTones {
   private static readonly TONES: Readonly<Record<ChangeMark, ChangeTone>> = {
     [ChangeMark.Rejected]: ChangeTone.Error,
     [ChangeMark.Outdated]: ChangeTone.Muted,
@@ -36,3 +36,5 @@ export default class ChangeTones {
     return ChangeTones.TONES[mark];
   }
 }
+
+export default ChangeTones;

@@ -78,7 +78,7 @@ export interface ChangeTarget {
   readonly part?: string;
 }
 
-export default class LocalChangesModel {
+class LocalChangesModel {
   private static readonly KIND_LABELS: Readonly<Record<ChangeKind, string>> = {
     [ChangeKind.Edit]: 'changeEdit',
     [ChangeKind.Add]: 'changeAdd',
@@ -374,3 +374,5 @@ export default class LocalChangesModel {
     return this.parts.find((part) => part.id === partId)?.fields ?? [];
   }
 }
+
+export default LocalChangesModel;

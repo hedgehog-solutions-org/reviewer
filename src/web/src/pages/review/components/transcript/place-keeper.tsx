@@ -10,7 +10,7 @@ interface Props {
   readonly children: ComponentChildren;
 }
 
-export default class PlaceKeeper extends Component<Props> {
+class PlaceKeeper extends Component<Props> {
   getSnapshotBeforeUpdate(before: Props): KeptPlace | null {
     const { transcriptRef, landing, bookId } = this.props;
     const transcript = transcriptRef.current;
@@ -48,3 +48,5 @@ export default class PlaceKeeper extends Component<Props> {
     return children;
   }
 }
+
+export default PlaceKeeper;
