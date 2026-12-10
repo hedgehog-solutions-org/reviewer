@@ -732,7 +732,7 @@ changed. The other books of the folder work as usual.
 ### Which versions of the spec the app reads
 
 Every version of the app reads the spec up to one version and no further: `SPEC` in
-`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.2.0 · spec
+`src/reviewer/version.py`, shown beside the app's version on the home screen («Version 1.1.0 · spec
 1.0»). A transcript says which version it follows in its `spec` key.
 
 - A later minor version of the same major one (`1.3` in an app that reads `1.0`) opens:

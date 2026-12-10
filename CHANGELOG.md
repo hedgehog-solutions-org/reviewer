@@ -3,109 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version
 is the one in `src/reviewer/version.py`.
 
-## [Unreleased]
-
-### Added
-
-
-- **⌘F** (Ctrl+F) finds a text in the open book, as a browser does in a page. A bar above the
-  transcript takes the text and says which place of how many you are at («3 of 17»); every
-  place is drawn in violet over the values, the current one stronger. It looks in every
-  value, in folded parts too, whatever the case of the letters. Enter and Shift+Enter (or ▼ ▲,
-  or ⌘G and ⇧⌘G while the bar is open) go from place to place, each selecting its record and
-  unfolding its part; Esc closes the bar and leaves the place selected in its value. A button with a magnifying
-  glass, under the book-details one, opens the bar too.
-
-### Changed
-
-- Pull is now **⌘P** (Ctrl+P): ⌘F, which it was, finds a text. The Pull button's title says
-  the new key.
-- What opens and closes now moves instead of appearing at once: a part of the transcript
-  unfolds and folds by its height, every dialog fades in and out with a slight rise, and the
-  discussion and the records cross-fade when one takes the other's place. The list of people
-  to tag and the question before a form's changes are discarded fade in. It takes under a
-  fifth of a second. With **Reduce motion** on in the system settings nothing moves: a short
-  fade is left, and a part folds at once.
-- A wait is now drawn, not written as «Loading…». What is being read shows the grey shape of
-  what is coming, in its place, so nothing jumps when it arrives: the rows of an item's
-  history, of the book's history of changes, of the changes to push and of the repositories,
-  the comments of a discussion, the books or records being searched for, the fields of the
-  book's details, and the parts of a book that is opening. A button at work shows a small
-  turning ring beside its words and is not dimmed with the others (**Pulling…**,
-  **Pushing…**, **Keeping…**, **Publishing…**, **Saving…**, **Downloading…**, **Adding…**,
-  **Signing out…**, **Removing…**, and **Loading…** on **Load more**); so do **Opening…** on
-  the home page, the search for the archive file before publishing, the next page of the
-  book's history of changes, and, new, the button that sends a comment, the sign-in code or
-  the sign-in itself. Neither is shown for a wait shorter than a fifth of a second, so
-  nothing flashes. A screen reader still hears the words, and that the list is busy. With
-  **Reduce motion** on the grey shapes do not shimmer, and the ring turns slowly.
-
-### Fixed
-
-- The line on a record, a part's status and the description of a book downloaded before the
-  line named who wrote the text no longer names the moderator who accepted or approved it
-  («accepted · …»): until the next pull such an item shows a line only when its last action
-  wrote the text, and the next pull, signed in or not, takes every item's line again.
-
-## [1.2.0] - 2026-12-06
-
-### Added
-
-- A discussion for each book of a repository. The speech-bubble icon in the bar shows how
-  many comments the book has, with a dot while some are new to you. It opens the comments in
-  the right-hand pane, in place of the records, in threads, where you can answer any of them, tag someone by typing `@` and their name, and
-  remove your own comment (a moderator can remove any). Comments are plain text. Anyone can
-  read them; you sign in to write. The repository e-mails the person who published the book
-  about every comment, and everyone else only about answers to their comments and comments
-  that tag them. A reply to such an e-mail goes into the discussion, marked **by e-mail**.
-
-### Changed
-
-- The line on a record, a part's status and the description, and the line of a record found by
-  a search, no longer show an e-mail address: the item's history and the book's log keep it,
-  beside each entry.
-- The page is rewritten as a Preact app, bundled by Vite, with no change in what it does
-  or how it looks. Its sources are under `src/web/src`; the app carries the built page.
-
-### Fixed
-
-- Text you typed is no longer lost when the answer to an earlier save of the same value
-  arrives after you typed more, when you fold a part while an earlier save is under way,
-  or when a save is refused after you typed more.
-- Enter that confirms a word typed with an input method (composition) no longer ends the
-  edit.
-- After dismissing or adding a doubt mark, the caret stays in the value.
-- Moving to the next issue across books no longer skips a book when the book list's count
-  of its issues is out of date.
-- Typing into a book just opened, before its repository state arrives, no longer shows
-  the previous book's repository marks; Alt+N waits until the book's own state has
-  arrived.
-- **Undo**, **Keep mine**, **Take theirs**, **Send again** or **Remove** refused, or left
-  unanswered, after you closed the commit dialog is said at once, and shown again on its
-  card the next time the dialog opens.
-- The focus goes back to **Book details** when its form closes; **Move up** in the form
-  keeps the focus on the author moved; the book's log puts the focus in its list when it
-  opens.
-- **Find a book or a record…** asks afresh which books you already have each time it
-  opens; it kept an out-of-date list before.
-- When choosing a book in the list gets no answer from the app, the list shows the open
-  book again.
-- When **Publish** cannot check the repository for the same book because the app does not
-  answer, it says so as it asks you to confirm.
-- Text typed into one value is kept when the book is read again after another value's
-  save met a newer version of the file.
-- Dismissing a doubt mark that touches the one before it takes away the mark the caret is
-  in, and a dismiss the app refuses brings the mark's count back.
-- A book whose values are numbers, whose fields have a plain label, or whose records lack
-  scans opens, with those values shown as text, instead of saying the app is not
-  responding.
-- A settings file written by a newer version, with a theme this one does not know, opens
-  in the system theme instead of a blank window.
-- A tick, a value saved, or a sign-in asked for while the same book was read again, or
-  after another book was opened, is applied to the right book or not at all.
-- A refusal on the commit dialog that comes after it was opened again is shown on its card.
-
-## [1.1.0] - 2026-12-01
+## [1.1.0] - 2026-12-10
 
 ### Added
 
@@ -127,12 +25,12 @@ is the one in `src/reviewer/version.py`.
   the records and suggestions a moderator rejected with **Edit**, **Send again** and
   **Remove**, conflicts side by side with **Keep mine** and **Take theirs**,
   and **Undo**. Every record, part status and the description shows
-  a line (date, what was done, who wrote the text, with the address, which a click copies;
+  a line (date, what was done, who wrote the text;
   an amber edge marks your waiting suggestion), and its whole history opens in a dialog,
   newest first, with what each change changed. The book's log, one click from the bar, lists
   everything anyone did in the book, with a details pane and **Show in the book**. E-mail
-  addresses are shown beside names, to everyone, as in a public repository; the consent
-  sentence says so. A part's heading stays at the top while its records scroll.
+  addresses are shown beside names in an item's history and the book's log, to everyone, as in
+  a public repository; the consent sentence says so. A part's heading stays at the top while its records scroll.
   **Book details** edits a book's details in a form, the first step of **Publish**, which
   sends a local book, warning of other transcripts of the same archive file and settling a
   publication that was cut short. A book a moderator removed says so with the note, and
@@ -142,7 +40,20 @@ is the one in `src/reviewer/version.py`.
   by you. A book published or downloaded earlier is brought up to date by its first pull,
   which changes nothing in its transcript; until then, opening it writes no file. The
   manual has a new chapter, "Working with a repository".
-
+- A discussion for each book of a repository. The speech-bubble icon in the bar shows how
+  many comments the book has, with a dot while some are new to you. It opens the comments in
+  the right-hand pane, in place of the records, in threads, where you can answer any of them, tag someone by typing `@` and their name, and
+  remove your own comment (a moderator can remove any). Comments are plain text. Anyone can
+  read them; you sign in to write. The repository e-mails the person who published the book
+  about every comment, and everyone else only about answers to their comments and comments
+  that tag them. A reply to such an e-mail goes into the discussion, marked **by e-mail**.
+- **⌘F** (Ctrl+F) finds a text in the open book, as a browser does in a page. A bar above the
+  transcript takes the text and says which place of how many you are at («3 of 17»); every
+  place is drawn in violet over the values, the current one stronger. It looks in every
+  value, in folded parts too, whatever the case of the letters. Enter and Shift+Enter (or ▼ ▲,
+  or ⌘G and ⇧⌘G while the bar is open) go from place to place, each selecting its record and
+  unfolding its part; Esc closes the bar and leaves the place selected in its value. A button with a magnifying
+  glass, under the book-details one, opens the bar too.
 - A book's transcript may be named `<id>.json`, after its `id`, as documents in a
   published collection are. `check_books.py` checks such a file under its name.
 - The app states the highest version of the Genealogical Document Spec it reads: `SPEC`
@@ -154,18 +65,31 @@ is the one in `src/reviewer/version.py`.
   an edit could land on the wrong record.
 - The marking buttons are icons beside the issue arrows, with keys of their own: ⌘U (Ctrl+U
   on Windows) marks the selected text as uncertain, ⌘G as a guess, ⌘R as unreadable
-  (Alt+Enter dismisses, as before). ⌘F pulls and ⌘K opens Push.
+  (Alt+Enter dismisses, as before). ⌘P pulls and ⌘K opens Push.
 - With no network connection, the top bar of a book from a repository says **Offline** in
   place of the log, Pull and Push.
 
 ### Changed
 
-- The code is reorganised, with no change in what the app does. The sources are under
-  `src/`: the Python is the `src/reviewer` package in layers (domain, application,
-  infrastructure, interfaces), and the page is `src/web`: its script is TypeScript
-  (classes, checked by Airbnb's rules), its style sheet Sass with BEM classes, and its
-  fonts and pictures are under `src/web/assets`. The app is started from source with
-  `app.py` (was `reviewer.py`).
+- What opens and closes now moves instead of appearing at once: a part of the transcript
+  unfolds and folds by its height, every dialog fades in and out with a slight rise, and the
+  discussion and the records cross-fade when one takes the other's place. The list of people
+  to tag and the question before a form's changes are discarded fade in. It takes under a
+  fifth of a second. With **Reduce motion** on in the system settings nothing moves: a short
+  fade is left, and a part folds at once.
+- A wait is now drawn, not written as «Loading…». What is being read shows the grey shape of
+  what is coming, in its place, so nothing jumps when it arrives: the rows of an item's
+  history, of the book's history of changes, of the changes to push and of the repositories,
+  the comments of a discussion, the books or records being searched for, the fields of the
+  book's details, and the parts of a book that is opening. A button at work shows a small
+  turning ring beside its words and is not dimmed with the others (**Pulling…**,
+  **Pushing…**, **Keeping…**, **Publishing…**, **Saving…**, **Downloading…**, **Adding…**,
+  **Signing out…**, **Removing…**, and **Loading…** on **Load more**); so do **Opening…** on
+  the home page, the search for the archive file before publishing, the next page of the
+  book's history of changes, and, new, the button that sends a comment, the sign-in code or
+  the sign-in itself. Neither is shown for a wait shorter than a fifth of a second, so
+  nothing flashes. A screen reader still hears the words, and that the list is busy. With
+  **Reduce motion** on the grey shapes do not shimmer, and the ring turns slowly.
 - The app reads the Genealogical Document Spec 1.0 as it now stands: a book made of
   parts, each with its own fields, records and status, and records with ids. Parts are
   shown one after another under headings.
@@ -179,6 +103,35 @@ is the one in `src/reviewer/version.py`.
   holds record ids.
 - `check_books.py` uses the spec's current validator and names a missing scan by part
   and record.
+- The code is reorganised, with no change in what the app does. The sources are under
+  `src/`: the Python is the `src/reviewer` package in layers (domain, application,
+  infrastructure, interfaces), and the page is a Preact app in `src/web`, in TypeScript (checked by Airbnb's
+  rules) and Sass, bundled by Vite: the app carries the built page. The app is started from
+  source with `app.py` (was `reviewer.py`).
+
+### Fixed
+
+- Text you typed is no longer lost when the answer to an earlier save of the same value
+  arrives after you typed more, when you fold a part while an earlier save is under way,
+  or when a save is refused after you typed more.
+- Enter that confirms a word typed with an input method (composition) no longer ends the
+  edit.
+- After dismissing or adding a doubt mark, the caret stays in the value.
+- Moving to the next issue across books no longer skips a book when the book list's count
+  of its issues is out of date.
+- When choosing a book in the list gets no answer from the app, the list shows the open
+  book again.
+- Text typed into one value is kept when the book is read again after another value's
+  save met a newer version of the file.
+- Dismissing a doubt mark that touches the one before it takes away the mark the caret is
+  in, and a dismiss the app refuses brings the mark's count back.
+- A book whose values are numbers, whose fields have a plain label, or whose records lack
+  scans opens, with those values shown as text, instead of saying the app is not
+  responding.
+- A settings file written by a newer version, with a theme this one does not know, opens
+  in the system theme instead of a blank window.
+- A tick or a value saved while the same book was read again, or after another book was
+  opened, is applied to the right book or not at all.
 
 ## [1.0.0] - 2026-11-26
 
