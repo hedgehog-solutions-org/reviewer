@@ -1,5 +1,6 @@
 import { useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
+import Spinner from '@components/spinner';
 import { PublishStep, usePublish } from '@contexts/publish';
 import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
@@ -24,11 +25,15 @@ const PublishBox = ({ question }: { question: PublishQuestion }) => {
       boxClassName="publish__box"
       mayCancel={!busy}
       onCancel={cancel}
+      busy={busy}
     >
       {question.step === PublishStep.Choose && (
         <RepositoryChoice question={question} firstRef={firstRef} />
       )}
-      <p className="publish__question" hidden={!question.question}>{question.question}</p>
+      <p className="publish__question" hidden={!question.question}>
+        {question.step === PublishStep.Checking && <Spinner inline />}
+        {question.question}
+      </p>
       <CandidateBooks question={question} />
       <p className="publish__error" hidden={!error}>{error}</p>
       <ul className="publish__problems" hidden={problems.length === 0}>

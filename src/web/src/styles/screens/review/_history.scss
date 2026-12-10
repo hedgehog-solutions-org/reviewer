@@ -55,6 +55,12 @@
     }
   }
 
+  // WHY: an entry's own padding and its row's, so the entries land where these rows were
+  &__skeleton {
+    --skeleton-row-padding: 5px 4px 5px 14px;
+    --skeleton-row-divider: 1px solid var(--card-line);
+  }
+
   &__hint {
     margin: 4px 0;
     color: var(--notice-text);

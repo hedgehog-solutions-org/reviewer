@@ -1,0 +1,115 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+// WHY: the sheen is on the bars alone, so it never crosses the gaps; all pass at the same moment,
+// and with less motion the glint is out of sight and the tint is still
+@mixin glints {
+  background:
+    linear-gradient(100deg, transparent 35%, var(--skeleton-glint) 50%, transparent 65%) 100% 0 / 300% 100% no-repeat,
+    var(--skeleton-tint);
+
+  @include moves {
+    animation: skeleton-sheen $skeleton-time ease-in-out infinite;
+  }
+}
+
+// WHY: a block sizes its rows as its own (--skeleton-…), so what arrives lands where they were
+.skeleton {
+  --skeleton-tint: var(--chip);
+  --skeleton-ground: var(--card);
+  --skeleton-columns: 1;
+  --skeleton-gap: 0;
+  --skeleton-row-padding: 3px 6px;
+  --skeleton-row-border: none;
+  --skeleton-row-radius: 0;
+  --skeleton-row-ground: transparent;
+  --skeleton-line-gap: 0;
+  --skeleton-block-height: 2em;
+  --skeleton-glint: color-mix(in srgb, var(--skeleton-ground) 60%, transparent);
+
+  &__label {
+    @include unseen;
+  }
+
+  &__rows {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--skeleton-columns), minmax(0, 1fr));
+    gap: var(--skeleton-gap);
+    overflow: hidden;
+    @include enters;
+  }
+
+  // WHY: its place is kept from the start (hooks/use-delay), so nothing moves when it shows
+  &--waiting &__rows {
+    visibility: hidden;
+    animation: none;
+  }
+
+  &__row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--skeleton-line-gap);
+    min-width: 0;
+    padding: var(--skeleton-row-padding);
+    border: var(--skeleton-row-border);
+    border-radius: var(--skeleton-row-radius);
+    background: var(--skeleton-row-ground);
+
+    &:not(:first-child) {
+      border-top: var(--skeleton-row-divider, var(--skeleton-row-border));
+    }
+  }
+
+  &__line {
+    position: relative;
+    display: block;
+    width: 100%;
+
+    // WHY: a line of the text it stands for, in the font around it, so it is as tall
+    &::before {
+      content: "\a0";
+    }
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      height: $skeleton-bar;
+      margin-top: -$skeleton-bar * .5;
+      border-radius: $radius-sm;
+      @include glints;
+    }
+
+    &:first-child:not(:last-child) {
+      width: 40%;
+    }
+
+    &:last-child:not(:first-child) {
+      width: 70%;
+    }
+  }
+
+  &__row:nth-child(3n + 2) &__line:first-child:last-child {
+    width: 82%;
+  }
+
+  &__row:nth-child(3n) &__line:first-child:last-child {
+    width: 91%;
+  }
+
+  &__block {
+    display: block;
+    height: var(--skeleton-block-height);
+    border-radius: $radius-md;
+    @include glints;
+  }
+}
+
+@keyframes skeleton-sheen {
+  to {
+    background-position: 0 0;
+  }
+}

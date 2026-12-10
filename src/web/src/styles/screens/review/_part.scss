@@ -147,12 +147,72 @@
     }
   }
 
+  // WHY: a grid row can grow from 0fr to 1fr, which a height cannot do towards its content
   &__body {
-    padding-top: $part-body-gap;
+    display: grid;
+    grid-template-rows: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+
+    &--unfolding {
+      @include enters(part-unfold);
+    }
+
+    &--folding {
+      @include moves {
+        pointer-events: none;
+        animation: part-fold $motion-time $motion-ease forwards;
+      }
+    }
+  }
+
+  &__records {
+    min-width: 0;
+    min-height: 0;
+
+    &::before {
+      content: '';
+      display: block;
+      height: $part-body-gap;
+    }
+  }
+
+  @include moves {
+    // WHY: WebKit sizes a row of less than 1fr twice over, so the body clips, and not the row
+    &__body--unfolding,
+    &__body--folding {
+      overflow: hidden;
+    }
+
+    // WHY: a part can be many screens long, so only a screen of it moves, or the room use-fold measured
+    &__body--unfolding &__records,
+    &__body--folding &__records {
+      align-self: start;
+      overflow: hidden;
+      max-height: var(--part-room, 100vh);
+    }
+
+    // WHY: what use-fold found scrolled past is moved out of the top, so what is in sight stays put
+    &__body--folding &__records::before {
+      margin-top: calc(-1 * var(--part-skipped, 0px));
+    }
   }
 
   &__empty {
     padding: 4px 10px 10px;
     color: var(--faint);
+  }
+}
+
+@keyframes part-unfold {
+  from {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+}
+
+@keyframes part-fold {
+  to {
+    grid-template-rows: 0fr;
+    opacity: 0;
   }
 }

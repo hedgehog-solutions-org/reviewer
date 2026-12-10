@@ -82,7 +82,14 @@ const useSelectionSlot = (): void => {
     };
 
     const typed = (event: Event) => {
-      const value = event.target instanceof Element ? event.target.closest<HTMLElement>('.value') : null;
+      const target = event.target instanceof Element ? event.target : null;
+
+      // WHY: what is typed in a pane with keys of its own (the find bar) changes no value.
+      if (target?.closest('[data-own-keys]')) {
+        return;
+      }
+
+      const value = target?.closest<HTMLElement>('.value') ?? null;
 
       if (value) {
         recountValue(placeOf(value), shownOf(value).text);

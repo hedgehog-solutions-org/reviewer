@@ -10,7 +10,7 @@ interface Props {
 
 const RecordResults = ({ moreFocusedRef }: Props) => {
   const {
-    groups, words, busy, hasMore, isHeld, downloadHit, openHeld,
+    groups, words, busy, hasMore, status, isHeld, downloadHit, openHeld,
   } = useSearch();
 
   const listRef = useRef<HTMLUListElement>(null);
@@ -18,7 +18,7 @@ const RecordResults = ({ moreFocusedRef }: Props) => {
   useFirstNewFocus(listRef, keys, () => moreFocusedRef.current && !hasMore);
 
   return (
-    <ul ref={listRef} className="browse__results">
+    <ul ref={listRef} className="browse__results" aria-busy={status?.loading ?? false}>
       {groups.map((group) => {
         const heading = RecordHitText.heading(group.book);
 

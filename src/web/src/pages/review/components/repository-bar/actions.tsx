@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import Log from '@components/icons/log';
 import Pull from '@components/icons/pull';
 import Push from '@components/icons/push';
+import Spinner from '@components/spinner';
 import { useBookLogOpen } from '@contexts/book-log';
 import { SyncAction } from '@contexts/sync';
 import ModKey from '@platform/mod-key';
@@ -89,6 +90,7 @@ const Actions = ({ model, bar }: Props) => {
   const idle = acting === null;
   const pulling = acting === SyncAction.Pull;
   const pushing = acting === SyncAction.Push;
+  const keeping = acting === SyncAction.KeepLocal;
 
   return (
     <>
@@ -108,9 +110,10 @@ const Actions = ({ model, bar }: Props) => {
         modifiers={{ pull: true, busy: pulling, ready: model.pullReady }}
         shown={model.showPull}
         enabled={idle && model.pullEnabled}
-        said={pulling ? i18n.t('pulling') : `${i18n.t('pullTitle')} (${ModKey.label('F')})`}
+        said={pulling ? i18n.t('pulling') : `${i18n.t('pullTitle')} (${ModKey.label('P')})`}
         onPress={(button) => press(button, pull)}
       >
+        {pulling && <Spinner className="repository-bar__spinner" />}
         <Pull className="repository-bar__icon" />
       </BarButton>
       <BarButton
@@ -123,6 +126,7 @@ const Actions = ({ model, bar }: Props) => {
         said={pushing ? i18n.t('pushing') : `${model.pushTitle} (${ModKey.label('K')})`}
         onPress={(button) => press(button, push)}
       >
+        {pushing && <Spinner className="repository-bar__spinner" />}
         <Push className="repository-bar__icon" />
       </BarButton>
       <BarButton
@@ -139,12 +143,14 @@ const Actions = ({ model, bar }: Props) => {
       </BarButton>
       <BarButton
         kind="keep"
+        modifiers={{ busy: keeping }}
         shown={model.offerKeepLocal}
         enabled={idle}
         title={i18n.t('keepLocalTitle')}
         onPress={(button) => press(button, keepLocal)}
       >
-        {i18n.t(acting === SyncAction.KeepLocal ? 'keepingLocal' : 'keepLocal')}
+        {keeping && <Spinner inline />}
+        {i18n.t(keeping ? 'keepingLocal' : 'keepLocal')}
       </BarButton>
     </>
   );

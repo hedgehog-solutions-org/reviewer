@@ -46,15 +46,17 @@ describe('the book-details form', () => {
       expect(field('Languages (the main one first)')).toHaveValue('uk, ru');
     });
 
-    it('says Loading, and shows no field, while the details are being read', async () => {
+    it('says Loading over the shape of its fields, and shows no field, while the details are being read', async () => {
       const late = deferred<RawAnswer>();
       await mount({ routes: { [READ]: () => late.promise } });
-      expect(within(dialog()).getByText('Loading…')).toBeVisible();
+      expect(within(dialog()).getByRole('status')).toHaveTextContent('Loading…');
+      expect(within(dialog()).getByRole('status')).toHaveClass('skeleton', 'details__skeleton');
+      expect(within(dialog()).getByRole('status').closest('[aria-busy="true"]')).toBeNull();
       expect(within(dialog()).queryByRole('textbox')).toBeNull();
       expect(button('Save')).toBeDisabled();
       late.resolve(ok(details()));
       await waitFor(() => expect(field('Title')).toHaveFocus());
-      expect(within(dialog()).getByText('Loading…')).not.toBeVisible();
+      expect(within(dialog()).queryByRole('status')).toBeNull();
     });
 
     it('shows the keys the form never writes as text', async () => {
@@ -123,7 +125,9 @@ describe('the book-details form', () => {
       const { user } = await opened({ routes: { [SAVE]: () => late.promise } });
       await user.type(field('File'), '5');
       await user.click(button('Save'));
-      expect(await within(dialog()).findByRole('button', { name: 'Saving…' })).toBeDisabled();
+      const saving = await within(dialog()).findByRole('button', { name: 'Saving…' });
+      expect(saving).toBeDisabled();
+      expect(saving.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
       expect(button('Cancel')).toBeDisabled();
       expect(dialog().querySelector('.details__body')).toHaveAttribute('inert');
       expect(button('Add an author')).toBeDisabled();

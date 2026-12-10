@@ -1,0 +1,61 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.find {
+  @include enters;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  font-size: $text-sm;
+
+  &__field {
+    flex: 0 1 260px;
+    min-width: 0;
+    padding: 3px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font: inherit;
+  }
+
+  &--none &__field {
+    border-color: var(--error-line);
+    background: var(--error);
+  }
+
+  // WHY: the count stays by the field; what follows it goes to the bar's right end.
+  &__count {
+    min-width: 5em;
+    margin-right: auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__button {
+    @include control(3px 9px);
+    font: inherit;
+
+    &:disabled {
+      opacity: .4;
+      cursor: default;
+    }
+  }
+}
+
+// WHY: drawn over the text and not into it: a value's own content stays what was typed
+::highlight(find) {
+  background-color: var(--find);
+  color: var(--mark-text);
+}
+
+::highlight(find-current) {
+  background-color: var(--find-current);
+  color: var(--mark-text);
+}

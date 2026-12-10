@@ -1,5 +1,6 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
+import Skeleton from '@components/skeleton';
 import { RowPlace, useCommit } from '@contexts/commit';
 import type { CommitListRow, CommitSheet } from '@typings/commit-context';
 import { useSyncView } from '@contexts/sync';
@@ -58,11 +59,8 @@ const ChangeList = ({ sheet, listRef }: Props) => {
     return edges.forRecord(row.change?.items[0]?.change.record ?? '');
   };
 
-  let empty = '';
-
-  if (rows.length === 0) {
-    empty = i18n.t(sheet.loaded ? 'changesNone' : 'changesLoading');
-  }
+  const loading = rows.length === 0 && !sheet.loaded;
+  const empty = rows.length === 0 && sheet.loaded ? i18n.t('changesNone') : '';
 
   return (
     <>
@@ -73,6 +71,7 @@ const ChangeList = ({ sheet, listRef }: Props) => {
         tabIndex={0}
         aria-label={i18n.t('commitList')}
         aria-activedescendant={active === -1 ? undefined : rowId(active)}
+        aria-busy={!sheet.loaded}
         hidden={rows.length === 0}
       >
         {rows.map((row, index) => (
@@ -85,6 +84,7 @@ const ChangeList = ({ sheet, listRef }: Props) => {
           />
         ))}
       </ul>
+      {loading && <Skeleton label={i18n.t('changesLoading')} rows={6} className="commit__skeleton" />}
       <p className="commit__empty" role="status" hidden={empty === ''}>{empty}</p>
     </>
   );

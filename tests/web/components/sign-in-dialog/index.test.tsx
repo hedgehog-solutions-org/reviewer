@@ -15,6 +15,7 @@ const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
   showAddress: true,
   step: SignInStep.Email,
   busy: false,
+  submitting: false,
   error: '',
   email: '',
   code: '',
@@ -157,6 +158,32 @@ describe('SignInDialog', () => {
 
     await user.keyboard('{Escape}');
     expect(form.cancel).not.toHaveBeenCalled();
+  });
+
+  it('while busy it says so to who hears the page, and not otherwise', () => {
+    const { unmount } = show({ busy: true });
+    expect(screen.getByRole('dialog', { name: 'Sign in' })).toHaveAttribute('aria-busy', 'true');
+    unmount();
+    show();
+    expect(screen.getByRole('dialog', { name: 'Sign in' })).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('while the form is sent its own button shows a spinner beside its words', () => {
+    show({ busy: true, submitting: true });
+    const send = screen.getByRole('button', { name: 'Send code' });
+    expect(send.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelectorAll('.spinner')).toHaveLength(1);
+  });
+
+  it('while a new code is sent the spinner is in Send a new code, not in Sign in', () => {
+    show({ busy: true, submitting: false, step: SignInStep.Code });
+    expect(screen.getByRole('button', { name: 'Send a new code' }).querySelector('.spinner')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Sign in' }).querySelector('.spinner')).toBeNull();
+  });
+
+  it('shows no spinner while nothing is being sent', () => {
+    show({ step: SignInStep.Code });
+    expect(document.querySelector('.spinner')).toBeNull();
   });
 
   it('Escape closes the sign-in unanswered while nothing is being sent', async () => {

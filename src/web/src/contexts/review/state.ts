@@ -8,6 +8,7 @@ import RecordValues from '@domain/record-values';
 import type { TakenValue, ReviewState } from '@typings/state';
 
 export const initialState: ReviewState = {
+  entering: true,
   listed: false,
   books: [],
   bookIndex: -1,
@@ -21,6 +22,11 @@ export const initialState: ReviewState = {
   revealed: null,
   landed: null,
 };
+
+// WHY: the page is entered once its first book is on it, or is known not to come.
+export const entered = (state: ReviewState): ReviewState => (
+  state.entering ? { ...state, entering: false } : state
+);
 
 export const entryOf = (state: ReviewState): BookEntry | undefined => state.books[state.bookIndex];
 
@@ -105,6 +111,7 @@ export const opened = (
 
   const next = withProgress({
     ...state,
+    entering: false,
     bookIndex: state.books.findIndex((listedBook) => listedBook.id === bookId),
     bookId,
     document,

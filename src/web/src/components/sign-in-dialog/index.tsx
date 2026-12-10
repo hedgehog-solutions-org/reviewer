@@ -2,6 +2,7 @@ import { useSignInForm } from '@contexts/sign-in/sign-in-form';
 import { SignInStep } from '@models/sign-in-model';
 import { useTranslator } from '@i18n/provider';
 import Dialog, { Box } from '../dialog';
+import Spinner from '../spinner';
 import CodeStep from './code-step';
 import EmailStep from './email-step';
 
@@ -24,6 +25,7 @@ const SignInDialog = () => {
       mayCancel={!form.busy}
       onCancel={form.cancel}
       onSubmit={submit}
+      busy={form.busy}
     >
       <p className="sign-in__repository">
         <span className="sign-in__name">{form.repository.name}</span>
@@ -38,6 +40,7 @@ const SignInDialog = () => {
           {i18n.t('cancel')}
         </button>
         <button type="submit" className="dialog__button dialog__button--primary sign-in__submit" disabled={form.busy}>
+          {form.submitting && <Spinner inline />}
           {i18n.t(onEmailStep ? 'signInSendCode' : 'signInSubmit')}
         </button>
       </div>

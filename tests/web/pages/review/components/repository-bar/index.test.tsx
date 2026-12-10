@@ -108,7 +108,7 @@ describe('the repository bar', () => {
 
     it('Pull and Push say what they do and end with their key', async () => {
       await mount(SENDABLE);
-      expect(await screen.findByRole('button', { name: 'Take in what changed in the repository (Ctrl+F)' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: 'Take in what changed in the repository (Ctrl+P)' })).toBeEnabled();
       expect(button('Send your changes to the repository (Ctrl+K)')).toBeEnabled();
     });
 
@@ -211,9 +211,13 @@ describe('the repository bar', () => {
       expect(button(/^Send your changes/)).toBeDisabled();
       expect(bar()).toHaveClass('repository-bar--busy');
       expect(button('Pulling…')).toHaveClass('repository-bar__button--busy');
+      expect(button('Pulling…').querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(button('Pulling…').querySelector('.spinner + .repository-bar__icon')).not.toBeNull();
+      expect(bar().querySelectorAll('.spinner')).toHaveLength(1);
       expect(http.calls.some((call) => call.path === '/api/books/a/pull')).toBe(true);
       await act(async () => late.resolve(ok(linked())));
       expect(await screen.findByRole('button', { name: /^Take in what changed/ })).toBeEnabled();
+      expect(bar().querySelector('.spinner')).toBeNull();
     });
 
     it('Push asks for the push', async () => {
@@ -239,7 +243,10 @@ describe('the repository bar', () => {
       });
 
       fireEvent.click(await screen.findByRole('button', { name: 'Keep as a local book' }));
-      expect(await screen.findByRole('button', { name: 'Keeping…' })).toBeDisabled();
+      const keeping = await screen.findByRole('button', { name: 'Keeping…' });
+      expect(keeping).toBeDisabled();
+      expect(keeping).toHaveClass('repository-bar__button--busy');
+      expect(keeping.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
       await act(async () => late.resolve(ok(LOCAL)));
     });
 

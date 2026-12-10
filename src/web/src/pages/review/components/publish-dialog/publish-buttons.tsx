@@ -1,4 +1,5 @@
 import type { RefObject } from 'preact';
+import Spinner from '@components/spinner';
 import { PublishStep, usePublish } from '@contexts/publish';
 import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
@@ -45,6 +46,7 @@ const PublishButtons = ({ question, goRef, againRef }: Props) => {
         disabled={busy}
         onClick={go}
       >
+        {waitsToPublish && <Spinner inline />}
         {i18n.t(waitsToPublish ? 'publishing' : GO_LABELS[step] ?? 'publishButton')}
       </button>
     </div>

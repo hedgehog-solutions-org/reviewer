@@ -35,6 +35,11 @@
       padding: 4px;
     }
 
+    // WHY: it stands at the row's end, under the details button of the row above.
+    &--find {
+      margin-left: auto;
+    }
+
     &--dismiss {
       @include tinted(ok, var(--ok-strong));
       margin-left: 8px;

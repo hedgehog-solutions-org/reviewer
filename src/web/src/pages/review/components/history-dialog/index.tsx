@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
+import Skeleton from '@components/skeleton';
 import { type HistorySheet, HistoryStatus, useHistory } from '@contexts/history';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
@@ -12,7 +13,7 @@ import HistoryTitle from './history-title';
 const statusText = (sheet: HistorySheet, i18n: Translator): string | null => {
   switch (sheet.status) {
     case HistoryStatus.Loading:
-      return i18n.t('historyLoading');
+      return null;
     case HistoryStatus.Failed:
       return sheet.failure;
     default:
@@ -55,7 +56,9 @@ const HistoryBox = ({ sheet }: { sheet: HistorySheet }) => {
   }, [sheet.entries]);
 
   const failed = sheet.status === HistoryStatus.Failed;
+  const loading = sheet.status === HistoryStatus.Loading;
   const status = statusText(sheet, i18n);
+  const listed = status === null && !loading;
 
   return (
     <Dialog
@@ -88,8 +91,9 @@ const HistoryBox = ({ sheet }: { sheet: HistorySheet }) => {
       >
         {status ?? ''}
       </p>
-      <ol className="history__list" hidden={status !== null}>
-        {status === null && rows.map(({ key, row }) => (
+      {loading && <Skeleton label={i18n.t('historyLoading')} className="history__skeleton" />}
+      <ol className="history__list" aria-busy={loading} hidden={!listed}>
+        {listed && rows.map(({ key, row }) => (
           <EntryRow key={key} row={row} labels={labels} values={values} />
         ))}
       </ol>

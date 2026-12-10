@@ -1,6 +1,7 @@
 import { type ComponentChildren, createPortal } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import dialogStack from '@hooks/dialog-stack';
+import useExitCopy from '@hooks/use-exit-copy';
 import { cycleFocus } from './focus-cycle';
 
 export enum Box {
@@ -33,6 +34,8 @@ const Dialog = ({
 }: Props) => {
   const rootRef = useRef<HTMLDivElement>(null);
   const [returnTo] = useState(() => document.activeElement);
+  // WHY: before the stack is left, so the copy is taken while the dialog is as the person saw it.
+  useExitCopy(rootRef);
 
   const latestRef = useRef({
     onCancel, onEscape, onKey, mayCancel,

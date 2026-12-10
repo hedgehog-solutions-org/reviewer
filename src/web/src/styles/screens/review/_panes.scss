@@ -13,17 +13,27 @@
   }
 
   &__text {
+    position: relative;
     flex: 1;
     min-width: $text-pane-min;
     height: 100%;
     display: flex;
     flex-direction: column;
+    // WHY: the discussion slides in over the review, and must not widen the page as it does
+    overflow: hidden;
     background: var(--card);
   }
 
   // WHY: the review stays mounted under the discussion, so closing it loses nothing
   &__text--discussion > :not(.discussion) {
     display: none;
+    pointer-events: none;
+    // WHY: where display can wait, the review is still drawn while the discussion fades in over it
+    transition: display $motion-time allow-discrete;
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: display $motion-time-reduced allow-discrete;
+    }
   }
 
   &__body {

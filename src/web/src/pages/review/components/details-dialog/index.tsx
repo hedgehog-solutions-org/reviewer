@@ -1,5 +1,7 @@
 import { useRef } from 'preact/hooks';
 import Dialog, { Box } from '@components/dialog';
+import Skeleton from '@components/skeleton';
+import Spinner from '@components/spinner';
 import { DetailsPurpose, useDetails } from '@contexts/details';
 import type { DetailsForm } from '@typings/details-context';
 import { useTranslator } from '@i18n/provider';
@@ -12,6 +14,9 @@ import Parts from './parts';
 import ScanSource from './scan-source';
 import Top from './top';
 import useDetailsFocus from './use-details-focus';
+
+// WHY: as many fields as fill the form's box, which the form itself fills when it comes.
+const FIELD_ROWS = 24;
 
 const saveLabel = (form: DetailsForm): string => {
   if (form.saving) {
@@ -55,7 +60,14 @@ const DetailsBox = ({ form }: { form: DetailsForm }) => {
       <p className="details__about" hidden={!ready}>{form.about}</p>
       <Top />
       <div ref={bodyRef} className="details__body" inert={saving}>
-        <p className="details__loading" hidden={!loading}>{i18n.t('detailsLoading')}</p>
+        {loading && (
+          <Skeleton
+            label={i18n.t('detailsLoading')}
+            rows={FIELD_ROWS}
+            block
+            className="details__skeleton"
+          />
+        )}
         {ready && (
           <>
             <BookSection />
@@ -83,6 +95,7 @@ const DetailsBox = ({ form }: { form: DetailsForm }) => {
           hidden={asking}
           disabled={saving || outdated || !ready || (!publishing && !changed)}
         >
+          {saving && <Spinner inline />}
           {i18n.t(saveLabel(form))}
         </button>
       </div>

@@ -1,0 +1,73 @@
+@use "../abstracts/variables" as *;
+
+// WHY: the ring is cut out of a gradient that fades behind its head, in the colour of the words
+.spinner {
+  --spinner-size: 1em;
+
+  $ring: radial-gradient(
+    farthest-side,
+    transparent calc(100% - #{$spinner-thickness} - 1px),
+    #000 calc(100% - #{$spinner-thickness})
+  );
+
+  flex: none;
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  vertical-align: -.125em;
+  -webkit-appearance: none;
+  appearance: none;
+  background: conic-gradient(from 90deg, transparent, currentColor);
+  -webkit-mask-image: $ring;
+  mask-image: $ring;
+  animation:
+    spinner-turn $spinner-time linear infinite,
+    fade-in $motion-time $motion-ease;
+
+  // WHY: slowed, not stopped: with less motion it must still say that the wait goes on
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: $spinner-time-reduced, $motion-time-reduced;
+  }
+
+  // WHY: forced colours take a gradient away, and the ring with it
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+
+  &::-webkit-progress-bar,
+  &::-webkit-progress-value {
+    display: none;
+  }
+
+  &::-moz-progress-bar {
+    background: none;
+  }
+
+  &--inline {
+    margin-right: .45em;
+  }
+
+  // WHY: its place is kept from the start (hooks/use-delay), so nothing moves when it shows
+  &--waiting {
+    visibility: hidden;
+    animation: none;
+  }
+}
+
+// WHY: the button at work is not dimmed as those that wait for it: its spinner must be seen
+button:disabled:has(> .spinner) {
+  opacity: 1;
+  cursor: progress;
+}
+
+@keyframes spinner-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

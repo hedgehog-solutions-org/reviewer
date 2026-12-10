@@ -7,6 +7,7 @@ export interface SearchStatus {
   readonly text: string;
   readonly error: boolean;
   readonly retry: boolean;
+  readonly loading: boolean;
 }
 
 export interface Search {

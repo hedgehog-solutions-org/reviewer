@@ -58,7 +58,8 @@ Click any value and type to correct it. Enter, or leaving the field, saves; Esc 
 | Mark the selected text as uncertain | the question mark | ⌘U (Ctrl+U on Windows) |
 | Mark the selected text as a guess from a few strokes | the wave | ⌘G (Ctrl+G) |
 | Insert `[unreadable]` at the caret, or in place of the selected text | the crossed eye | ⌘R (Ctrl+R) |
-| Pull / open Push (a book from a repository) | ↓ ↑ in the top bar | ⌘F / ⌘K (Ctrl+F / Ctrl+K) |
+| Pull / open Push (a book from a repository) | ↓ ↑ in the top bar | ⌘P / ⌘K (Ctrl+P / Ctrl+K) |
+| Find a text in the book | | ⌘F (Ctrl+F) |
 | Previous / next scan of the current record | 1 2 | Ctrl+← / Ctrl+→, or Alt+1, Alt+2 |
 | Zoom the scan in / out | | Ctrl+Plus / Ctrl+Minus |
 | Fit the scan to the pane | | Ctrl+0, or a double click on the scan |
@@ -96,6 +97,20 @@ Unticking brings it back. A done record can still be edited.
   press Enter on it) to unfold or fold its records. A part also unfolds by itself when
   you land in it: ▼ / ▲ to an issue, the next record after a Done tick, or the place
   where you stopped last time. A book with a single part opens unfolded.
+- **⌘F** (Ctrl+F) finds a text in the book that is open, as a browser finds one in a page. A
+  bar opens above the transcript with the caret in it; type, and every place the text stands
+  is drawn in violet, the one you are at in a stronger violet, with «3 of 17» beside the
+  field. It looks in every value of every record (the number and the date too), in folded
+  parts as well, whatever the case of the letters, and reads a value as it is shown: through
+  a coloured word, not by its `__` or `~~`. The search starts from the record you are on.
+  Enter or ▼ goes to the next place and Shift+Enter or ▲ to the previous one, round the book;
+  while the bar is open ⌘G and ⇧⌘G do the same from anywhere on the page (with the bar closed
+  ⌘G marks a guess, as before). Going to a place selects its record, shows its scan and unfolds
+  its part. Esc or ✕ closes the bar and leaves the place selected in its value, so that
+  typing replaces it. Text selected when you press ⌘F is what is looked for; otherwise the
+  bar keeps the text of the last search. The other books of the folder and the texts of
+  the dialogs are not searched. Where the system's web view is older than Safari 17.2 (an
+  older macOS), the places are counted and gone to but not drawn.
 - **Draft / Done** beside a part's heading is the status of that part, written to
   `t.json` as the part's `status`. A new transcript is a draft; set Done when every
   record of the part is checked. A book whose parts are all done has a ✓ in the book
@@ -267,7 +282,7 @@ When the open book belongs to a repository, the top of the review screen shows:
   **Discussion**, which opens [the book's discussion](#the-books-discussion), with the number of
   comments beside it and a dot while some are new to you; the document icon,
   **History of changes**, which opens [the book's log](#the-books-log); the arrow down, which
-  pulls («Take in what changed in the repository», ⌘F, or Ctrl+F on Windows); and the arrow
+  pulls («Take in what changed in the repository», ⌘P, or Ctrl+P on Windows); and the arrow
   up (⌘K, Ctrl+K), which pushes and opens [the commit dialog](#the-commit-dialog). Pull and
   Push are filled stronger, in the colours of their counts, when there is something to pull or
   to push, and quiet when there is not; Push has a warning tone while a conflict stands, and

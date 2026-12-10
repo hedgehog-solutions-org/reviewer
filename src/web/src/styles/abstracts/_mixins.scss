@@ -26,6 +26,43 @@
   left: 0;
 }
 
+// WHY: said to those who do not see the page, and drawn for no one
+@mixin unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+// WHY: what moves, grows or slides is only for those who have not asked for less motion
+@mixin moves {
+  @media (prefers-reduced-motion: no-preference) {
+    @content;
+  }
+}
+
+// WHY: every entry and exit has one time and one curve; with less motion it is a short fade
+@mixin enters($moving: fade-in) {
+  animation: fade-in $motion-time-reduced $motion-ease;
+
+  @include moves {
+    animation: $moving $motion-time $motion-ease;
+  }
+}
+
+@mixin leaves($moving: fade-out) {
+  pointer-events: none;
+  animation: fade-out $motion-time-reduced $motion-ease forwards;
+
+  @include moves {
+    animation: $moving $motion-time $motion-ease forwards;
+  }
+}
+
 @mixin control($padding, $radius: $radius-md) {
   padding: $padding;
   border: 1px solid var(--control-line);

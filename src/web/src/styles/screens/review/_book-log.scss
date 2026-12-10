@@ -142,6 +142,10 @@
     }
   }
 
+  &__skeleton {
+    --skeleton-row-divider: 1px solid var(--card-line);
+  }
+
   &__end {
     display: flex;
     gap: 8px;

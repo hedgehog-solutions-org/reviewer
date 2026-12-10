@@ -29,6 +29,14 @@ describe('ModKey', () => {
     expect(ModKey.label('K')).toBe('Ctrl+K');
   });
 
+  it('the shortcut key is its own with Shift or without, and never with Alt', async () => {
+    const ModKey = await loadModKey('Linux x86_64');
+    expect(ModKey.own(press({ ctrlKey: true }))).toBe(true);
+    expect(ModKey.own(press({ ctrlKey: true, shiftKey: true }))).toBe(true);
+    expect(ModKey.own(press({ ctrlKey: true, altKey: true }))).toBe(false);
+    expect(ModKey.own(press({ metaKey: true }))).toBe(false);
+  });
+
   it('a shortcut held with Alt or Shift is not the app shortcut', async () => {
     const ModKey = await loadModKey('Linux x86_64');
     expect(ModKey.held(press({ ctrlKey: true, altKey: true }))).toBe(false);

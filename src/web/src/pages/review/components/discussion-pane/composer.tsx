@@ -1,6 +1,7 @@
 import {
   useCallback, useEffect, useLayoutEffect, useRef, useState,
 } from 'preact/hooks';
+import Spinner from '@components/spinner';
 import type { NewComment, Person } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel, { type MentionQuery } from '@models/discussion/discussion-model';
@@ -33,6 +34,8 @@ const Composer = ({
   const [tagged, setTagged] = useState<readonly Person[]>([]);
   const [query, setQuery] = useState<MentionQuery | null>(null);
   const [highlighted, setHighlighted] = useState(0);
+  // WHY: the pane sends one comment at a time; only the composer it was written in shows the wait.
+  const [posting, setPosting] = useState(false);
   const matched = query ? DiscussionModel.matches(people, query.query, me) : [];
   const offered = matched.slice(0, PICKER_SIZE);
   const length = DiscussionModel.characters(text);
@@ -81,13 +84,15 @@ const Composer = ({
 
     const mentions = DiscussionModel.keptMentions(text, tagged).map((person) => person.id);
 
+    setPosting(true);
+
     onSend({ text, parent, mentions }).then((sent) => {
       if (sent) {
         setText('');
         setTagged([]);
         setQuery(null);
       }
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setPosting(false));
   }, [blocked, text, tagged, parent, onSend]);
 
   useComposerKeys(keys, areaRef, {
@@ -128,6 +133,7 @@ const Composer = ({
           </button>
         )}
         <button className="dialog__button dialog__button--primary discussion__send" type="button" disabled={blocked} onClick={send}>
+          {posting && sending && <Spinner inline />}
           {i18n.t(parent === null ? 'discussionSend' : 'discussionReply')}
         </button>
       </div>

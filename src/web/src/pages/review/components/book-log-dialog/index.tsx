@@ -92,7 +92,11 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
           ×
         </button>
       </header>
-      <div ref={scrollRef} className="book-log__scroll" onScroll={(event) => loadMore(event.currentTarget)}>
+      <div
+        ref={scrollRef}
+        className="book-log__scroll"
+        onScroll={(event) => loadMore(event.currentTarget)}
+      >
         <ul
           ref={listRef}
           className="book-log__list"
@@ -100,6 +104,8 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
           // WHY: the list is one stop of Tab; its rows are chosen with the arrows.
           tabIndex={0}
           aria-label={i18n.t('logList')}
+          // WHY: busy for the first page only; a later one is read while the rows are browsed.
+          aria-busy={sheet.loading && !listed}
           aria-activedescendant={selected >= 0 ? rowId(selected) : undefined}
           hidden={!listed}
         >

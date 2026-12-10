@@ -113,19 +113,26 @@ describe('the publish dialog', () => {
       const looked = deferred<RawAnswer>();
       await opened({ [DUPLICATES()]: () => looked.promise });
       expect(box()).toHaveClass('publish--busy');
+      expect(box()).toHaveAttribute('aria-busy', 'true');
       expect(box().querySelector('.publish__question')).toHaveTextContent('Looking for this archive file in Example Repository…');
+      expect(box().querySelector('.publish__question .spinner')).toHaveAttribute('aria-hidden', 'true');
       expect(button('Cancel')).toBeDisabled();
       expect(shown('Publish')).toBeNull();
       await act(async () => looked.resolve(ok({ books: [] })));
       await waitFor(() => expect(button('Publish')).toHaveFocus());
       expect(box()).not.toHaveClass('publish--busy');
+      expect(box()).toHaveAttribute('aria-busy', 'false');
+      expect(box().querySelector('.spinner')).toBeNull();
     });
 
     it('while it publishes, the button reads Publishing… and no button can be pressed', async () => {
       const answer = deferred<RawAnswer>();
       await confirming({ [PUBLISH]: () => answer.promise });
       fireEvent.click(button('Publish'));
-      expect(await within(box()).findByRole('button', { name: 'Publishing…' })).toBeDisabled();
+      const publishing = await within(box()).findByRole('button', { name: 'Publishing…' });
+      expect(publishing).toBeDisabled();
+      expect(publishing.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(box().querySelectorAll('.spinner')).toHaveLength(1);
       expect(button('Cancel')).toBeDisabled();
       await act(async () => answer.resolve(PUBLISHED));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

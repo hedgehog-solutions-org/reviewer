@@ -3,6 +3,7 @@ import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { DetailsProvider } from '@contexts/details';
+import { FindProvider } from '@contexts/find';
 import { IssuesProvider, useIssues } from '@contexts/issues';
 import { SyncProvider } from '@contexts/sync';
 import type { Book } from '@typings/book';
@@ -38,9 +39,11 @@ const mount = async () => {
     <SyncProvider>
       <DetailsProvider>
         <IssuesProvider>
-          <Panel />
-          <Transcript />
-          <Follower />
+          <FindProvider>
+            <Panel />
+            <Transcript />
+            <Follower />
+          </FindProvider>
         </IssuesProvider>
       </DetailsProvider>
     </SyncProvider>,

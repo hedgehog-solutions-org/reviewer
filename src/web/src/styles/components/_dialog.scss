@@ -9,6 +9,12 @@
   align-items: center;
   justify-content: center;
   background: var(--shade);
+  @include enters;
+
+  // WHY: the copy a closed dialog leaves behind (hooks/use-exit-copy) fades out and is removed
+  &[data-closing] {
+    @include leaves;
+  }
 
   &__box {
     width: $dialog-width;
@@ -18,6 +24,16 @@
     background: var(--card);
     border: 1px solid var(--line);
     font-family: $font-ui;
+
+    @include moves {
+      animation: dialog-box-in $motion-time $motion-ease;
+    }
+  }
+
+  &[data-closing] &__box {
+    @include moves {
+      animation: dialog-box-out $motion-time $motion-ease forwards;
+    }
   }
 
   &__title {
@@ -50,5 +66,17 @@
     &--primary {
       @include brand-button;
     }
+  }
+}
+
+@keyframes dialog-box-in {
+  from {
+    transform: translateY($motion-shift) scale($motion-scale);
+  }
+}
+
+@keyframes dialog-box-out {
+  to {
+    transform: scale($motion-scale);
   }
 }

@@ -1,9 +1,11 @@
 import {
   useCallback, useMemo, useRef, useState,
 } from 'preact/hooks';
+import Skeleton from '@components/skeleton';
 import { useDiscussion } from '@contexts/discussion';
 import type { DiscussionSheet } from '@typings/discussion-context';
 import { useReview } from '@contexts/review';
+import useExitCopy from '@hooks/use-exit-copy';
 import type { NewComment } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';
@@ -63,6 +65,7 @@ const DiscussionPaneBody = ({ sheet }: { sheet: DiscussionSheet }) => {
   }, [remove]);
 
   usePaneKeys(paneRef, keys, close);
+  useExitCopy(paneRef);
 
   const title = i18n.t('discussionTitle', { book: book?.book.title ?? '' });
   const count = discussion ? i18n.tc(discussion.count, 'discussionCount', { count: discussion.count }) : '';
@@ -74,7 +77,6 @@ const DiscussionPaneBody = ({ sheet }: { sheet: DiscussionSheet }) => {
       ref={paneRef}
       className="discussion"
       aria-label={title}
-      aria-busy={sheet.loading}
       data-own-keys
     >
       <header className="discussion__head">
@@ -91,14 +93,14 @@ const DiscussionPaneBody = ({ sheet }: { sheet: DiscussionSheet }) => {
         </button>
       </header>
       <div ref={scrollRef} className="discussion__scroll">
-        <p className="discussion__status" hidden={!sheet.loading}>{i18n.t('logLoading')}</p>
+        {sheet.loading && !discussion && <Skeleton label={i18n.t('logLoading')} rows={4} lines={3} className="discussion__skeleton" />}
         <p className="discussion__status discussion__status--failure" hidden={sheet.failure === null}>
           {sheet.failure}
           {' '}
           <button className="discussion__action" type="button" onClick={retry}>{i18n.t('retry')}</button>
         </p>
         <p className="discussion__status" hidden={!empty}>{i18n.t('discussionEmpty')}</p>
-        <ol className="discussion__list" aria-label={i18n.t('discussionList')} hidden={placed.length === 0}>
+        <ol className="discussion__list" aria-label={i18n.t('discussionList')} aria-busy={sheet.loading} hidden={placed.length === 0}>
           {placed.map(({ comment, depth }) => (
             <CommentItem
               key={comment.id}

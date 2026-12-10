@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import memo from '@components/memo';
 import type { PartStatus } from '@domain/book';
 import type { Part } from '@typings/book';
@@ -10,6 +9,7 @@ import type { MarksOf } from '../../../models/drawn-marks';
 import PartMeta from '../../../models/part-meta';
 import RecordCard from '../record';
 import PartHeading from './part-heading';
+import useFold, { Fold } from './use-fold';
 
 interface Props {
   readonly bookId: string;
@@ -33,32 +33,12 @@ const PartSectionView = ({
   onTick, onChip, onLine,
 }: Props) => {
   const i18n = useTranslator();
-  const headRef = useRef<HTMLDivElement>(null);
-  const foldedFromRef = useRef<number | null>(null);
 
-  useLayoutEffect(() => {
-    const before = foldedFromRef.current;
-    foldedFromRef.current = null;
-    const head = headRef.current;
-    const transcript = head?.closest('.transcript');
+  const {
+    headRef, bodyRef, fold, toggle,
+  } = useFold(open, selected, () => onToggle(part.id));
 
-    if (open || before === null || !head || !transcript) {
-      return;
-    }
-
-    transcript.scrollTop += head.getBoundingClientRect().top - before;
-  }, [open]);
-
-  const toggle = () => {
-    const head = headRef.current;
-
-    if (open && head) {
-      foldedFromRef.current = head.getBoundingClientRect().top;
-    }
-
-    onToggle(part.id);
-  };
-
+  const rendered = open || fold === Fold.In;
   const own = marks.part(part.id);
   const tone = own.mark ? ChangeTones.of(own.mark.kind) : null;
 
@@ -80,25 +60,32 @@ const PartSectionView = ({
         onChip={() => onChip({ part: part.id })}
         onLine={onLine}
       />
-      <div className="part__body" hidden={!open}>
-        {!part.records.length && <div className="part__empty">{i18n.t('partEmpty')}</div>}
-        {open && part.records.map((record, n) => (
-          <RecordCard
-            key={record.id}
-            bookId={bookId}
-            record={record}
-            marks={marks.record(record.id)}
-            fields={part.fields}
-            index={first + n}
-            selected={first + n === selected}
-            done={done.has(record.id)}
-            locked={locked}
-            redrawn={redrawn}
-            onTick={onTick}
-            onChip={onChip}
-            onLine={onLine}
-          />
-        ))}
+      <div
+        ref={bodyRef}
+        className={fold ? `part__body part__body--${fold}` : 'part__body'}
+        hidden={!rendered}
+        inert={fold === Fold.In}
+      >
+        <div className="part__records">
+          {!part.records.length && <div className="part__empty">{i18n.t('partEmpty')}</div>}
+          {rendered && part.records.map((record, n) => (
+            <RecordCard
+              key={record.id}
+              bookId={bookId}
+              record={record}
+              marks={marks.record(record.id)}
+              fields={part.fields}
+              index={first + n}
+              selected={first + n === selected}
+              done={done.has(record.id)}
+              locked={locked}
+              redrawn={redrawn}
+              onTick={onTick}
+              onChip={onChip}
+              onLine={onLine}
+            />
+          ))}
+        </div>
       </div>
     </section>
   );

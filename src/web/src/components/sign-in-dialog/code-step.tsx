@@ -3,6 +3,7 @@ import { SignInField } from '@models/sign-in-model';
 import { useTranslator } from '@i18n/provider';
 import { ConsentBlock, NameBlock } from './first-sign-in';
 import PLAIN_TEXT from '../plain-text';
+import Spinner from '../spinner';
 import useFocusRequest from './use-focus-request';
 
 const CodeStep = () => {
@@ -29,6 +30,7 @@ const CodeStep = () => {
       </label>
       <div className="sign-in__links">
         <button type="button" className="sign-in__new-code" disabled={form.busy} onClick={form.sendCode}>
+          {form.busy && !form.submitting && <Spinner inline />}
           {i18n.t('signInNewCode')}
         </button>
         <button type="button" className="sign-in__new-code sign-in__other-address" disabled={form.busy} onClick={form.otherAddress}>

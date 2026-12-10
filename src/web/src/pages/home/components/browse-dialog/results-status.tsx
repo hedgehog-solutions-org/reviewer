@@ -1,3 +1,5 @@
+import Skeleton from '@components/skeleton';
+import Spinner from '@components/spinner';
 import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
 
@@ -12,10 +14,16 @@ const ResultsStatus = ({ onMoreFocus }: Props) => {
     status, capped, hasMore, loadingMore, busy, desktopNeeded, more, retry,
   } = useSearch();
 
-  const statusClass = status?.error ? 'browse__status browse__status--error' : 'browse__status';
+  // WHY: the status says the wait in words; the skeleton is only the shape of what is to come.
+  const loading = status?.loading ?? false;
+
+  const statusClass = ['browse__status', status?.error && 'browse__status--error',
+    loading && 'browse__status--loading'].filter(Boolean).join(' ');
 
   return (
     <>
+      {loading && <Skeleton rows={3} lines={2} className="browse__skeleton" />}
+
       <div className={statusClass} hidden={!status}>
         <span className="browse__status-text" role="status">{status?.text ?? ''}</span>
 
@@ -35,6 +43,7 @@ const ResultsStatus = ({ onMoreFocus }: Props) => {
         onFocus={() => onMoreFocus(true)}
         onBlur={() => onMoreFocus(false)}
       >
+        {loadingMore && <Spinner inline />}
         {i18n.t(loadingMore ? 'browseMoreLoading' : 'browseMore')}
       </button>
 

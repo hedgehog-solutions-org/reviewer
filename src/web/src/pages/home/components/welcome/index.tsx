@@ -1,3 +1,4 @@
+import Spinner from '@components/spinner';
 import { useApp } from '@contexts/app';
 import { useTranslator } from '@i18n/provider';
 import HomeFoot from '../home-foot';
@@ -23,8 +24,13 @@ const Welcome = () => {
         <Actions />
         <DropHint />
 
-        <div className="welcome__busy">
-          {busy && <span className="welcome__opening">{i18n.t('opening')}</span>}
+        <div className="welcome__busy" role="status">
+          {busy && (
+            <span className="welcome__opening">
+              <Spinner inline />
+              {i18n.t('opening')}
+            </span>
+          )}
         </div>
 
         <div className="welcome__error" hidden={!error}>{error}</div>

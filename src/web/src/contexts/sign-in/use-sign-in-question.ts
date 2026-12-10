@@ -53,6 +53,8 @@ const useSignInQuestion = (
   };
 
   const busy = codeRequest.loading || signInRequestCall.loading;
+  // WHY: the form's own button sends the code on the first step and signs in on the second.
+  const submitting = step === SignInStep.Email ? codeRequest.loading : signInRequestCall.loading;
 
   const focusOn = (field: SignInField) => setFocus((was) => ({ field, tick: was.tick + 1 }));
 
@@ -170,6 +172,7 @@ const useSignInQuestion = (
     showAddress,
     step,
     busy,
+    submitting,
     error,
     email,
     code,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import Spinner from '@components/spinner';
 import { RowControl, useRepositories } from '@contexts/repositories';
 import { useTranslator } from '@i18n/provider';
 import { RepositoryAction, type RepositoryRow } from '@models/search/repositories-model';
@@ -50,7 +51,7 @@ const RepositoryItem = ({ row }: Props) => {
     };
   });
 
-  const button = (control: RowControl, label: string, act: () => void) => (
+  const button = (control: RowControl, label: string, act: () => void, acting = false) => (
     <button
       ref={remember(control)}
       className={`dialog__button repositories__button ${BUTTON_CLASS[control]}`}
@@ -58,12 +59,14 @@ const RepositoryItem = ({ row }: Props) => {
       disabled={busy}
       onClick={act}
     >
+      {acting && <Spinner inline />}
       {i18n.t(label)}
     </button>
   );
 
   const ref = { address: row.address, name: row.name };
   const signingOut = row.busy === RepositoryAction.SignOut;
+  const removing = row.busy === RepositoryAction.Remove;
 
   return (
     <li
@@ -81,7 +84,7 @@ const RepositoryItem = ({ row }: Props) => {
       <div className="repositories__account">
         <span className="repositories__who">{row.account ?? i18n.t('repositoryNotSignedIn')}</span>
         {row.signedIn
-          ? button(RowControl.SignOut, signingOut ? 'repositorySigningOut' : 'repositorySignOut', () => signOut(ref))
+          ? button(RowControl.SignOut, signingOut ? 'repositorySigningOut' : 'repositorySignOut', () => signOut(ref), signingOut)
           : button(RowControl.SignIn, 'repositorySignIn', () => signIn(ref))}
         {row.removable && !row.confirming
           && button(RowControl.Remove, 'repositoryRemove', () => confirmRemove(row.address))}
@@ -92,8 +95,9 @@ const RepositoryItem = ({ row }: Props) => {
           <p className="repositories__question">{i18n.t('repositoryRemoveConfirm')}</p>
           {button(
             RowControl.ConfirmRemove,
-            row.busy === RepositoryAction.Remove ? 'repositoryRemoving' : 'repositoryRemove',
+            removing ? 'repositoryRemoving' : 'repositoryRemove',
             () => remove(row.address),
+            removing,
           )}
           {button(RowControl.Keep, 'repositoryKeep', () => keep(row.address))}
         </div>

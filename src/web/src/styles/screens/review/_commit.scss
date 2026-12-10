@@ -118,6 +118,11 @@
     }
   }
 
+  &__skeleton {
+    --skeleton-row-padding: 3px 6px 3px 22px;
+    --skeleton-row-divider: 1px solid var(--card-line);
+  }
+
   &__empty {
     margin: 20px 0;
     color: var(--faint);

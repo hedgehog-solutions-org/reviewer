@@ -6,6 +6,7 @@ import { CommitProvider } from '@contexts/commit';
 import { DetailsProvider } from '@contexts/details';
 import { DiscussionProvider, useDiscussionBadge } from '@contexts/discussion';
 import { EditingProvider } from '@contexts/editing';
+import { FindProvider } from '@contexts/find';
 import { HistoryProvider } from '@contexts/history';
 import { IssuesProvider } from '@contexts/issues';
 import { NoticeProvider } from '@contexts/notice';
@@ -17,6 +18,7 @@ import CommitDialog from './components/commit-dialog';
 import DetailsDialog from './components/details-dialog';
 import DiscussionPane from './components/discussion-pane';
 import Divider from './components/divider';
+import FindBar from './components/find-bar';
 import HistoryDialog from './components/history-dialog';
 import LeaveDialog from './components/leave-dialog';
 import Notice from './components/notice';
@@ -59,6 +61,7 @@ const Frame = () => {
         <div className={discussing ? 'panes__text panes__text--discussion' : 'panes__text'}>
           <Panel />
           <Notice />
+          <FindBar />
           <Transcript />
           <DiscussionPane />
         </div>
@@ -87,7 +90,9 @@ const ReviewPage = () => (
                   <BookLogProvider>
                     <DiscussionProvider>
                       <IssuesProvider>
-                        <Frame />
+                        <FindProvider>
+                          <Frame />
+                        </FindProvider>
                       </IssuesProvider>
                     </DiscussionProvider>
                   </BookLogProvider>

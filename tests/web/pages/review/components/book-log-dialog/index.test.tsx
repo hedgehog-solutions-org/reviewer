@@ -175,13 +175,35 @@ describe('the book\'s log', () => {
     expect(list()).toHaveFocus();
   });
 
-  it('says it is loading under the list while a page is read', async () => {
+  it('says it is loading, over the shape of its rows, while the first page is read', async () => {
     const held = deferred<RawAnswer>();
     await mount({ [LOG]: () => held.promise });
     await open();
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.getByRole('status')).toHaveClass('skeleton', 'book-log__skeleton');
+    expect(document.querySelector('.book-log__list')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
+    expect(document.querySelector('.book-log__end .spinner')).toBeNull();
     held.resolve(page([IVAN]));
     await waitFor(() => expect(screen.getByRole('status', { hidden: true })).not.toBeVisible());
+    expect(document.querySelector('.skeleton')).toBeNull();
+    expect(document.querySelector('.book-log__list')).toHaveAttribute('aria-busy', 'false');
+  });
+
+  it('says it is loading beside a spinner under the rows while a later page is read', async () => {
+    const held = deferred<RawAnswer>();
+    await mount({ [LOG]: page([IVAN], 'c1'), [PAGE_2]: () => held.promise });
+    await open();
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    const end = screen.getByRole('status');
+    expect(end).toHaveClass('book-log__end');
+    expect(end).toHaveTextContent('Loading…');
+    expect(end.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+    expect(document.querySelector('.skeleton')).toBeNull();
+    expect(list()).toHaveAttribute('aria-busy', 'false');
+    held.resolve(page([OLENA]));
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(document.querySelector('.book-log__end .spinner')).toBeNull();
   });
 
   it('an empty log says so', async () => {

@@ -8,6 +8,7 @@ import {
 } from 'vitest';
 import Dialog, { Box } from '@components/dialog';
 import dialogStack from '@hooks/dialog-stack';
+import runningAnimations, { type RunningAnimations } from '../../support/running-animations';
 
 const cancelled = (...names: string[]) => names;
 
@@ -416,5 +417,74 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-busy', 'false');
     rerender(<Dialog title="Push" onCancel={vi.fn()} />);
     expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-busy');
+  });
+
+  describe('closed where its exit is animated', () => {
+    let animations: RunningAnimations;
+
+    beforeEach(() => {
+      animations = runningAnimations((element) => element.matches('.dialog'));
+    });
+
+    afterEach(async () => {
+      await animations.end();
+      animations.remove();
+    });
+
+    const closing = () => document.body.querySelector('.dialog[data-closing]');
+
+    it('a copy of it stays, marked as closing, until its exit animation ends', async () => {
+      const view = render(<Dialog title="Leave" className="leave" onCancel={vi.fn()}><p>Sure?</p></Dialog>);
+      view.unmount();
+      expect(closing()).toHaveClass('dialog', 'leave');
+      expect(closing()).toHaveTextContent('Sure?');
+      await animations.end();
+      expect(document.body.querySelector('.dialog')).toBeNull();
+    });
+
+    it('the copy is no dialog to anyone: it is inert and hidden from assistive technology', () => {
+      render(<Dialog title="Leave" onCancel={vi.fn()} />).unmount();
+      expect(closing()).toHaveAttribute('inert');
+      expect(closing()).toHaveAttribute('aria-hidden', 'true');
+      expect(closing()).not.toHaveAttribute('role');
+      expect(closing()).not.toHaveAttribute('aria-modal');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('opened again while the copy fades, it is the one dialog there, after the copy and so over it', () => {
+      const Shown = ({ open }: { open: boolean }) => (open ? <Dialog title="Leave" onCancel={vi.fn()} /> : null);
+      const view = render(<Shown open />);
+      view.rerender(<Shown open={false} />);
+      const copy = closing();
+      view.rerender(<Shown open />);
+      const dialog = screen.getByRole('dialog', { name: 'Leave' });
+      expect(dialog).not.toHaveAttribute('data-closing');
+      expect([...document.body.querySelectorAll('.dialog')]).toEqual([copy, dialog]);
+      view.unmount();
+    });
+
+    it('it has left the stack and given the focus back before the copy is gone', async () => {
+      const onCancel = vi.fn();
+      const opener = document.createElement('button');
+      document.body.append(opener);
+      opener.focus();
+      render(<Dialog title="Leave" onCancel={onCancel} />).unmount();
+      expect(closing()).not.toBeNull();
+      expect(dialogStack.anyShown).toBe(false);
+      expect(opener).toHaveFocus();
+      await userEvent.setup().keyboard('{Escape}');
+      expect(onCancel).not.toHaveBeenCalled();
+      opener.remove();
+    });
+
+    it('the dialog under it has the keys while the copy of the topmost fades', async () => {
+      const calls: string[] = [];
+      render(<Dialog title="Publish" onCancel={() => calls.push('publish')} />);
+      const top = render(<Dialog title="Sign in" onCancel={() => calls.push('sign-in')} />);
+      top.unmount();
+      expect(closing()).not.toBeNull();
+      await userEvent.setup().keyboard('{Escape}');
+      expect(calls).toEqual(cancelled('publish'));
+    });
   });
 });

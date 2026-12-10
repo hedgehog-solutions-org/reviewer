@@ -18,6 +18,7 @@ export interface TakenValue {
 }
 
 export interface ReviewState {
+  readonly entering: boolean;
   readonly listed: boolean;
   readonly books: readonly BookEntry[];
   readonly bookIndex: number;

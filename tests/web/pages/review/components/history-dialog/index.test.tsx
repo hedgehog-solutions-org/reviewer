@@ -152,14 +152,19 @@ describe('the history dialog', () => {
     expect(rows()[0]).toHaveClass('history__entry--suggestion');
   });
 
-  it('says it is loading while the history is read', async () => {
+  it('says it is loading, over the shape of its entries, while the history is read', async () => {
     const held = deferred<RawAnswer>();
     await mount({ [R1]: () => held.promise });
     await openR1();
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+    expect(screen.getByRole('status')).toHaveClass('skeleton', 'history__skeleton');
+    expect(document.querySelector('.history__list')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-busy');
     expect(document.querySelector('.history__list')).not.toBeVisible();
     held.resolve(ok(ENTRIES));
     await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(document.querySelector('.skeleton')).toBeNull();
+    expect(document.querySelector('.history__list')).toHaveAttribute('aria-busy', 'false');
   });
 
   it('says when the item has no history yet', async () => {

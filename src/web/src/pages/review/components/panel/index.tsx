@@ -1,5 +1,6 @@
 import BookList from './book-list';
 import DetailsButton from './details-button';
+import FindButton from './find-button';
 import IssueButtons from './issue-buttons';
 import Progress from './progress';
 
@@ -19,6 +20,7 @@ const Panel = () => (
     <div className="panel__row">
       <Progress />
       <IssueButtons />
+      <FindButton />
     </div>
   </div>
 );

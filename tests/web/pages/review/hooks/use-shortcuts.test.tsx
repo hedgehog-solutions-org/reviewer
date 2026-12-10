@@ -8,11 +8,13 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
+import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
 import { SyncProvider, useSync } from '@contexts/sync';
 import type { Book } from '@typings/book';
 import { ChangeState } from '@domain/sync';
 import type { SyncView } from '@typings/sync';
+import FindBar from '@pages/review/components/find-bar';
 import Scan from '@pages/review/components/scan';
 import Transcript from '@pages/review/components/transcript';
 import {
@@ -22,6 +24,7 @@ import type { ScanCommands } from '@pages/review/types/scan-commands';
 import useSelectionSlot from '@pages/review/hooks/use-selection-slot';
 import useShortcuts from '@pages/review/hooks/use-shortcuts';
 import { LOCAL, linked } from '../../../support/sync-views';
+import rangeRects from '../../../support/range-rects';
 import { press } from '../../../support/review-probe';
 import { registers } from '../../../support/registers';
 import mountReview from '../../../support/mount-review';
@@ -51,10 +54,13 @@ const Page = () => {
   return (
     <SyncProvider>
       <IssuesProvider>
-        <Scan paneRef={paneRef} share={0.5} commandsRef={commandsRef} />
-        <Transcript />
-        <Keys scanRef={commandsRef} />
-        <PushAsked />
+        <FindProvider>
+          <Scan paneRef={paneRef} share={0.5} commandsRef={commandsRef} />
+          <FindBar />
+          <Transcript />
+          <Keys scanRef={commandsRef} />
+          <PushAsked />
+        </FindProvider>
       </IssuesProvider>
     </SyncProvider>
   );
@@ -367,25 +373,25 @@ describe('the review page’s shortcuts', () => {
       expect(screen.getByText('push asked: 0')).toBeInTheDocument();
     });
 
-    it('Ctrl+F pulls, as Pull does', async () => {
+    it('Ctrl+P pulls, as Pull does', async () => {
       const { http } = await viewed(linked(), { 'POST /api/books/a/pull': ok(linked()) });
-      expect(key({ code: 'KeyF', key: 'f', ctrlKey: true })).toBe(false);
+      expect(key({ code: 'KeyP', key: 'p', ctrlKey: true })).toBe(false);
       await waitFor(() => expect(pulls(http)).toBe(1));
     });
 
-    it('Ctrl+F does nothing for a local book', async () => {
+    it('Ctrl+P does nothing for a local book', async () => {
       const { http } = await viewed(LOCAL);
-      key({ code: 'KeyF', ctrlKey: true });
+      key({ code: 'KeyP', ctrlKey: true });
       await flush();
       expect(pulls(http)).toBe(0);
     });
 
-    it('Ctrl+F the moment the review page goes pulls nothing', async () => {
+    it('Ctrl+P the moment the review page goes pulls nothing', async () => {
       const { http, container } = await viewed(linked(), { 'POST /api/books/a/pull': ok(linked()) });
       draw(null, container);
 
       document.body.dispatchEvent(new KeyboardEvent('keydown', {
-        code: 'KeyF', key: 'f', ctrlKey: true, bubbles: true,
+        code: 'KeyP', key: 'p', ctrlKey: true, bubbles: true,
       }));
 
       await new Promise((resolve) => {
@@ -395,9 +401,9 @@ describe('the review page’s shortcuts', () => {
       expect(pulls(http)).toBe(0);
     });
 
-    it('a held Ctrl+F pulls once', async () => {
+    it('a held Ctrl+P pulls once', async () => {
       const { http } = await viewed(linked(), { 'POST /api/books/a/pull': ok(linked()) });
-      key({ code: 'KeyF', ctrlKey: true, repeat: true });
+      key({ code: 'KeyP', ctrlKey: true, repeat: true });
       await flush();
       expect(pulls(http)).toBe(0);
     });
@@ -437,6 +443,65 @@ describe('the review page’s shortcuts', () => {
       key({ code: 'KeyN', altKey: true });
       await flush();
       expect(screen.getByText('record: r1')).toBeInTheDocument();
+    });
+  });
+
+  describe('find', () => {
+    const field = () => screen.getByRole('textbox', { name: 'Find in the book' });
+
+    let noRects: () => void;
+
+    beforeEach(() => {
+      noRects = rangeRects({ top: 0, bottom: 0 });
+      document.getSelection()?.removeAllRanges();
+    });
+
+    afterEach(() => noRects());
+
+    const found = async (text: string) => {
+      const mounted = await mount();
+      key({ code: 'KeyF', key: 'f', ctrlKey: true });
+      fireEvent.input(field(), { target: { value: text } });
+      await screen.findByText('1 of 2');
+      // WHY: in the transcript the keys are the page's shortcuts; with words selected G could mark.
+      select(value(mounted.container, 0, 'fields.father'), 0, 5);
+
+      return mounted;
+    };
+
+    it('Ctrl+F opens the find bar with the caret in it, in place of the browser’s own', async () => {
+      await mount();
+      expect(key({ code: 'KeyF', key: 'f', ctrlKey: true })).toBe(false);
+      expect(field()).toHaveFocus();
+    });
+
+    it('Ctrl+Shift+F is left to the browser', async () => {
+      await mount();
+
+      expect(key({
+        code: 'KeyF', key: 'F', ctrlKey: true, shiftKey: true,
+      })).toBe(true);
+
+      expect(screen.queryByRole('search')).not.toBeInTheDocument();
+    });
+
+    it('while the find bar is shown, Ctrl+G goes to the next match and Ctrl+Shift+G to the previous one', async () => {
+      const { http } = await found('petr');
+      expect(key({ code: 'KeyG', key: 'g', ctrlKey: true })).toBe(false);
+      expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+
+      key({
+        code: 'KeyG', key: 'G', ctrlKey: true, shiftKey: true,
+      });
+
+      expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+      expect(puts(http)).toEqual([]);
+    });
+
+    it('a held Ctrl+G goes on from match to match', async () => {
+      await found('petr');
+      key({ code: 'KeyG', ctrlKey: true, repeat: true });
+      expect(await screen.findByText('2 of 2')).toBeInTheDocument();
     });
   });
 

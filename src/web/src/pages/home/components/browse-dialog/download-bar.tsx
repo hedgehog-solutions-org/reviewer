@@ -1,3 +1,4 @@
+import Spinner from '@components/spinner';
 import { useTranslator } from '@i18n/provider';
 
 interface Props {
@@ -34,6 +35,7 @@ const DownloadBar = ({
         disabled={busy}
         onClick={onDownload}
       >
+        {downloading && <Spinner inline />}
         {i18n.t(downloading ? 'downloading' : 'download')}
       </button>
     </div>

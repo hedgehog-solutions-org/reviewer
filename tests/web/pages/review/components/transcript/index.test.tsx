@@ -1,12 +1,15 @@
-import { fireEvent, screen } from '@testing-library/preact';
+import { fireEvent, screen, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
+import type { RawAnswer } from '@api/answer';
 import { EditingProvider } from '@contexts/editing';
 import { useReview } from '@contexts/review';
 import type { Book } from '@typings/book';
 import Transcript from '@pages/review/components/transcript';
 import { reviewing } from '../../../../support/app-state';
+import { entry, payload } from '../../../../support/books';
+import deferred from '../../../../support/deferred';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { noParts, registers } from '../../../../support/registers';
@@ -85,14 +88,36 @@ afterEach(() => {
 
 describe('the transcript', () => {
   describe('with nothing to draw', () => {
-    it('draws nothing while no book is open', () => {
-      const http = fakeHttp({ 'GET /api/books': () => new Promise(() => {}) });
+    it('says it is opening, over the shape of a book\'s parts, until the first book is on the page', async () => {
+      const book = deferred<RawAnswer>();
 
-      const { container } = renderApp(bare, {
-        http, state: reviewing(),
+      const http = fakeHttp({
+        'GET /api/books': ok([entry('a')]),
+        'GET /api/books/a': () => book.promise,
       });
 
-      expect(transcriptOf(container)).toBeEmptyDOMElement();
+      const { container } = renderApp(bare, { http, state: reviewing() });
+      expect(screen.getByRole('status')).toHaveTextContent('Opening…');
+      expect(screen.getByRole('status')).toHaveClass('skeleton', 'transcript__skeleton');
+      expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
+      expect(screen.getByRole('status')).toHaveTextContent('Opening…');
+      expect(screen.getByText('Opening…')).toHaveAttribute('lang', 'en');
+      expect(transcriptOf(container)).toHaveAttribute('lang', 'uk');
+      book.resolve(ok(payload(registers())));
+      await waitFor(() => expect(container.querySelector('.part')).not.toBeNull());
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(transcriptOf(container)).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('draws nothing once it is known that no book comes', async () => {
+      const http = fakeHttp({
+        'GET /api/books': ok([entry('a')]),
+        'GET /api/books/a': { status: 500, payload: { error: 'broken' } },
+      });
+
+      const { container } = renderApp(bare, { http, state: reviewing() });
+      await waitFor(() => expect(transcriptOf(container)).toBeEmptyDOMElement());
+      expect(transcriptOf(container)).toHaveAttribute('aria-busy', 'false');
     });
 
     it('a folder with no usable book says so', async () => {

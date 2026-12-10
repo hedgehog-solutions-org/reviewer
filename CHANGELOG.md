@@ -5,6 +5,41 @@ is the one in `src/reviewer/version.py`.
 
 ## [Unreleased]
 
+### Added
+
+
+- **⌘F** (Ctrl+F) finds a text in the open book, as a browser does in a page. A bar above the
+  transcript takes the text and says which place of how many you are at («3 of 17»); every
+  place is drawn in violet over the values, the current one stronger. It looks in every
+  value, in folded parts too, whatever the case of the letters. Enter and Shift+Enter (or ▼ ▲,
+  or ⌘G and ⇧⌘G while the bar is open) go from place to place, each selecting its record and
+  unfolding its part; Esc closes the bar and leaves the place selected in its value. A button with a magnifying
+  glass, under the book-details one, opens the bar too.
+
+### Changed
+
+- Pull is now **⌘P** (Ctrl+P): ⌘F, which it was, finds a text. The Pull button's title says
+  the new key.
+- What opens and closes now moves instead of appearing at once: a part of the transcript
+  unfolds and folds by its height, every dialog fades in and out with a slight rise, and the
+  discussion and the records cross-fade when one takes the other's place. The list of people
+  to tag and the question before a form's changes are discarded fade in. It takes under a
+  fifth of a second. With **Reduce motion** on in the system settings nothing moves: a short
+  fade is left, and a part folds at once.
+- A wait is now drawn, not written as «Loading…». What is being read shows the grey shape of
+  what is coming, in its place, so nothing jumps when it arrives: the rows of an item's
+  history, of the book's history of changes, of the changes to push and of the repositories,
+  the comments of a discussion, the books or records being searched for, the fields of the
+  book's details, and the parts of a book that is opening. A button at work shows a small
+  turning ring beside its words and is not dimmed with the others (**Pulling…**,
+  **Pushing…**, **Keeping…**, **Publishing…**, **Saving…**, **Downloading…**, **Adding…**,
+  **Signing out…**, **Removing…**, and **Loading…** on **Load more**); so do **Opening…** on
+  the home page, the search for the archive file before publishing, the next page of the
+  book's history of changes, and, new, the button that sends a comment, the sign-in code or
+  the sign-in itself. Neither is shown for a wait shorter than a fifth of a second, so
+  nothing flashes. A screen reader still hears the words, and that the list is busy. With
+  **Reduce motion** on the grey shapes do not shimmer, and the ring turns slowly.
+
 ### Fixed
 
 - The line on a record, a part's status and the description of a book downloaded before the

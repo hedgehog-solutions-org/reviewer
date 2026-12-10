@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { BookEntry } from '@typings/book';
 import { DetailsProvider } from '@contexts/details';
 import { EditingProvider } from '@contexts/editing';
+import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
 import { SyncProvider } from '@contexts/sync';
 import Panel from '@pages/review/components/panel';
@@ -18,7 +19,7 @@ const WithIssues = ({ children }: { children: ComponentChildren }) => (
   <EditingProvider>
     <SyncProvider>
       <DetailsProvider>
-        <IssuesProvider>{children}</IssuesProvider>
+        <IssuesProvider><FindProvider>{children}</FindProvider></IssuesProvider>
       </DetailsProvider>
     </SyncProvider>
   </EditingProvider>

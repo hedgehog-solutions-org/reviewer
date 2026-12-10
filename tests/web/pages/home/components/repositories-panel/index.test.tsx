@@ -52,15 +52,21 @@ describe('the repositories in the settings', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('the list', () => {
-    it('says it is loading until the list has come, and offers no adding until then', async () => {
+    it('says it is loading, over the shape of its rows, until the list has come, and offers no adding until then', async () => {
       const held = deferred<RawAnswer>();
       await open({ [LIST]: () => held.promise });
-      expect(screen.getByText('Loading…')).toBeVisible();
+      const status = within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('status');
+      expect(status).toHaveTextContent('Loading…');
+      expect(status).toHaveClass('skeleton', 'repositories__skeleton');
+      expect(document.body.querySelector('.repositories__list')).toHaveAttribute('aria-busy', 'true');
+      expect(status.closest('[aria-busy="true"]')).toBeNull();
       expect(add()).toBeDisabled();
       expect(document.body.querySelector('.repositories__list')).toHaveAttribute('hidden');
       held.resolve(list(BUILT_IN));
       await screen.findByText('Hedgehog');
       expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+      expect(document.body.querySelector('.skeleton')).toBeNull();
+      expect(document.body.querySelector('.repositories__list')).toHaveAttribute('aria-busy', 'false');
       expect(add()).toBeEnabled();
     });
 
@@ -192,7 +198,9 @@ describe('the repositories in the settings', () => {
       await screen.findByText('Archive');
       await user.type(field(), 'https://new.example.org');
       await user.click(add());
-      expect(await screen.findByRole('button', { name: 'Adding…' })).toBeDisabled();
+      const adding = await screen.findByRole('button', { name: 'Adding…' });
+      expect(adding).toBeDisabled();
+      expect(adding.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
       expect(field()).toHaveAttribute('readonly');
       held.resolve(list(BUILT_IN, OTHER, NEW));
       await screen.findByText('Newcomer');
@@ -261,10 +269,14 @@ describe('the repositories in the settings', () => {
       const { user } = await open({ 'DELETE /api/repositories/session': () => held.promise });
       await screen.findByText('Archive');
       await user.click(inRow('Archive').getByRole('button', { name: 'Sign out' }));
-      expect(await inRow('Archive').findByRole('button', { name: 'Signing out…' })).toBeDisabled();
+      const signingOut = await inRow('Archive').findByRole('button', { name: 'Signing out…' });
+      expect(signingOut).toBeDisabled();
+      expect(signingOut.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(document.body.querySelectorAll('.spinner')).toHaveLength(1);
       expect(inRow('Hedgehog').getByRole('button', { name: 'Sign in' })).toBeDisabled();
       held.resolve(ok({ sessionEnded: true }));
       await inRow('Archive').findByRole('button', { name: 'Sign out' });
+      expect(document.body.querySelector('.spinner')).toBeNull();
     });
 
     it('disables Close while a request runs, and enables it again after', async () => {

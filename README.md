@@ -128,7 +128,9 @@ own.
 - `REVIEWER_ARCH=universal2 make build` builds one app for Apple silicon and Intel, if
   your Python is a universal one.
 - The page runs in the system's web view (WebKit on macOS), so it must work in Safari 15:
-  Vite builds for `safari15`.
+  Vite builds for `safari15`. The one thing newer is how find (⌘F) draws its matches, with
+  the CSS Custom Highlight API of Safari 17.2 (`platform/text-highlights.ts`): an older web
+  view finds and goes to the matches without drawing them.
 - The built page (`build/web`) is not kept in git: `make run`, `make app`, `make test` and
   `make build` build it. The server serves `build/web` when it runs from this repository,
   and the app the copy PyInstaller puts beside its package. `server.py` does not start
@@ -162,13 +164,13 @@ make. Each folder has one job:
 | `domain/` | the enums and pure rules of books, records, doubt marks, repositories and their histories; imports nothing but `types/` |
 | `types/` | the interfaces and type aliases of a file that held only types, or whose type declarations ran to 20 lines or more, when they are used by more than one folder (the shapes of books, repositories, sync, histories and discussions, and the values of the contexts); such types used inside one folder are in that folder's own `types/` directory (`models/types/`, `contexts/types/`, `pages/<page>/types/`), and a smaller type stays beside its code. No code runs here, and a file imports other folders only with `import type` |
 | `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
-| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
-| `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
+| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
+| `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `find`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
 | `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
-| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary |
-| `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`) |
+| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary, the spinner and the skeleton that show a wait |
+| `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`), waiting until an element's animations have ended (`when-settled`), the copy that what closed leaves behind to fade out (`use-exit-copy`), the short time before a wait is shown (`use-delay`) |
 | `i18n/` | the translator, and the strings in English and Ukrainian |
-| `platform/` | the desktop window around the page (`window.pywebview.api`), the clipboard, the platform's modifier key |
+| `platform/` | the desktop window around the page (`window.pywebview.api`), the clipboard, the platform's modifier key, the highlights drawn over a text |
 | `app/` | `<App/>`, its providers, the sign-in question they draw, and the switch between the pages |
 | `styles/` | the style sheet, one partial per BEM block: `abstracts/` (variables, theme palettes, mixins), `base/`, `components/`, `screens/` |
 | `src/web/public/assets/` | fonts and the logo, served as they are at `/assets/fonts/…` and `/assets/img/…` |
@@ -186,6 +188,32 @@ answers or cancels; leaving the page cancels every open dialog through
 `dialogStack.cancelAll`. Two worked examples: `contexts/sign-in` asks a question the app
 draws (`app/sign-in-question.tsx`), and `contexts/details` with
 `pages/review/components/details-dialog` is a form.
+
+What opens and closes moves, in one time and on one curve (`$motion-…` and the `enters`,
+`leaves` and `moves` mixins in `styles/abstracts`); with reduced motion nothing moves and a
+short fade is left. A dialog, and the discussion, is unmounted the moment it closes, as its
+state is gone by then: `useExitCopy` leaves a copy of its element in its place, inert and
+marked `data-closing`, which plays the exit animation of the style sheet and is removed when
+`whenSettled` says the animation has ended. A part of the transcript keeps its records until
+its fold has ended (`use-fold`), and only a fold from its heading moves. Where nothing is
+animated the wait ends at once, so in jsdom there is no copy and a folded part is empty at
+once; a test that wants the animated course asks for it with `runningAnimations`.
+
+A wait is drawn by one of two components. `components/skeleton`'s `<Skeleton>` stands where
+what is being read will be, a list or a pane whose shape is known: rows of lines, or of a
+line over a block. The block that uses it gives it a class of its own and sizes the rows
+there through the skeleton's custom properties (`--skeleton-row-padding`,
+`--skeleton-columns`, …, in `styles/components/_skeleton.scss`), to the size of its real
+rows, so nothing moves when they arrive. `components/spinner`'s `<Spinner>` is for an action
+in a control or a short wait in a line: a button at work keeps its words («Pushing…») and
+has the spinner before them (`inline`). Both keep their place from the start and show only
+after `SHOW_DELAY_MS` (`hooks/use-delay`), so a fast answer shows neither. The words of the
+wait stay for a screen reader: a skeleton is a `role="status"` that has no words at first and
+says its `label` just after (a status that arrives with its words is often not read), in the
+`lang` it is given where the place around is in another language; a spinner beside words is
+hidden from it, a spinner alone is named by its `label`, and the list that is being filled is
+marked `aria-busy`, never the place that holds the status. With reduced motion a skeleton does not shimmer and a spinner
+turns slowly.
 
 #### How the contexts fit together
 
@@ -211,6 +239,7 @@ reads only those above it:
 | History | Review, the sync view |
 | BookLog | Review |
 | Issues | Review, Editing, Notice |
+| Find | Review, the discussion's badge |
 
 Three idioms recur:
 
@@ -261,7 +290,8 @@ TypeScript's own prefix; the code imports another folder the same way, and its o
 relative path). `tests/web/support/` holds the tests' helpers: `fakeHttp` (a
 faked `HttpClient` with the requests it was sent), `renderApp` (a page or a probe under every
 app provider), `mountReview` and the other `mount…` helpers (the review page's providers over a
-book), `deferred` (an answer given when the test says), `flush`, and fixtures. The lint rules'
+book), `deferred` (an answer given when the test says), `runningAnimations` (animations that end when
+the test says, as jsdom runs none), `flush`, and fixtures. The lint rules'
 tests are in `tests/eslint/`. Each test's name states one rule in plain words:
 
 - **Vitest** (`npm test`) is where the business rules are written down: rule tests of the
@@ -271,7 +301,7 @@ tests are in `tests/eslint/`. Each test's name states one rule in plain words:
 - **Playwright** (`npm run e2e`, `tests/e2e/`, in WebKit) runs the built page against this
   repository's own server, with its own settings, over a folder of books copied from a
   fixture, for what only a browser shows: typing, the caret around doubt marks, focus,
-  scrolling, the scan's zoom and the divider. Every spec runs through one test fixture
+  scrolling, the scan's zoom, the divider, what moves as it opens and closes, and how a wait is drawn. Every spec runs through one test fixture
   (`tests/e2e/repository-guard.ts`) that fails it on any request that would reach a
   repository; each spec puts back the folder, settings and book text it changed, so the
   specs pass in any order.

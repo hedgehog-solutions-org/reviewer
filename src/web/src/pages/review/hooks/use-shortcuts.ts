@@ -1,6 +1,7 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useEditing } from '@contexts/editing';
+import { useFind } from '@contexts/find';
 import { useIssues } from '@contexts/issues';
 import type { Issues } from '@typings/issues-context';
 import Direction from '@domain/direction';
@@ -15,6 +16,7 @@ export enum Keys {
   Scan = 'scan',
   Review = 'review',
   Alt = 'alt',
+  Find = 'find',
 }
 
 interface RepositoryCommands {
@@ -23,8 +25,15 @@ interface RepositoryCommands {
   notReviewed(): void;
 }
 
+interface FindCommands {
+  readonly shown: boolean;
+  open(): void;
+  step(direction: Direction): void;
+}
+
 interface Commands {
   readonly issues: Issues;
+  readonly find: FindCommands;
   readonly scan: ScanCommands | null;
   readonly repository: RepositoryCommands;
 }
@@ -69,7 +78,17 @@ const step = (direction: Direction): Run => ({ scan }) => scan?.step(direction);
 const zoom = (factor: number): Run => ({ scan }) => scan?.zoomBy(factor);
 const gotoIssue = (direction: Direction): Run => ({ issues }) => issues.goto(direction);
 
+// WHY: the find keys come first: while the find bar is shown, G goes on to the next match.
 export const SHORTCUTS: readonly Shortcut[] = [
+  {
+    keys: Keys.Find, name: 'F', matches: unshifted('KeyF'), run: ({ find }) => find.open(),
+  },
+  {
+    keys: Keys.Find,
+    name: 'G',
+    matches: (event, { find }) => event.code === 'KeyG' && find.shown,
+    run: ({ find }, event) => find.step(event.shiftKey ? Direction.Back : Direction.Forward),
+  },
   {
     keys: Keys.Own, name: 'D', matches: code('KeyD'), run: ({ issues }) => issues.dismiss(),
   },
@@ -86,7 +105,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     keys: Keys.Own, name: 'K', matches: code('KeyK'), run: ({ repository }) => repository.push(),
   },
   {
-    keys: Keys.Own, name: 'F', matches: code('KeyF'), run: ({ repository }) => repository.pull(),
+    keys: Keys.Own, name: 'P', matches: code('KeyP'), run: ({ repository }) => repository.pull(),
   },
   {
     keys: Keys.Scan, name: '←', matches: unshifted('ArrowLeft'), run: step(Direction.Back),
@@ -138,7 +157,10 @@ const HELD: Readonly<Record<Keys, (event: KeyboardEvent) => boolean>> = {
   [Keys.Scan]: scanHeld,
   [Keys.Review]: (event) => !scanHeld(event),
   [Keys.Alt]: (event) => event.altKey && !event.metaKey && !event.ctrlKey,
+  [Keys.Find]: (event) => ModKey.own(event),
 };
+
+const REPEATED: ReadonlySet<Keys> = new Set([Keys.Scan, Keys.Find]);
 
 export const press = (event: KeyboardEvent, commands: Commands): void => {
   const found = SHORTCUTS.find((shortcut) => (
@@ -151,22 +173,25 @@ export const press = (event: KeyboardEvent, commands: Commands): void => {
 
   event.preventDefault();
 
-  // WHY: a held key repeats a scan step or a zoom, but must not dismiss issue after issue.
-  if (!event.repeat || found.keys === Keys.Scan) {
+  // WHY: a held key repeats a scan step, a zoom or a match, but must not dismiss issue after issue.
+  if (!event.repeat || REPEATED.has(found.keys)) {
     found.run(commands, event);
   }
 };
 
 const useShortcuts = (scanRef: RefObject<ScanCommands | null>): void => {
   const issues = useIssues();
+  const find = useFind();
   const { leaving } = useEditing();
   const { pull, push } = useRepositoryBar();
   const notReviewed = useNotReviewed();
   const issuesRef = useRef(issues);
+  const findRef = useRef<FindCommands>(find);
   const repositoryRef = useRef<RepositoryCommands>({ pull, push, notReviewed });
 
   useLayoutEffect(() => {
     issuesRef.current = issues;
+    findRef.current = find;
     repositoryRef.current = { pull, push, notReviewed };
   });
 
@@ -178,7 +203,10 @@ const useShortcuts = (scanRef: RefObject<ScanCommands | null>): void => {
       }
 
       press(event, {
-        issues: issuesRef.current, scan: scanRef.current, repository: repositoryRef.current,
+        issues: issuesRef.current,
+        find: findRef.current,
+        scan: scanRef.current,
+        repository: repositoryRef.current,
       });
     };
 

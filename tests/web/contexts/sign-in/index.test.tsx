@@ -312,6 +312,42 @@ describe('signing in', () => {
     expect(await screen.findByText('answer: true')).toBeInTheDocument();
   });
 
+  it('the button that sent the request shows the wait: Send code, then Sign in, or Send a new code', async () => {
+    const first = deferred<RawAnswer>();
+    const again = deferred<RawAnswer>();
+    const session = deferred<RawAnswer>();
+    let codes = 0;
+
+    const view = await open({
+      [CODE]: () => {
+        codes += 1;
+
+        return codes === 1 ? first.promise : again.promise;
+      },
+      [SESSION]: () => session.promise,
+    });
+
+    const spinners = () => (
+      [...document.querySelectorAll('.spinner')].map((each) => each.parentElement)
+    );
+
+    await view.user.type(email(), 'o@example.org');
+    await view.user.click(button('Send code'));
+    expect(spinners()).toEqual([button('Send code')]);
+    first.resolve(ok({}));
+    await screen.findByLabelText('Code from the e-mail');
+    expect(spinners()).toEqual([]);
+    await view.user.click(button('Send a new code'));
+    expect(spinners()).toEqual([button('Send a new code')]);
+    again.resolve(ok({}));
+    await waitFor(() => expect(spinners()).toEqual([]));
+    await view.user.type(code(), '123456');
+    await view.user.click(button('Sign in'));
+    expect(spinners()).toEqual([button('Sign in')]);
+    session.resolve(ACCOUNT);
+    expect(await screen.findByText('answer: true')).toBeInTheDocument();
+  });
+
   it('pressing Enter twice while the first is out sends one request', async () => {
     const held = deferred<RawAnswer>();
     const view = await open({ [CODE]: () => held.promise });

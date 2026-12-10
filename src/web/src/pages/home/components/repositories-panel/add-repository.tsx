@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useRepositories } from '@contexts/repositories';
 import PLAIN_TEXT from '@components/plain-text';
+import Spinner from '@components/spinner';
 import { useTranslator } from '@i18n/provider';
 
 const AddRepository = () => {
@@ -53,6 +54,7 @@ const AddRepository = () => {
         />
 
         <button className="dialog__button repositories__add-button" type="submit" disabled={!canAdd}>
+          {adding && <Spinner inline />}
           {i18n.t(adding ? 'repositoryAdding' : 'repositoryAdd')}
         </button>
       </div>

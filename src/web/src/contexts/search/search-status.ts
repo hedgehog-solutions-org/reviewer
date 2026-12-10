@@ -10,7 +10,11 @@ export interface StatusSources {
   readonly active: BrowseModel | RecordSearchModel;
 }
 
-const say = (text: string, error = false, retry = false): SearchStatus => ({ text, error, retry });
+const say = (text: string, error = false, retry = false): SearchStatus => ({
+  text, error, retry, loading: false,
+});
+
+const wait = (text: string): SearchStatus => ({ ...say(text), loading: true });
 
 const searchStatus = (
   i18n: Translator,
@@ -25,7 +29,7 @@ const searchStatus = (
   }
 
   if (!listed) {
-    return say(i18n.t('repositoriesLoading'));
+    return wait(i18n.t('repositoriesLoading'));
   }
 
   if (openFailure !== null) {
@@ -33,7 +37,7 @@ const searchStatus = (
   }
 
   if (active.loading) {
-    return say(i18n.t('browseLoading'));
+    return wait(i18n.t('browseLoading'));
   }
 
   if (active.failure) {

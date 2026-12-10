@@ -2,14 +2,24 @@
 @use "../../abstracts/mixins" as *;
 
 .discussion {
-  flex: 1;
-  min-height: 0;
+  // WHY: it lies over the review, so the two cross-fade when it opens and when it closes
+  @include cover;
+  z-index: $z-pane;
   display: flex;
   flex-direction: column;
   padding: 10px 14px 12px;
+  background: var(--card);
   color: var(--text);
   font-size: $text-sm;
   text-align: left;
+  @include enters(discussion-in);
+
+  // WHY: the copy a closed discussion leaves behind (hooks/use-exit-copy) slides out and is removed,
+  // under a discussion opened again meanwhile, which the page puts before it
+  &[data-closing] {
+    z-index: $z-pane-closing;
+    @include leaves(discussion-out);
+  }
 
   &__head {
     display: flex;
@@ -73,6 +83,13 @@
     &[hidden] {
       display: none;
     }
+  }
+
+  // WHY: a comment's padding, with its name, its text and its actions as three lines
+  &__skeleton {
+    --skeleton-row-padding: 8px 10px 8px 12px;
+    --skeleton-row-divider: 1px solid var(--card-line);
+    --skeleton-line-gap: 4px;
   }
 
   &__list {
@@ -278,6 +295,10 @@
     background: var(--card);
     box-shadow: 0 4px 14px var(--shade);
 
+    @include moves {
+      animation: fade-in $motion-time-reduced $motion-ease;
+    }
+
     &[hidden] {
       display: none;
     }
@@ -336,5 +357,19 @@
     &[hidden] {
       display: none;
     }
+  }
+}
+
+@keyframes discussion-in {
+  from {
+    opacity: 0;
+    transform: translateX($motion-shift);
+  }
+}
+
+@keyframes discussion-out {
+  to {
+    opacity: 0;
+    transform: translateX($motion-shift);
   }
 }

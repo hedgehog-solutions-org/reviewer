@@ -101,6 +101,52 @@ describe('the review context', () => {
       expect(await screen.findByText(`app error: ${NOT_RESPONDING}`)).toBeInTheDocument();
       expect(screen.getByText('book: - at -1')).toBeInTheDocument();
     });
+
+    it('the page is being entered until its first book is on it, listed or not', async () => {
+      const list = deferred<RawAnswer>();
+      const book = deferred<RawAnswer>();
+      mount({ 'GET /api/books': () => list.promise, 'GET /api/books/a': () => book.promise });
+      expect(screen.getByText('entering: yes')).toBeInTheDocument();
+      await act(async () => list.resolve(LIST));
+      expect(await screen.findByText('listed: yes')).toBeInTheDocument();
+      expect(screen.getByText('entering: yes')).toBeInTheDocument();
+      await act(async () => book.resolve(ok(payload(twoParts('Book A')))));
+      expect(await screen.findByText('book: a at 0')).toBeInTheDocument();
+      expect(screen.getByText('entering: no')).toBeInTheDocument();
+    });
+
+    it('entering ends when no book can be opened', async () => {
+      mount({ 'GET /api/books': ok([entry('x', { error: true })]) });
+      expect(await screen.findByText('entering: no')).toBeInTheDocument();
+      expect(screen.getByText('book: - at -1')).toBeInTheDocument();
+    });
+
+    it('entering ends when the only book is refused', async () => {
+      mount({
+        'GET /api/books': ok([entry('a')]),
+        'GET /api/books/a': { status: 422, payload: { error: 'Broken.' } },
+      });
+
+      expect(await screen.findByText('entering: no')).toBeInTheDocument();
+      expect(screen.getByText('notice: Cannot open a: Broken. (error)')).toBeInTheDocument();
+    });
+
+    it('entering ends when the server does not answer', async () => {
+      mount({ 'GET /api/books': new Error('offline') });
+      expect(await screen.findByText('entering: no')).toBeInTheDocument();
+      expect(screen.getByText('listed: no')).toBeInTheDocument();
+    });
+
+    it('a book opened later is no entering again', async () => {
+      const late = deferred<RawAnswer>();
+      mount({ 'GET /api/books/b': () => late.promise });
+      await screen.findByText('book: a at 0');
+      press('open b');
+      await flush();
+      expect(screen.getByText('entering: no')).toBeInTheDocument();
+      await act(async () => late.resolve(ok(payload(onePart('Book B')))));
+      expect(await screen.findByText('book: b at 1')).toBeInTheDocument();
+    });
   });
 
   describe('opening', () => {

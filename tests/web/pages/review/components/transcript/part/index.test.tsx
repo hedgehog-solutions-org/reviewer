@@ -2,13 +2,14 @@ import {
   act, fireEvent, screen, within,
 } from '@testing-library/preact';
 import {
-  afterEach, describe, expect, it, vi,
+  afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import Transcript from '@pages/review/components/transcript';
 import deferred from '../../../../../support/deferred';
 import { ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
+import runningAnimations, { type RunningAnimations } from '../../../../../support/running-animations';
 import { press } from '../../../../../support/review-probe';
 
 const section = (container: Element, part: string) => (
@@ -107,6 +108,91 @@ describe('a part of the transcript', () => {
 
     fireEvent.click(head(container, 'p1'));
     expect(transcript.scrollTop).toBe(320);
+  });
+
+  describe('folded or unfolded where that is animated', () => {
+    let animations: RunningAnimations;
+
+    const body = (container: Element, part: string) => (
+      section(container, part).querySelector<HTMLElement>('.part__body')!
+    );
+
+    beforeEach(() => {
+      animations = runningAnimations((element) => element.matches('.part__body'));
+    });
+
+    afterEach(async () => {
+      await animations.end();
+      animations.remove();
+    });
+
+    it('a part unfolded from its heading is marked as unfolding until the animation ends', async () => {
+      const { container } = await mountReview(<Transcript />);
+      fireEvent.click(head(container, 'p2'));
+      expect(cards(container, 'p2')).toEqual(['2']);
+      expect(body(container, 'p2')).toHaveClass('part__body--unfolding');
+      await animations.end();
+      expect(body(container, 'p2')).toHaveClass('part__body', { exact: true });
+      expect(cards(container, 'p2')).toEqual(['2']);
+    });
+
+    it('a part folded from its heading keeps its records, out of reach, until the animation ends', async () => {
+      const { container } = await mountReview(<Transcript />);
+      fireEvent.click(head(container, 'p1'));
+      await animations.end();
+      fireEvent.click(head(container, 'p1'));
+      expect(head(container, 'p1')).toHaveAttribute('aria-expanded', 'false');
+      expect(cards(container, 'p1')).toEqual(['0', '1']);
+      expect(body(container, 'p1')).toHaveClass('part__body--folding');
+      expect(body(container, 'p1')).toHaveAttribute('inert');
+      expect(body(container, 'p1')).not.toHaveAttribute('hidden');
+      await animations.end();
+      expect(cards(container, 'p1')).toEqual([]);
+      expect(body(container, 'p1')).toHaveAttribute('hidden');
+      expect(body(container, 'p1')).not.toHaveAttribute('inert');
+    });
+
+    it('a part unfolded again while it folds is there at once, within reach', async () => {
+      const { container } = await mountReview(<Transcript />);
+      fireEvent.click(head(container, 'p1'));
+      fireEvent.click(head(container, 'p1'));
+      fireEvent.click(head(container, 'p1'));
+      expect(head(container, 'p1')).toHaveAttribute('aria-expanded', 'true');
+      expect(cards(container, 'p1')).toEqual(['0', '1']);
+      expect(body(container, 'p1')).not.toHaveClass('part__body--folding');
+      expect(body(container, 'p1')).not.toHaveAttribute('inert');
+    });
+
+    it('a record chosen in a part while it unfolds ends the unfolding at once', async () => {
+      const { container } = await mountReview(<Transcript />);
+      fireEvent.click(head(container, 'p2'));
+      expect(body(container, 'p2')).toHaveClass('part__body--unfolding');
+      fireEvent.mouseDown(section(container, 'p2').querySelector('.record')!);
+      expect(body(container, 'p2')).toHaveClass('part__body', { exact: true });
+    });
+
+    it('as a fold starts, the scroll takes back what the fold cut off above what is in sight', async () => {
+      const { container } = await mountReview(<Transcript />);
+      fireEvent.click(head(container, 'p1'));
+      await animations.end();
+      const transcript = container.querySelector<HTMLElement>('.transcript')!;
+      const records = body(container, 'p1').querySelector<HTMLElement>('.part__records')!;
+      transcript.scrollTop = 400;
+      const rect = (y: number, height: number) => () => DOMRect.fromRect({ y, height });
+      vi.spyOn(transcript, 'getBoundingClientRect').mockImplementation(rect(100, 500));
+      vi.spyOn(head(container, 'p1'), 'getBoundingClientRect').mockImplementation(rect(100, 44));
+      vi.spyOn(body(container, 'p1'), 'getBoundingClientRect').mockImplementation(rect(-156, 2000));
+      vi.spyOn(records, 'getBoundingClientRect').mockImplementation(rect(-156, 456));
+      fireEvent.click(head(container, 'p1'));
+      expect(records.style.getPropertyValue('--part-room')).toBe('456px');
+      expect(records.style.getPropertyValue('--part-skipped')).toBe('300px');
+      expect(records.scrollTop).toBe(0);
+      expect(transcript.scrollTop).toBe(100);
+      await animations.end();
+      expect(records.style.getPropertyValue('--part-room')).toBe('');
+      expect(records.style.getPropertyValue('--part-skipped')).toBe('');
+      expect(transcript.scrollTop).toBe(100);
+    });
   });
 
   describe('its status', () => {

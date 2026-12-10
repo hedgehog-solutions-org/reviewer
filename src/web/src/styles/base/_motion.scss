@@ -1,0 +1,16 @@
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+// WHY: a copy left behind to close (hooks/use-exit-copy) only leaves: nothing in it enters again
+[data-closing] :not([data-closing]) {
+  animation: none;
+}

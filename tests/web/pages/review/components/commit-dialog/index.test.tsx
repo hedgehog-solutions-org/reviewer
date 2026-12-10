@@ -60,8 +60,14 @@ describe('the commit dialog', () => {
       await screen.findByText('sync view: here');
       press('open commit');
       expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
+      expect(screen.getByRole('status')).toHaveClass('skeleton', 'commit__skeleton');
+      expect(document.querySelector('.commit__list')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
       await act(async () => late.resolve(ok(linked())));
       expect(await screen.findByText('No local changes.')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveClass('commit__empty');
+      expect(document.querySelector('.skeleton')).toBeNull();
+      expect(document.querySelector('.commit__list')).toHaveAttribute('aria-busy', 'false');
     });
 
     it('with no local change the focus is on its close button', async () => {

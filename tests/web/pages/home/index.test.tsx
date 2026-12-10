@@ -224,7 +224,9 @@ describe('the home page', () => {
       const http = fakeHttp({ 'POST /api/open': () => answer.promise });
       const { user } = renderApp(<HomePage />, { state: home(), http });
       await user.click(screen.getByTitle('/books/1946'));
-      expect(await screen.findByText('Opening…')).toBeInTheDocument();
+      const opening = await screen.findByText('Opening…');
+      expect(opening.closest('[role="status"]')).toHaveClass('welcome__busy');
+      expect(opening.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
       answer.resolve(ok(atHome({ folder: '/books/1946' })));
       await waitFor(() => expect(screen.queryByText('Opening…')).not.toBeInTheDocument());
     });

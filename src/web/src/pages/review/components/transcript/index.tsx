@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import Skeleton from '@components/skeleton';
 import { useCommitOpen } from '@contexts/commit';
 import { useEditing } from '@contexts/editing';
 import { useHistoryOpen } from '@contexts/history';
@@ -12,6 +13,7 @@ import PlaceKeeper from './place-keeper';
 import useTranscriptMarks from './use-transcript-marks';
 
 const MARKS = '.record__sync, .part__sync, .record__written, .part__written';
+const PART_ROWS = 5;
 
 const firstIndexes = (document: BookDocument): number[] => {
   let first = 0;
@@ -42,7 +44,7 @@ const Transcript = () => {
 
   const {
     document, openParts, done, recordIndex, locked, redrawn, landed, bookId, selectRecord,
-    revealed, setDone, listed, books, togglePart,
+    revealed, setDone, listed, books, togglePart, entering,
   } = useReview();
 
   const transcriptRef = useRef<HTMLDivElement>(null);
@@ -86,10 +88,13 @@ const Transcript = () => {
   }, [selectRecord]);
 
   const noBook = listed && books.every((book) => book.error);
+  const opening = entering && !document && !noBook;
   const firsts = document ? firstIndexes(document) : [];
   let content = null;
 
-  if (!document) {
+  if (opening) {
+    content = <Skeleton label={i18n.t('opening')} lang={i18n.language} rows={PART_ROWS} className="transcript__skeleton" />;
+  } else if (!document) {
     content = noBook && <Empty message={i18n.t('noBooks')} />;
   } else if (!document.parts.length) {
     content = <Empty message={i18n.t('noRecords')} />;

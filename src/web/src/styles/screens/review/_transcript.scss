@@ -6,9 +6,23 @@
   scroll-padding-top: $part-head-height + $part-body-gap;
   padding: 0 12px 50vh;
 
+  // WHY: scroll anchoring would hold still what follows a part as it folds, and scroll the part itself
+  &:has(.part__body--folding, .part__body--unfolding) {
+    overflow-anchor: none;
+  }
+
   &__empty {
     padding: 40px 20px;
     color: var(--faint);
+  }
+
+  // WHY: the headings of a book's parts, which is what a book opens as
+  &__skeleton {
+    margin-top: 8px;
+    font-size: $text-lg;
+
+    --skeleton-row-padding: 10px 2px 9px 22px;
+    --skeleton-row-divider: 1px solid var(--card-line);
   }
 
   &--busy {

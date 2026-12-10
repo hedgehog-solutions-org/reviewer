@@ -78,6 +78,19 @@
     margin: 6px 0 0;
   }
 
+  // WHY: a result's card, with a title and a line under it
+  &__skeleton {
+    flex: none;
+    font-size: $text-md;
+
+    --skeleton-gap: 6px;
+    --skeleton-row-padding: 8px 10px;
+    --skeleton-row-border: 1px solid var(--card-line);
+    --skeleton-row-radius: #{$radius-lg};
+    --skeleton-row-ground: var(--panel);
+    --skeleton-ground: var(--panel);
+  }
+
   &__status {
     flex: none;
     display: flex;
@@ -89,6 +102,11 @@
 
     &--error {
       @include refusal;
+    }
+
+    // WHY: the skeleton shows the wait; the words stay for who hears the page
+    &--loading {
+      @include unseen;
     }
   }
 

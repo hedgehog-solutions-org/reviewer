@@ -192,6 +192,31 @@ describe('the find dialog', () => {
       expect(await inDialog().findByText('Book b3')).toBeInTheDocument();
     });
 
+    it('while it searches, says so in words for who hears the page, and draws the shape of the results', async () => {
+      const found = deferred<RawAnswer>();
+      await open({ [booksAt()]: () => found.promise, [heldAt(['b1'])]: held() });
+      const status = await inDialog().findByRole('status');
+      expect(status).toHaveTextContent('Searching…');
+      expect(status.closest('.browse__status')).toHaveClass('browse__status--loading');
+      expect(dialog().querySelector('.browse__skeleton')).toHaveClass('skeleton');
+      expect(dialog().querySelector('.browse__results')).toHaveAttribute('aria-busy', 'true');
+      await act(async () => found.resolve(books([book('b1')])));
+      expect(await inDialog().findByText('Book b1')).toBeInTheDocument();
+      expect(dialog().querySelector('.skeleton')).toBeNull();
+      expect(dialog().querySelector('.browse__status')).not.toHaveClass('browse__status--loading');
+      expect(dialog().querySelector('.browse__results')).toHaveAttribute('aria-busy', 'false');
+    });
+
+    it('draws the shape of the results while the repositories are read, too', async () => {
+      const listed = deferred<RawAnswer>();
+      await open({ [LIST]: () => listed.promise });
+      expect(inDialog().getByRole('status')).toHaveTextContent('Loading…');
+      expect(dialog().querySelector('.browse__skeleton')).toHaveClass('skeleton');
+      await act(async () => listed.resolve(listing(HEDGEHOG)));
+      expect(await inDialog().findByText('Book b1')).toBeInTheDocument();
+      expect(dialog().querySelector('.skeleton')).toBeNull();
+    });
+
     it('finds at once on Enter', async () => {
       vi.useFakeTimers();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -286,8 +311,12 @@ describe('the find dialog', () => {
       const page = deferred<RawAnswer>();
       const { user } = await opened({ ...paged, [booksAt('', 'c2')]: () => page.promise });
       await user.click(inDialog().getByRole('button', { name: 'Load more' }));
-      expect(inDialog().getByRole('button', { name: 'Loading…' })).toBeDisabled();
+      const more = inDialog().getByRole('button', { name: 'Loading…' });
+      expect(more).toBeDisabled();
+      expect(more.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(dialog().querySelector('.skeleton')).toBeNull();
       await act(async () => page.resolve(books([book('b2')])));
+      await waitFor(() => expect(dialog().querySelector('.spinner')).toBeNull());
     });
 
     it('cannot be asked for while a book downloads', async () => {
@@ -324,7 +353,10 @@ describe('the find dialog', () => {
       const answer = deferred<RawAnswer>();
       const { user } = await opened({ [DOWNLOAD]: () => answer.promise });
       await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      expect(inDialog().getByRole('button', { name: 'Downloading…' })).toBeDisabled();
+      const downloading = inDialog().getByRole('button', { name: 'Downloading…' });
+      expect(downloading).toBeDisabled();
+      expect(downloading.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
+      expect(dialog().querySelectorAll('.spinner')).toHaveLength(1);
       expect(field()).toBeDisabled();
       expect(inDialog().getByRole('button', { name: 'Records' })).toBeDisabled();
       await act(async () => answer.resolve(refused('Nope')));

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { PartStatus } from '@domain/book';
 import {
-  documentTaken, entryOf, firstUsable, initialState, listed, opened, partToggled, recordOf,
-  rememberedIndex, revealSelection, scanShown, selected, statusTaken, ticked,
+  documentTaken, entered, entryOf, firstUsable, initialState, listed, opened, partToggled,
+  recordOf, rememberedIndex, revealSelection, scanShown, selected, statusTaken, ticked,
 } from '@contexts/review/state';
 import type { ReviewState } from '@typings/state';
 import {
@@ -41,6 +41,26 @@ describe('the review state', () => {
       const state = listed(open, [entry('a'), entry('c')]);
       expect(state.bookIndex).toBe(-1);
       expect(entryOf(state)).toBeUndefined();
+    });
+  });
+
+  describe('entering the page', () => {
+    it('the page is being entered from the start, and still is once the books are listed', () => {
+      expect(initialState.entering).toBe(true);
+      expect(withList.entering).toBe(true);
+    });
+
+    it('the first book opened ends the entering, in the same change that shows it', () => {
+      expect(openAt().entering).toBe(false);
+    });
+
+    it('entering ends without a book when none comes', () => {
+      expect(entered(withList)).toEqual({ ...withList, entering: false });
+    });
+
+    it('a page already entered is left as it is, so nothing is drawn again', () => {
+      const open = openAt();
+      expect(entered(open)).toBe(open);
     });
   });
 

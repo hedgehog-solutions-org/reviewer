@@ -15,6 +15,7 @@ export interface OpenBook {
 // WHY: what components read and do; the seams below are for the contexts beneath Review.
 export interface ReviewView {
   readonly spec: string;
+  readonly entering: boolean;
   readonly listed: boolean;
   readonly books: readonly BookEntry[];
   readonly bookIndex: number;

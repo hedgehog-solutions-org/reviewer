@@ -1,0 +1,85 @@
+import { useLayoutEffect, useRef } from 'preact/hooks';
+import PLAIN_TEXT from '@components/plain-text';
+import { useFind } from '@contexts/find';
+import Direction from '@domain/direction';
+import { useTranslator } from '@i18n/provider';
+import FindModel from '@models/find/find-model';
+import useFindKeys from './use-find-keys';
+import useFindMarks from './use-find-marks';
+
+// WHY: a button pressed must not take the focus from the field, where Enter goes on.
+const keepFocus = (event: MouseEvent) => event.preventDefault();
+
+const FindBar = () => {
+  const i18n = useTranslator();
+
+  const {
+    shown, query, count, position, asked, setQuery, step,
+  } = useFind();
+
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const cameFromRef = useRef<Element | null>(null);
+  const currentRange = useFindMarks();
+  const { leave, onKey, onFieldKey } = useFindKeys({ fieldRef, cameFromRef, currentRange });
+
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+
+    if (!shown || !field) {
+      return;
+    }
+
+    if (document.activeElement !== field) {
+      cameFromRef.current = document.activeElement;
+    }
+
+    field.focus({ preventScroll: true });
+    field.select();
+  }, [shown, asked]);
+
+  if (!shown) {
+    return null;
+  }
+
+  const none = query !== '' && count === 0;
+  const said = none ? i18n.t('findNone') : i18n.t('findCount', { at: position, count });
+
+  const button = (name: string, sign: string, press: () => void, disabled = false) => (
+    <button
+      className="find__button"
+      type="button"
+      title={i18n.t(name)}
+      aria-label={i18n.t(name)}
+      disabled={disabled}
+      onMouseDown={keepFocus}
+      onKeyDown={onKey}
+      onClick={press}
+    >
+      {sign}
+    </button>
+  );
+
+  return (
+    <div className={none ? 'find find--none' : 'find'} role="search" data-own-keys>
+      <input
+        ref={fieldRef}
+        className="find__field"
+        type="text"
+        maxLength={FindModel.MAX_QUERY}
+        {...PLAIN_TEXT}
+        autoComplete="off"
+        placeholder={i18n.t('findPlaceholder')}
+        aria-label={i18n.t('findPlaceholder')}
+        value={query}
+        onInput={(event) => setQuery(event.currentTarget.value)}
+        onKeyDown={onFieldKey}
+      />
+      <span className="find__count" role="status">{query === '' ? '' : said}</span>
+      {button('findPrev', '▲', () => step(Direction.Back), count === 0)}
+      {button('findNext', '▼', () => step(Direction.Forward), count === 0)}
+      {button('findClose', '✕', leave)}
+    </div>
+  );
+};
+
+export default FindBar;

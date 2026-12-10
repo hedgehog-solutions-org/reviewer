@@ -27,7 +27,7 @@ export const caretOffset = (element: HTMLElement): number | null => {
   return offsetIn(element, selection.focusNode, selection.focusOffset);
 };
 
-const pointAt = (element: HTMLElement, offset: number): [Node, number] => {
+export const pointAt = (element: HTMLElement, offset: number): [Node, number] => {
   const walker = element.ownerDocument.createTreeWalker(element, SHOW_TEXT);
   let left = offset;
   let node = walker.nextNode();
@@ -40,14 +40,18 @@ const pointAt = (element: HTMLElement, offset: number): [Node, number] => {
   return node ? [node, Math.max(left, 0)] : [element, element.childNodes.length];
 };
 
-export const selectBetween = (element: HTMLElement, start: number, end: number): void => {
-  const owner = element.ownerDocument;
-  const range = owner.createRange();
+export const rangeBetween = (element: HTMLElement, start: number, end: number): Range => {
+  const range = element.ownerDocument.createRange();
   range.setStart(...pointAt(element, start));
   range.setEnd(...pointAt(element, end));
-  const selection = owner.getSelection();
+
+  return range;
+};
+
+export const selectBetween = (element: HTMLElement, start: number, end: number): void => {
+  const selection = element.ownerDocument.getSelection();
   selection?.removeAllRanges();
-  selection?.addRange(range);
+  selection?.addRange(rangeBetween(element, start, end));
 };
 
 export const placeCaret = (element: HTMLElement, offset: number): void => {

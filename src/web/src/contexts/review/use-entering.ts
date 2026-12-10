@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useApp } from '../app';
 import reportBug from '../services/report-bug';
-import { firstUsable, rememberedIndex, revealSelection } from './state';
+import {
+  entered, firstUsable, rememberedIndex, revealSelection,
+} from './state';
 import { Opening } from './review-context';
 import type { ListBooks } from './use-book-list';
 import type { Update } from './use-review-store';
@@ -62,7 +64,11 @@ const useEntering = ({
       }
     };
 
-    enter().catch(reportBug);
+    enter().catch(reportBug).finally(() => {
+      if (aliveRef.current) {
+        update(entered);
+      }
+    });
   }, [listBooks, openAt, update, aliveRef, sayNotResponding]);
 };
 

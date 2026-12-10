@@ -18,6 +18,20 @@
     list-style: none;
   }
 
+  // WHY: a repository's card, with its name on one line and its account on the next
+  &__skeleton {
+    margin: 0 0 14px;
+    font-size: $text-md;
+
+    --skeleton-gap: 6px;
+    --skeleton-row-padding: 8px 10px;
+    --skeleton-row-border: 1px solid var(--card-line);
+    --skeleton-row-radius: #{$radius-lg};
+    --skeleton-row-ground: var(--panel);
+    --skeleton-ground: var(--panel);
+    --skeleton-line-gap: 8px;
+  }
+
   &__item {
     padding: 8px 10px;
     border: 1px solid var(--card-line);

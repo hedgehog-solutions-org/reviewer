@@ -66,6 +66,7 @@
     }
 
     &--icon {
+      position: relative;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -111,8 +112,10 @@
       color: var(--text);
     }
 
-    &--busy {
-      opacity: $disabled-opacity;
+    // WHY: the one at work is not dimmed with the rest: its spinner says what the bar waits for
+    &--busy,
+    &--busy:disabled {
+      opacity: 1;
       cursor: progress;
     }
 
@@ -127,6 +130,18 @@
     width: 18px;
     height: 18px;
     flex: none;
+  }
+
+  &__spinner {
+    @include cover;
+    margin: auto;
+
+    --spinner-size: 16px;
+  }
+
+  // WHY: the icon keeps its place until the spinner shows, and then gives it up
+  &__spinner:not(.spinner--waiting) + &__icon {
+    visibility: hidden;
   }
 
   &__talk-count {

@@ -6,6 +6,7 @@ export interface SignInForm {
   readonly showAddress: boolean;
   readonly step: SignInStep;
   readonly busy: boolean;
+  readonly submitting: boolean;
   readonly error: string;
   readonly email: string;
   readonly code: string;

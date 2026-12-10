@@ -33,6 +33,7 @@ export const ReviewProbe = ({ bookLeave }: ProbeProps) => {
 
   return (
     <div>
+      <p>{`entering: ${review.entering ? 'yes' : 'no'}`}</p>
       <p>{`listed: ${review.listed ? 'yes' : 'no'}`}</p>
       <p>{`books: ${listedBooks.join(', ')}`}</p>
       <p>{`book: ${review.bookId || '-'} at ${review.bookIndex}`}</p>
