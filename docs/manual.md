@@ -287,7 +287,7 @@ When the open book belongs to a repository, the top of the review screen shows:
   Push are filled stronger, in the colours of their counts, when there is something to pull or
   to push, and quiet when there is not; Push has a warning tone while a conflict stands, and
   its title says so;
-- the buttons that stay worded, because they are rare and say what they do: **Publish…**,
+- the buttons that stay worded, because they are rare and say what they do: **Publish**,
   **Sign in** and **Keep as a local book**.
 
 While the computer has no network connection, the bar says **Offline** in place of the four
@@ -594,7 +594,7 @@ with its address, whatever you change.
 
 ### Publishing a book
 
-**Publish…** at the top of the review screen sends a book of yours to a repository, for
+**Publish** at the top of the review screen sends a book of yours to a repository, for
 anyone to read and download. It first opens **Check the book’s details before publishing**:
 the same form as Book details, so the title, description and authors are right before
 anyone sees them; **Continue** goes on. If the app knows several repositories, it then asks

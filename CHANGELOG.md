@@ -133,7 +133,7 @@ is the one in `src/reviewer/version.py`.
   everything anyone did in the book, with a details pane and **Show in the book**. E-mail
   addresses are shown beside names, to everyone, as in a public repository; the consent
   sentence says so. A part's heading stays at the top while its records scroll.
-  **Book details** edits a book's details in a form, the first step of **Publish…**, which
+  **Book details** edits a book's details in a form, the first step of **Publish**, which
   sends a local book, warning of other transcripts of the same archive file and settling a
   publication that was cut short. A book a moderator removed says so with the note, and
   **Keep as a local book** keeps it. The Hedgehog Solutions Repository is built in. Only

@@ -56,7 +56,7 @@ describe('the review page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
   });
 
-  it('Publish… on a local book checks its details first, then asks where to publish it', async () => {
+  it('Publish on a local book checks its details first, then asks where to publish it', async () => {
     const http = fakeHttp({
       'GET /api/books': ok([entry('a')]),
       'GET /api/books/a': ok(payload()),
@@ -68,7 +68,7 @@ describe('the review page', () => {
 
     Element.prototype.scrollIntoView = vi.fn();
     renderApp(<ReviewPage />, { http, state: reviewing() });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish…' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await screen.findByRole('dialog', { name: 'Check the book’s details before publishing' });
     const go = await screen.findByRole('button', { name: 'Continue' });
     await waitFor(() => expect(go).toBeEnabled());

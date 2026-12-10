@@ -91,7 +91,7 @@ describe('the repository bar', () => {
     it('the bar of a local book draws the Publish button alone', async () => {
       const { bar } = await mount(LOCAL);
       await waitFor(() => expect(bar()).toBeVisible());
-      expect(button('Publish…')).toHaveAttribute('title', expect.stringMatching(/^Publish this book/));
+      expect(button('Publish')).toHaveAttribute('title', expect.stringMatching(/^Publish this book/));
       expect(hidden('.repository-bar__button--pull')).toBe(true);
       expect(hidden('.repository-bar__button--push')).toBe(true);
       expect(hidden('.repository-bar__button--log')).toBe(true);
@@ -254,7 +254,7 @@ describe('the repository bar', () => {
       publisher.run = vi.fn(async () => null);
       await mount(LOCAL);
       fireEvent.click(button('register publisher'));
-      fireEvent.click(await screen.findByRole('button', { name: 'Publish…' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
       await waitFor(() => expect(publisher.run).toHaveBeenCalled());
     });
 

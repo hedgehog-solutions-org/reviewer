@@ -69,7 +69,7 @@ A transcript can be shared through a transcription repository, a server of the
 [Genealogical Repository Protocol](https://github.com/hedgehog-solutions-org/genealogical-document-spec/blob/main/PROTOCOL.md):
 **Find a book or a record…** finds a book by its title or a record by a name in it and
 downloads the book into a folder; **Book details** edits a book's details, the first step
-of **Publish…**, which sends one of yours; **Pull** and **Push** bring in what others wrote
+of **Publish**, which sends one of yours; **Pull** and **Push** bring in what others wrote
 and what the moderators decided, and send your own changes. A repository reviews a book
 record by record: what you wrote stays yours to correct, going in at once, until a moderator
 accepts it; a change of anything accepted or written by someone else is a suggestion for a
