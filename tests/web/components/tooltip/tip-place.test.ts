@@ -8,7 +8,7 @@ const trigger = (left: number, top: number, width = 40, height = 20) => ({
   left, top, width, height, bottom: top + height,
 });
 
-describe('placeTip', () => {
+describe('placeTip()', () => {
   it('puts a tip below its trigger, centred on it, a small gap away', () => {
     expect(placeTip(trigger(200, 40), TIP, VIEWPORT))
       .toEqual({ side: TipSide.Below, left: 160, top: 60 + TIP_GAP });

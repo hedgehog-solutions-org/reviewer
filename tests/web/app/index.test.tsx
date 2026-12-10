@@ -1,26 +1,34 @@
-import { screen, waitFor } from '@testing-library/preact';
+import { waitFor } from '@testing-library/preact';
 import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import Theme from '@domain/app';
 import { WindowMode } from '@platform/desktop-bridge';
+import { Language } from '@i18n/dictionary';
 import { useTranslator } from '@i18n/provider';
+import { Translator } from '@i18n/translator';
 import { Screen } from '@app';
-import { atHome, reviewing } from '../support/app-state';
+import { appState, reviewingAppState } from '../support/app-state';
 import deferred from '../support/deferred';
 import fakeHttp, { type Route, ok } from '../support/fake-http';
 import renderApp from '../support/render-app';
+import { getElement, queryElement } from '../support/elements';
 
-const Said = ({ text }: { text: string }) => <p>{useTranslator().t(text)}</p>;
+const Said = ({ text }: { text: string }) => <p className="probe__said">{useTranslator().t(text)}</p>;
+
+const APP_NAME = 'Reviewer';
+const OPENED = reviewingAppState();
+const FOLDER = OPENED.folder ?? '';
+const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
 
 const start = (state: Route, more = {}) => fakeHttp({
   'GET /api/state': state,
-  'POST /api/open': ok(reviewing()),
+  'POST /api/open': ok(OPENED),
   ...more,
 });
 
-describe('the app', () => {
+describe('<Screen>', () => {
   afterEach(() => {
     document.title = '';
     document.documentElement.lang = '';
@@ -31,38 +39,38 @@ describe('the app', () => {
     const state = deferred<RawAnswer>();
     const { container } = renderApp(<Screen />, { http: start(() => state.promise) });
     expect(container).toBeEmptyDOMElement();
-    state.resolve(ok(atHome()));
-    await waitFor(() => expect(container.querySelector('.home')).toBeInTheDocument());
+    state.resolve(ok(appState()));
+    await waitFor(() => expect(getElement('.home')).toBeInTheDocument());
   });
 
   it('the app opens on the home page when no folder is open', async () => {
-    const { container } = renderApp(<Screen />, { http: start(ok(atHome())) });
-    await waitFor(() => expect(container.querySelector('.home')).toBeInTheDocument());
-    expect(container.querySelector('.review')).not.toBeInTheDocument();
+    renderApp(<Screen />, { http: start(ok(appState())) });
+    await waitFor(() => expect(getElement('.home')).toBeInTheDocument());
+    expect(queryElement('.review')).toBeNull();
   });
 
   it('the app opens on the review page when a folder is open', async () => {
-    const { container } = renderApp(<Screen />, { http: start(ok(reviewing())) });
-    await waitFor(() => expect(container.querySelector('.review')).toBeInTheDocument());
-    expect(container.querySelector('.home')).not.toBeInTheDocument();
+    renderApp(<Screen />, { http: start(ok(OPENED)) });
+    await waitFor(() => expect(getElement('.review')).toBeInTheDocument());
+    expect(queryElement('.home')).toBeNull();
   });
 
-  it('the window is titled "<folder> — Reviewer" while reviewing and "Reviewer" at home', async () => {
-    const { host } = renderApp(<Screen />, { http: start(ok(atHome())), desktop: {} });
-    await waitFor(() => expect(document.title).toBe('Reviewer'));
-    host.reviewerDropped?.('/books/1946');
-    await waitFor(() => expect(document.title).toBe('1946 — Reviewer'));
+  it('the window is titled by the folder while reviewing and by the app alone at home', async () => {
+    const { host } = renderApp(<Screen />, { http: start(ok(appState())), desktop: {} });
+    await waitFor(() => expect(document.title).toBe(APP_NAME));
+    host.reviewerDropped?.(FOLDER);
+    await waitFor(() => expect(document.title).toBe(`${OPENED.name ?? ''} — ${APP_NAME}`));
   });
 
   it('the window is small at home and large while reviewing', async () => {
     const setMode = vi.fn(async () => {});
 
     const { host } = renderApp(<Screen />, {
-      http: start(ok(atHome())), desktop: { set_mode: setMode },
+      http: start(ok(appState())), desktop: { set_mode: setMode },
     });
 
     await waitFor(() => expect(setMode).toHaveBeenLastCalledWith(WindowMode.Home));
-    host.reviewerDropped?.('/books/1946');
+    host.reviewerDropped?.(FOLDER);
     await waitFor(() => expect(setMode).toHaveBeenLastCalledWith(WindowMode.Review));
   });
 
@@ -74,8 +82,8 @@ describe('the app', () => {
       </>
     );
 
-    renderApp(ui, { http: start(ok(atHome({ language: 'uk' }))) });
-    expect(await screen.findByText('Тема')).toBeInTheDocument();
+    renderApp(ui, { http: start(ok(appState({ language: 'uk' }))) });
+    await waitFor(() => expect(getElement('.probe__said').textContent).toBe(UKRAINIAN.theme));
     await waitFor(() => expect(document.documentElement.lang).toBe('uk'));
   });
 
@@ -93,12 +101,12 @@ describe('the app', () => {
   });
 
   it('the page is in the theme of the settings', async () => {
-    renderApp(<Screen />, { http: start(ok(atHome({ theme: Theme.Dark }))) });
+    renderApp(<Screen />, { http: start(ok(appState({ theme: Theme.Dark }))) });
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('dark'));
   });
 
   it('the system theme is written on the page as system, for the styles to follow the OS', async () => {
-    renderApp(<Screen />, { http: start(ok(atHome({ theme: Theme.System }))) });
+    renderApp(<Screen />, { http: start(ok(appState({ theme: Theme.System }))) });
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe('system'));
   });
 });

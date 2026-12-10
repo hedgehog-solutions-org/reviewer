@@ -1,5 +1,5 @@
 import {
-  act, fireEvent, render, screen,
+  act, fireEvent, render,
 } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
 import {
@@ -9,12 +9,20 @@ import Dialog from '@components/dialog';
 import { tip } from '@components/tooltip/tip';
 import { SHOW_TIP_MS, TOOLTIP_ID } from '@components/tooltip/tip-triggers';
 import {
-  TipBar as Bar, TipPage as Page, button, byKeys, drawnUnlessHidden, hover, pass, shown, tooltip,
+  PULL_TIP, PUSH_TIP, TipBar as Bar, TipPage as Page, button, byKeys, drawnUnlessHidden, hover,
+  pass, shown, tooltip,
 } from '../../support/tip-layer';
+import { getElement, queryElement } from '../../support/elements';
+
+const OFFLINE_TIP = 'No network connection';
+const DETAILS_TIP = 'Open the details';
+const SETTINGS_TIP = 'Theme and language';
+const CLOSE_SETTINGS_TIP = 'Close the settings';
+const CHECKED_TIP = 'This record is checked against the scan';
 
 const flushWatch = () => act(async () => {});
 
-describe('what shows a tip and what takes it away', () => {
+describe('TipTriggers', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     drawnUnlessHidden();
@@ -26,12 +34,12 @@ describe('what shows a tip and what takes it away', () => {
     const Offline = ({ hidden, barHidden = false }: { hidden: boolean; barHidden?: boolean }) => (
       <Page>
         <div className="bar" hidden={barHidden}>
-          <span className="offline" hidden={hidden} {...tip('No network connection')}>Offline</span>
+          <span className="probe__offline" hidden={hidden} {...tip(OFFLINE_TIP)}>Offline</span>
         </div>
       </Page>
     );
 
-    const offline = () => document.querySelector('.offline')!;
+    const offline = () => getElement('.probe__offline');
 
     it('hidden during the delay, shows no tip at all', () => {
       const { rerender } = render(<Offline hidden={false} />);
@@ -45,7 +53,7 @@ describe('what shows a tip and what takes it away', () => {
     it('hidden while its tip shows, with the same words, takes the tip away', async () => {
       const { rerender } = render(<Offline hidden={false} />);
       shown(offline());
-      expect(tooltip()).toHaveTextContent('No network connection');
+      expect(tooltip()).toHaveTextContent(OFFLINE_TIP);
       rerender(<Offline hidden />);
       await flushWatch();
       expect(tooltip()).toBeNull();
@@ -63,30 +71,30 @@ describe('what shows a tip and what takes it away', () => {
   describe('keys', () => {
     it('a key typed takes a hover tip away, and it does not come back while the pointer stays', () => {
       render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       fireEvent.keyDown(document.body, { key: 'a' });
       expect(tooltip()).toBeNull();
-      fireEvent.pointerOver(button('Pull'));
+      fireEvent.pointerOver(button('pull'));
       pass(SHOW_TIP_MS);
       expect(tooltip()).toBeNull();
     });
 
     it.each([['Shift'], ['Meta'], ['Tab']])('%s alone leaves the tip', (key) => {
       render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       fireEvent.keyDown(document.body, { key });
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
     });
 
     it('keys of a composition are not heard: its Escape is the composition\'s own', () => {
       render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       const escape = new KeyboardEvent('keydown', { key: 'Escape', isComposing: true, bubbles: true });
       document.body.dispatchEvent(escape);
       expect(escape.defaultPrevented).toBe(false);
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
       fireEvent.keyDown(document.body, { key: 'Escape', keyCode: 229 });
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
     });
 
     it('Escape while a field elsewhere is typed in takes the tip away and reaches the field', () => {
@@ -94,14 +102,14 @@ describe('what shows a tip and what takes it away', () => {
 
       render(
         <Page>
-          <input aria-label="Name" onKeyDown={(event) => heard(event.defaultPrevented)} />
-          <button type="button" {...tip('Send your changes')}>Push</button>
+          <input className="probe__name" onKeyDown={(event) => heard(event.defaultPrevented)} />
+          <button type="button" className="tip-bar__push" {...tip(PUSH_TIP)}>Push</button>
         </Page>,
       );
 
-      act(() => screen.getByRole('textbox').focus());
-      shown(button('Push'));
-      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+      act(() => getElement('.probe__name').focus());
+      shown(button('push'));
+      fireEvent.keyDown(getElement('.probe__name'), { key: 'Escape' });
       expect(tooltip()).toBeNull();
       expect(heard).toHaveBeenCalledWith(false);
     });
@@ -112,15 +120,15 @@ describe('what shows a tip and what takes it away', () => {
       render(
         <Page>
           <Dialog title="Details" onCancel={onCancel}>
-            <input aria-label="Title" />
-            <button type="button" {...tip('Open the details')}>Details</button>
+            <input className="probe__title" />
+            <button type="button" className="tip-bar__open-details" {...tip(DETAILS_TIP)}>Details</button>
           </Dialog>
         </Page>,
       );
 
-      act(() => screen.getByRole('textbox').focus());
-      shown(button('Details'));
-      fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Escape' });
+      act(() => getElement('.probe__title').focus());
+      shown(button('open-details'));
+      fireEvent.keyDown(getElement('.probe__title'), { key: 'Escape' });
       expect(tooltip()).toBeNull();
       expect(onCancel).toHaveBeenCalledOnce();
     });
@@ -131,13 +139,13 @@ describe('what shows a tip and what takes it away', () => {
       render(
         <Page>
           <Dialog title="Push" onCancel={onCancel}>
-            <button type="button" {...tip('Send your changes')}>Push</button>
+            <button type="button" className="tip-bar__push" {...tip(PUSH_TIP)}>Push</button>
           </Dialog>
         </Page>,
       );
 
-      byKeys(button('Push'));
-      fireEvent.keyDown(button('Push'), { key: 'Escape' });
+      byKeys(button('push'));
+      fireEvent.keyDown(button('push'), { key: 'Escape' });
       expect(tooltip()).toBeNull();
       expect(onCancel).not.toHaveBeenCalled();
     });
@@ -149,12 +157,17 @@ describe('what shows a tip and what takes it away', () => {
 
       return (
         <Page>
-          <button type="button" {...tip('Theme and language')} onKeyUp={() => setOpen(true)}>
+          <button
+            type="button"
+            className="tip-bar__settings"
+            {...tip(SETTINGS_TIP)}
+            onKeyUp={() => setOpen(true)}
+          >
             Settings
           </button>
           {open && (
             <Dialog title="Settings" onCancel={() => setOpen(false)}>
-              <button type="button" {...tip('Close the settings')}>Done</button>
+              <button type="button" {...tip(CLOSE_SETTINGS_TIP)}>Done</button>
             </Dialog>
           )}
         </Page>
@@ -163,11 +176,12 @@ describe('what shows a tip and what takes it away', () => {
 
     it('opened after a tip showed takes the tip away, and Escape is then the dialog\'s', () => {
       render(<Opener />);
-      shown(button('Settings'));
-      fireEvent.keyUp(button('Settings'));
+      shown(button('settings'));
+      fireEvent.keyUp(button('settings'));
+      expect(queryElement('.dialog')).not.toBeNull();
       expect(tooltip()).toBeNull();
       fireEvent.keyDown(document.body, { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('keeps the tip of the button inside it that the keys brought the focus to', () => {
@@ -177,7 +191,7 @@ describe('what shows a tip and what takes it away', () => {
             <Dialog title="Settings" onCancel={vi.fn()}>
               <button
                 type="button"
-                {...tip('Close the settings')}
+                {...tip(CLOSE_SETTINGS_TIP)}
                 ref={(element) => element?.focus()}
               >
                 Done
@@ -190,17 +204,17 @@ describe('what shows a tip and what takes it away', () => {
       const { rerender } = render(<Focused open={false} />);
       fireEvent.keyDown(document.body, { key: 'Tab' });
       rerender(<Focused open />);
-      expect(tooltip()).toHaveTextContent('Close the settings');
+      expect(tooltip()).toHaveTextContent(CLOSE_SETTINGS_TIP);
     });
   });
 
   it('a tip the keys brought stays while the pointer passes elsewhere, and goes with the focus', () => {
     render(<Bar />);
-    byKeys(button('Push'));
+    byKeys(button('push'));
     hover(document.body);
     pass(SHOW_TIP_MS);
-    expect(tooltip()).toHaveTextContent('Send your changes');
-    act(() => button('Push').blur());
+    expect(tooltip()).toHaveTextContent(PUSH_TIP);
+    act(() => button('push').blur());
     expect(tooltip()).toBeNull();
   });
 
@@ -215,7 +229,7 @@ describe('what shows a tip and what takes it away', () => {
     const Scrolled = () => (
       <Page>
         <main>
-          <button type="button" {...tip('Send your changes')}>Push</button>
+          <button type="button" className="tip-bar__push" {...tip(PUSH_TIP)}>Push</button>
         </main>
       </Page>
     );
@@ -229,17 +243,17 @@ describe('what shows a tip and what takes it away', () => {
       let top = 900;
       rectsOf(() => top);
       render(<Scrolled />);
-      byKeys(button('Push'));
+      byKeys(button('push'));
       top = 300;
       fireEvent.scroll(document.querySelector('main')!);
-      expect(tooltip()).toHaveTextContent('Send your changes');
+      expect(tooltip()).toHaveTextContent(PUSH_TIP);
       expect(tooltip()).toHaveStyle({ top: '326px' });
     });
 
     it('takes a hover tip away', () => {
       rectsOf(() => 300);
       render(<Scrolled />);
-      shown(button('Push'));
+      shown(button('push'));
       fireEvent.scroll(document.querySelector('main')!);
       expect(tooltip()).toBeNull();
     });
@@ -248,16 +262,16 @@ describe('what shows a tip and what takes it away', () => {
   it('describes the focus inside a trigger, a tick inside its label, not the label', () => {
     render(
       <Page>
-        <label className="done" htmlFor="tick" {...tip('This record is checked against the scan')}>
-          <input id="tick" type="checkbox" />
+        <label className="probe__done" htmlFor="tick" {...tip(CHECKED_TIP)}>
+          <input id="tick" className="probe__tick" type="checkbox" />
           Done
         </label>
       </Page>,
     );
 
-    const tick = screen.getByRole('checkbox', { name: 'Done' });
+    const tick = getElement('.probe__tick');
     byKeys(tick);
-    expect(tick).toHaveAccessibleDescription('This record is checked against the scan');
-    expect(document.querySelector('.done')).not.toHaveAttribute('aria-describedby');
+    expect(tick).toHaveAccessibleDescription(CHECKED_TIP);
+    expect(getElement('.probe__done')).not.toHaveAttribute('aria-describedby');
   });
 });

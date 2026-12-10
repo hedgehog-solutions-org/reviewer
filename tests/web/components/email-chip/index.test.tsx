@@ -1,19 +1,27 @@
-import { fireEvent, screen } from '@testing-library/preact';
+import { fireEvent } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import EmailChip from '@components/email-chip';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import renderApp from '../../support/render-app';
-import { tipOf } from '../../support/tips';
+import tipOf from '../../support/tips';
+import { t } from '../../support/words';
+import { getElement } from '../../support/elements';
 
 const LONG = 'someone.with.a.long.name@example.org';
+const LONG_SHORTENED = 'someone.wit…@example.org';
+const SHORT = 'o@example.org';
+const SPOKEN = 'Ivan (o@example.org)';
+const MARKUP = '<b>x</b>@e.org';
 
 const withClipboard = (writeText: (text: string) => Promise<void>) => {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
 };
 
-describe('EmailChip', () => {
+const chip = () => getElement('.email-chip');
+
+describe('<EmailChip>', () => {
   beforeEach(() => vi.useFakeTimers());
 
   afterEach(() => {
@@ -21,76 +29,68 @@ describe('EmailChip', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 
-  it('shows the address shortened as text and the whole address as its tip', () => {
-    renderApp(<EmailChip email={LONG} />, { state: atHome() });
-    const chip = screen.getByRole('button', { name: 'someone.wit…@example.org' });
-    expect(tipOf(chip)).toBe(LONG);
-    expect(chip).toHaveAttribute('type', 'button');
+  it('a click copies the whole address of the shortened chip, and its tip says Copied for a moment', async () => {
+    const writeText = vi.fn(async () => {});
+    renderApp(<EmailChip email={LONG} />, { state: appState() });
+    withClipboard(writeText);
+    expect(chip().textContent).toBe(LONG_SHORTENED);
+    expect(tipOf(chip())).toBe(LONG);
+    expect(chip()).toHaveAttribute('type', 'button');
+    fireEvent.click(chip());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(writeText).toHaveBeenCalledWith(LONG);
+    expect(tipOf(chip())).toBe(t('lineCopied'));
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(tipOf(chip())).toBe(t('lineCopied'));
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tipOf(chip())).toBe(LONG);
   });
 
   it('keeps a short address whole', () => {
-    renderApp(<EmailChip email="o@example.org" />, { state: atHome() });
-    expect(screen.getByRole('button', { name: 'o@example.org' })).toBeInTheDocument();
+    renderApp(<EmailChip email={SHORT} />, { state: appState() });
+    expect(chip().textContent).toBe(SHORT);
   });
 
-  it('wears the class it is given', () => {
-    renderApp(<EmailChip email="o@example.org" className="browse__hit-email" />, { state: atHome() });
-    expect(screen.getByRole('button')).toHaveClass('browse__hit-email');
-  });
+  it('wears the class, is spoken as the words, and takes the place in the Tab order it is given', () => {
+    renderApp(
+      <EmailChip email={SHORT} className="browse__hit-email" label={SPOKEN} tabIndex={-1} />,
+      { state: appState() },
+    );
 
-  it('is spoken as the words it is given', () => {
-    renderApp(<EmailChip email="o@example.org" label="Ivan (o@example.org)" />, { state: atHome() });
-    expect(screen.getByRole('button', { name: 'Ivan (o@example.org)' })).toHaveTextContent('o@example.org');
-  });
-
-  it('can be left out of the Tab order', () => {
-    renderApp(<EmailChip email="o@example.org" tabIndex={-1} />, { state: atHome() });
-    expect(screen.getByRole('button')).toHaveAttribute('tabindex', '-1');
+    expect(chip()).toHaveClass('browse__hit-email');
+    expect(chip()).toHaveAccessibleName(SPOKEN);
+    expect(chip().textContent).toBe(SHORT);
+    expect(chip()).toHaveAttribute('tabindex', '-1');
   });
 
   it('shows an address as text, never as markup', () => {
-    renderApp(<EmailChip email="<b>x</b>@e.org" />, { state: atHome() });
-    expect(screen.getByRole('button').querySelector('b')).toBeNull();
-  });
-
-  it('a click copies the whole address and says Copied in the tip for a moment', async () => {
-    const writeText = vi.fn(async () => {});
-    renderApp(<EmailChip email={LONG} />, { state: atHome() });
-    withClipboard(writeText);
-    const chip = screen.getByRole('button');
-    fireEvent.click(chip);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(writeText).toHaveBeenCalledWith(LONG);
-    expect(tipOf(chip)).toBe('Copied');
-    await vi.advanceTimersByTimeAsync(1499);
-    expect(tipOf(chip)).toBe('Copied');
-    await vi.advanceTimersByTimeAsync(1);
-    expect(tipOf(chip)).toBe(LONG);
+    renderApp(<EmailChip email={MARKUP} />, { state: appState() });
+    expect(chip().querySelector('b')).toBeNull();
   });
 
   it('says nothing is copied when neither way of copying works', async () => {
-    renderApp(<EmailChip email={LONG} />, { state: atHome() });
+    renderApp(<EmailChip email={LONG} />, { state: appState() });
 
     withClipboard(async () => {
       throw new Error('refused');
     });
 
     document.execCommand = vi.fn(() => false);
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(chip());
     await vi.advanceTimersByTimeAsync(0);
-    expect(tipOf(screen.getByRole('button'))).toBe(LONG);
+    expect(tipOf(chip())).toBe(LONG);
     delete (document as { execCommand?: unknown }).execCommand;
   });
 
   it('a copy that finishes after the chip has gone changes nothing', async () => {
     let finish: () => void = () => {};
-    const view = renderApp(<EmailChip email={LONG} />, { state: atHome() });
+    const view = renderApp(<EmailChip email={LONG} />, { state: appState() });
 
     withClipboard(() => new Promise<void>((resolve) => {
       finish = resolve;
     }));
 
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(chip());
     view.unmount();
     finish();
     await vi.advanceTimersByTimeAsync(2000);

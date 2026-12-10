@@ -1,7 +1,7 @@
 import Theme from '@domain/app';
 import type { AppState } from '@typings/app';
 
-export const atHome = (more: Partial<AppState> = {}): AppState => ({
+export const appState = (more: Partial<AppState> = {}): AppState => ({
   folder: null,
   name: null,
   position: null,
@@ -15,7 +15,7 @@ export const atHome = (more: Partial<AppState> = {}): AppState => ({
   ...more,
 });
 
-export const reviewing = (more: Partial<AppState> = {}): AppState => atHome({
+export const reviewingAppState = (more: Partial<AppState> = {}): AppState => appState({
   folder: '/books/1946',
   name: '1946',
   recent: [{ path: '/books/1946', name: '1946', exists: true }],

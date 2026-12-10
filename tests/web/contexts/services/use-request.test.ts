@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import AppApi from '@api/app';
 import useRequest from '@contexts/services/use-request';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { type Route, ok } from '../../support/fake-http';
 
@@ -36,8 +36,8 @@ describe('useRequest', () => {
     const request = stateRequest(() => answer.promise);
     const run = request.current.run();
     await waitFor(() => expect(request.current.loading).toBe(true));
-    answer.resolve(ok(atHome()));
-    expect((await run)?.data).toEqual(atHome());
+    answer.resolve(ok(appState()));
+    expect((await run)?.data).toEqual(appState());
     await waitFor(() => expect(request.current.loading).toBe(false));
   });
 
@@ -53,10 +53,10 @@ describe('useRequest', () => {
 
     const first = request.current.run();
     const second = request.current.run();
-    answers[0]!.resolve(ok(atHome({ name: 'first' })));
+    answers[0]!.resolve(ok(appState({ name: 'first' })));
     expect((await first)?.data.name).toBe('first');
     expect(request.current.loading).toBe(true);
-    answers[1]!.resolve(ok(atHome({ name: 'second' })));
+    answers[1]!.resolve(ok(appState({ name: 'second' })));
     expect((await second)?.data.name).toBe('second');
     await waitFor(() => expect(request.current.loading).toBe(false));
   });

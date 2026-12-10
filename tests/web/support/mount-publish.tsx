@@ -1,11 +1,13 @@
-import { act, fireEvent, screen } from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
+import { expect } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { DetailsProvider, useDetails } from '@contexts/details';
 import { PublishProvider } from '@contexts/publish';
 import { SyncProvider, useSync } from '@contexts/sync';
 import type { BookSummary, Repository } from '@typings/repository';
 import { details } from './book-details';
+import { getElement } from './elements';
 import { type Route, ok } from './fake-http';
 import mountReview from './mount-review';
 import { LOCAL, linked } from './sync-views';
@@ -40,17 +42,20 @@ export const candidate = (id: string): BookSummary => ({
   updatedAt: '',
 });
 
+const SYNC_HERE = 'sync: here';
+const DETAILS_READY = 'details: ready';
+
 const Starter = () => {
   const { publish, view } = useSync();
   const { form, save, cancel } = useDetails();
 
   return (
     <div>
-      <p>{`sync: ${view ? 'here' : '-'}`}</p>
-      <p>{`details: ${form?.ready ? 'ready' : '-'}`}</p>
-      <button type="button" onClick={publish}>start publishing</button>
-      <button type="button" onClick={save}>continue details</button>
-      <button type="button" onClick={cancel}>turn details down</button>
+      <p className="publish-probe__sync">{`sync: ${view ? 'here' : '-'}`}</p>
+      <p className="publish-probe__details">{`details: ${form?.ready ? 'ready' : '-'}`}</p>
+      <button type="button" className="publish-probe__start" onClick={publish}>start publishing</button>
+      <button type="button" className="publish-probe__continue" onClick={save}>continue details</button>
+      <button type="button" className="publish-probe__turn-down" onClick={cancel}>turn details down</button>
     </div>
   );
 };
@@ -82,19 +87,19 @@ export const mountPublish = async (ui: ComponentChildren, options: PublishMount 
     },
   );
 
-  await screen.findByText('sync: here');
+  await waitFor(() => expect(getElement('.publish-probe__sync').textContent).toBe(SYNC_HERE));
 
   return mounted;
 };
 
 export const startPublishing = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'start publishing' }));
-  await screen.findByText('details: ready');
+  fireEvent.click(getElement('.publish-probe__start'));
+  await waitFor(() => expect(getElement('.publish-probe__details').textContent).toBe(DETAILS_READY));
 };
 
 export const passDetails = async () => {
   await startPublishing();
-  fireEvent.click(screen.getByRole('button', { name: 'continue details' }));
+  fireEvent.click(getElement('.publish-probe__continue'));
   await act(async () => {});
 };
 

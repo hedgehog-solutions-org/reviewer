@@ -36,7 +36,7 @@ export const ReviewProbe = ({ bookLeave }: ProbeProps) => {
       <p>{`entering: ${review.entering ? 'yes' : 'no'}`}</p>
       <p>{`listed: ${review.listed ? 'yes' : 'no'}`}</p>
       <p>{`books: ${listedBooks.join(', ')}`}</p>
-      <p>{`book: ${review.bookId || '-'} at ${review.bookIndex}`}</p>
+      <p className="review-probe__book">{`book: ${review.bookId || '-'} at ${review.bookIndex}`}</p>
       <p>{`title: ${review.entry?.title ?? '-'}`}</p>
       <p>{`record: ${review.record?.id ?? '-'}`}</p>
       <p>{`scan: ${review.scanIndex}`}</p>
@@ -91,4 +91,6 @@ export const ReviewProviders = ({ children }: { children: ComponentChildren }) =
   <NoticeProvider><ReviewProvider>{children}</ReviewProvider></NoticeProvider>
 );
 
+// WHY: a probe's button, the test's own and named by it, not a word of the page: found by its name.
+// eslint-disable-next-line reviewer/no-ui-wording
 export const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));

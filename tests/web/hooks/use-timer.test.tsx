@@ -6,7 +6,7 @@ import {
 
 import { useTimer } from '@hooks/use-timer';
 
-describe('useTimer', () => {
+describe('useTimer()', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

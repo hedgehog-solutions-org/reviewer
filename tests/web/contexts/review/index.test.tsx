@@ -8,7 +8,7 @@ import type { RawAnswer } from '@api/answer';
 import type { Place } from '@typings/app';
 import Dialog from '@components/dialog';
 import { useReview } from '@contexts/review';
-import { atHome, reviewing } from '../../support/app-state';
+import { appState, reviewingAppState } from '../../support/app-state';
 import {
   entry, onePart, payload, twoParts,
 } from '../../support/books';
@@ -36,7 +36,7 @@ const mount = (
   const http = fakeHttp({ ...BOOKS, ...routes });
   const ui = <ReviewProviders><ReviewProbe bookLeave={bookLeave} /></ReviewProviders>;
 
-  return { http, ...renderApp(ui, { http, state: reviewing({ position }) }) };
+  return { http, ...renderApp(ui, { http, state: reviewingAppState({ position }) }) };
 };
 
 const asked = (http: { calls: readonly { method: string; path: string }[] }) => (
@@ -490,7 +490,7 @@ describe('the review context', () => {
   });
 
   describe('leaving', () => {
-    const backRoutes = { 'PUT /api/position': ok({}), 'POST /api/close': ok(atHome()) };
+    const backRoutes = { 'PUT /api/position': ok({}), 'POST /api/close': ok(appState()) };
 
     it('going back to the folders sends the position before the folder is closed', async () => {
       const { http } = mount(backRoutes);
@@ -539,7 +539,7 @@ describe('the review context', () => {
         </ReviewProviders>
       );
 
-      renderApp(ui, { http, state: reviewing() });
+      renderApp(ui, { http, state: reviewingAppState() });
       await screen.findByText('book: a at 0');
       press('back');
       expect(await screen.findByText('page: home')).toBeInTheDocument();
@@ -563,7 +563,7 @@ describe('the review context', () => {
       });
 
       const { host } = renderApp(<ReviewProviders><ReviewProbe /></ReviewProviders>, {
-        http, state: reviewing(), desktop: { close_now: closeNow },
+        http, state: reviewingAppState(), desktop: { close_now: closeNow },
       });
 
       await screen.findByText('book: a at 0');
@@ -588,7 +588,7 @@ describe('the review context', () => {
         return shown ? page : null;
       };
 
-      const { host } = renderApp(<Shown />, { http: fakeHttp(BOOKS), state: reviewing() });
+      const { host } = renderApp(<Shown />, { http: fakeHttp(BOOKS), state: reviewingAppState() });
       await screen.findByText('book: a at 0');
       press('guard');
       const drawNow = setupRerender();
@@ -618,7 +618,7 @@ describe('the review context', () => {
           <ReviewProbe />
           <Address />
         </ReviewProviders>,
-        { http: fakeHttp(BOOKS), state: reviewing() },
+        { http: fakeHttp(BOOKS), state: reviewingAppState() },
       );
 
       await screen.findByText('book: a at 0');

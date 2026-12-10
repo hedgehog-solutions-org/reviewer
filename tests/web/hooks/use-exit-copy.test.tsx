@@ -6,6 +6,9 @@ import {
 import useExitCopy, { leaveExitCopy } from '@hooks/use-exit-copy';
 import runningAnimations, { type RunningAnimations } from '../support/running-animations';
 
+const TYPED = 'Bohdan';
+const CHOSEN = 'Dark';
+
 const Pane = () => {
   const ref = useRef<HTMLDivElement>(null);
   useExitCopy(ref);
@@ -18,7 +21,7 @@ const Pane = () => {
       </label>
       <select aria-label="Theme">
         <option>Light</option>
-        <option>Dark</option>
+        <option>{CHOSEN}</option>
       </select>
       <input type="radio" name="pane-theme" aria-label="Light" defaultChecked />
       <div className="pane__scroll">long</div>
@@ -30,7 +33,7 @@ const Frame = ({ shown }: { shown: boolean }) => <div className="frame">{shown &
 
 const copies = () => [...document.querySelectorAll<HTMLElement>('[data-closing]')];
 
-describe('useExitCopy', () => {
+describe('useExitCopy()', () => {
   let animations: RunningAnimations | null = null;
 
   afterEach(() => {
@@ -103,13 +106,13 @@ describe('useExitCopy', () => {
   it('the copy looks as what closed did: what was typed, chosen and scrolled to', () => {
     animations = runningAnimations();
     const { container, unmount } = render(<Pane />);
-    container.querySelector('input')!.value = 'Bohdan';
+    container.querySelector('input')!.value = TYPED;
     container.querySelector('select')!.selectedIndex = 1;
     container.querySelector('.pane__scroll')!.scrollTop = 120;
     unmount();
     const [copy] = copies();
-    expect(copy?.querySelector('input')?.value).toBe('Bohdan');
-    expect(copy?.querySelector('select')?.value).toBe('Dark');
+    expect(copy?.querySelector('input')?.value).toBe(TYPED);
+    expect(copy?.querySelector('select')?.value).toBe(CHOSEN);
     expect(copy?.querySelector('.pane__scroll')?.scrollTop).toBe(120);
   });
 

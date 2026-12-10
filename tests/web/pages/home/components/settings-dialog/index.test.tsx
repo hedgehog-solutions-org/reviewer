@@ -5,7 +5,7 @@ import {
 import Theme from '@domain/app';
 import type { AppState } from '@typings/app';
 import { Screen } from '@app';
-import { atHome } from '../../../../support/app-state';
+import { appState } from '../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 
@@ -15,10 +15,10 @@ const SAVE = 'PUT /api/settings';
 const show = (language = 'en') => {
   const http = fakeHttp({
     [LIST]: ok({ repositories: [] }),
-    [SAVE]: (body) => ok(atHome({ theme: Theme.Dark, ...body as Partial<AppState> })),
+    [SAVE]: (body) => ok(appState({ theme: Theme.Dark, ...body as Partial<AppState> })),
   });
 
-  const view = renderApp(<Screen />, { http, state: atHome({ theme: Theme.Dark }), language });
+  const view = renderApp(<Screen />, { http, state: appState({ theme: Theme.Dark }), language });
 
   return { ...view, http };
 };
@@ -111,7 +111,7 @@ describe('the settings dialog', () => {
       [LIST]: ok({ repositories: [] }), [SAVE]: { status: 422, payload: { error: 'No' } },
     });
 
-    const { user } = renderApp(<Screen />, { http, state: atHome() });
+    const { user } = renderApp(<Screen />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.selectOptions(screen.getByLabelText('Theme'), 'Dark');
     await waitFor(() => expect(saved(http)).toHaveLength(1));
@@ -121,7 +121,7 @@ describe('the settings dialog', () => {
 
   it('keeps a chosen language applied when the server does not answer the save', async () => {
     const http = fakeHttp({ [LIST]: ok({ repositories: [] }), [SAVE]: new Error('down') });
-    const { user } = renderApp(<Screen />, { http, state: atHome() });
+    const { user } = renderApp(<Screen />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'Settings' }));
     await user.selectOptions(screen.getByLabelText('Interface language'), 'Українська');
     await waitFor(() => expect(saved(http)).toHaveLength(1));

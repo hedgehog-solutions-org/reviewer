@@ -6,7 +6,7 @@ import type { RawAnswer } from '@api/answer';
 import { Screen } from '@app';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
-import { atHome } from '../../../../support/app-state';
+import { appState } from '../../../../support/app-state';
 import deferred from '../../../../support/deferred';
 import fakeHttp, { ok, type Route } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
@@ -33,7 +33,7 @@ const refused = (error: string, status = 422): RawAnswer => ({ status, payload: 
 
 const open = async (routes: Record<string, Route> = {}) => {
   const http = fakeHttp({ [LIST]: list(BUILT_IN, OTHER), ...routes });
-  const view = renderApp(<Screen />, { http, state: atHome() });
+  const view = renderApp(<Screen />, { http, state: appState() });
   await view.user.click(screen.getByRole('button', { name: 'Settings' }));
 
   return { ...view, http };
@@ -55,7 +55,9 @@ describe('the repositories in the settings', () => {
     it('says it is loading, over the shape of its rows, until the list has come, and offers no adding until then', async () => {
       const held = deferred<RawAnswer>();
       await open({ [LIST]: () => held.promise });
+
       const status = within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('status');
+
       expect(status).toHaveTextContent('Loading…');
       expect(status).toHaveClass('skeleton', 'repositories__skeleton');
       expect(document.body.querySelector('.repositories__list')).toHaveAttribute('aria-busy', 'true');

@@ -2,7 +2,7 @@ import { act, screen } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
-import { reviewing } from '../../support/app-state';
+import { reviewingAppState } from '../../support/app-state';
 import { entry, payload, twoParts } from '../../support/books';
 import fakeHttp, { type Route, ok } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
@@ -16,7 +16,10 @@ const mount = (position: Route = ok({})) => {
     'PUT /api/position': position,
   });
 
-  renderApp(<ReviewProviders><ReviewProbe /></ReviewProviders>, { http, state: reviewing() });
+  renderApp(
+    <ReviewProviders><ReviewProbe /></ReviewProviders>,
+    { http, state: reviewingAppState() },
+  );
 
   return http;
 };

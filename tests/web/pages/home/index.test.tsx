@@ -6,73 +6,84 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import HomePage from '@pages/home';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
-import { getByTip, tipOf } from '../../support/tips';
+import tipOf from '../../support/tips';
+import { allElements } from '../../support/elements';
 
 const FOLDERS = [
   { path: '/books/1946', name: '1946', exists: true },
   { path: '/books/1947', name: '1947', exists: false },
 ];
 
-const home = (more = {}) => atHome({ recent: FOLDERS, ...more });
+const appStateWithRecent = (more = {}) => appState({ recent: FOLDERS, ...more });
 const homeElement = (container: Element) => container.querySelector('.home')!;
+const recentOpen = (index: number) => allElements('.recent__open')[index]!;
 
 describe('the home page', () => {
   afterEach(() => vi.restoreAllMocks());
 
   describe('the recent folders', () => {
     it('hides the sidebar when there are no recent folders', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       expect(container.querySelector('.recent')).toHaveAttribute('hidden');
     });
 
     it('shows the sidebar when there are recent folders', () => {
-      const { container } = renderApp(<HomePage />, { state: home() });
+      const { container } = renderApp(<HomePage />, { state: appStateWithRecent() });
       expect(container.querySelector('.recent')).not.toHaveAttribute('hidden');
     });
 
     it('marks a folder that no longer exists and cannot open it', () => {
-      const { container } = renderApp(<HomePage />, { state: home() });
-      const missing = getByTip('This folder no longer exists');
+      const { container } = renderApp(<HomePage />, { state: appStateWithRecent() });
+      const missing = recentOpen(1);
+
+      expect(tipOf(missing)).toBe('This folder no longer exists');
       expect(missing).toBeDisabled();
       expect(missing.closest('li')).toHaveClass('recent__item--missing');
       expect(container.querySelectorAll('.recent__item--missing')).toHaveLength(1);
     });
 
     it('an existing folder has its path as its tip', () => {
-      renderApp(<HomePage />, { state: home() });
-      expect(getByTip('/books/1946')).toBeEnabled();
+      renderApp(<HomePage />, { state: appStateWithRecent() });
+      expect(tipOf(recentOpen(0))).toBe('/books/1946');
+      expect(recentOpen(0)).toBeEnabled();
     });
 
     it('opens a recent folder when it is clicked', async () => {
-      const http = fakeHttp({ 'POST /api/open': ok(atHome({ folder: '/books/1946' })) });
-      const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(getByTip('/books/1946'));
+      const http = fakeHttp({ 'POST /api/open': ok(appState({ folder: '/books/1946' })) });
+
+      const { user } = renderApp(<HomePage />, { state: appStateWithRecent(), http });
+      await user.click(recentOpen(0));
+
       expect(http.calls).toContainEqual(expect.objectContaining({ path: '/api/open' }));
       expect(http.calls[0]?.body).toEqual({ path: '/books/1946' });
     });
 
     it('lists recent folders in the order the server gives', () => {
-      const { container } = renderApp(<HomePage />, { state: home() });
+      const { container } = renderApp(<HomePage />, { state: appStateWithRecent() });
       const names = [...container.querySelectorAll('.recent__name')].map((n) => n.textContent);
+
       expect(names).toEqual(['1946', '1947']);
     });
 
     it('shows each folder\'s name with its path, the path read left to right', () => {
-      const { container } = renderApp(<HomePage />, { state: home() });
+      const { container } = renderApp(<HomePage />, { state: appStateWithRecent() });
       const item = container.querySelector('.recent__item')!;
+
       expect(item.querySelector('.recent__name')).toHaveTextContent('1946');
       expect(item.querySelector('.recent__path')?.textContent).toBe('\u200e/books/1946');
     });
 
     it('removes a folder from the list without touching the folder', async () => {
-      const fresh = atHome({ recent: [FOLDERS[1]!] });
+      const fresh = appState({ recent: [FOLDERS[1]!] });
       const http = fakeHttp({ 'DELETE /api/recent': ok(fresh) });
-      const { user } = renderApp(<HomePage />, { state: home(), http });
+      const { user } = renderApp(<HomePage />, { state: appStateWithRecent(), http });
+
       const forget = screen.getAllByRole('button', { name: /^Remove from this list/ })[0]!;
+
       expect(tipOf(forget)).toBe('Remove from this list (the folder itself is not touched)');
       await user.click(forget);
       await waitFor(() => expect(http.calls).toHaveLength(1));
@@ -89,10 +100,10 @@ describe('the home page', () => {
   describe('the Open folder… button', () => {
     it('picks a folder with the system dialog in the desktop window and opens it', async () => {
       const pick = vi.fn(async () => '/books/1950');
-      const http = fakeHttp({ 'POST /api/open': ok(atHome({ folder: '/books/1950' })) });
+      const http = fakeHttp({ 'POST /api/open': ok(appState({ folder: '/books/1950' })) });
 
       const { user } = renderApp(<HomePage />, {
-        state: atHome(), http, desktop: { pick_folder: pick },
+        state: appState(), http, desktop: { pick_folder: pick },
       });
 
       await user.click(screen.getByRole('button', { name: 'Open folder…' }));
@@ -104,7 +115,7 @@ describe('the home page', () => {
       const http = fakeHttp({});
 
       const { user } = renderApp(<HomePage />, {
-        state: atHome(), http, desktop: { pick_folder: async () => null },
+        state: appState(), http, desktop: { pick_folder: async () => null },
       });
 
       await user.click(screen.getByRole('button', { name: 'Open folder…' }));
@@ -112,14 +123,14 @@ describe('the home page', () => {
     });
 
     it('is disabled when the server says this is not the desktop window', () => {
-      renderApp(<HomePage />, { state: atHome({ desktop: false }), desktop: {} });
+      renderApp(<HomePage />, { state: appState({ desktop: false }), desktop: {} });
       const open = screen.getByRole('button', { name: 'Open folder…' });
       expect(open).toBeDisabled();
       expect(tipOf(open)).toBe('Available in the Reviewer app');
     });
 
     it('is offered when the server says this is the desktop window', () => {
-      renderApp(<HomePage />, { state: atHome({ desktop: true }) });
+      renderApp(<HomePage />, { state: appState({ desktop: true }) });
       const open = screen.getByRole('button', { name: 'Open folder…' });
       expect(open).toBeEnabled();
       expect(tipOf(open)).toBeNull();
@@ -127,7 +138,7 @@ describe('the home page', () => {
 
     it('does nothing when the window api is not there yet at the click', async () => {
       const http = fakeHttp({});
-      const { user } = renderApp(<HomePage />, { state: atHome({ desktop: true }), http });
+      const { user } = renderApp(<HomePage />, { state: appState({ desktop: true }), http });
       await user.click(screen.getByRole('button', { name: 'Open folder…' }));
       expect(http.calls).toEqual([]);
     });
@@ -137,7 +148,7 @@ describe('the home page', () => {
       const bug = new RangeError('a bug');
 
       const { user } = renderApp(<HomePage />, {
-        state: atHome(),
+        state: appState(),
         desktop: {
           pick_folder: async () => {
             throw bug;
@@ -151,31 +162,31 @@ describe('the home page', () => {
   });
 
   it('offers to find a book or a record', () => {
-    renderApp(<HomePage />, { state: atHome() });
+    renderApp(<HomePage />, { state: appState() });
     expect(screen.getByRole('button', { name: 'Find a book or a record…' })).toBeEnabled();
   });
 
   describe('the drop hint', () => {
     it('is shown when the server says this is the desktop window', () => {
-      renderApp(<HomePage />, { state: atHome({ desktop: true }) });
+      renderApp(<HomePage />, { state: appState({ desktop: true }) });
       expect(screen.getByText('or drop a folder here')).toBeInTheDocument();
     });
 
     it('is not shown when the server says this is not the desktop window', () => {
-      renderApp(<HomePage />, { state: atHome({ desktop: false }), desktop: {} });
+      renderApp(<HomePage />, { state: appState({ desktop: false }), desktop: {} });
       expect(screen.queryByText('or drop a folder here')).not.toBeInTheDocument();
     });
   });
 
   describe('a folder dragged over the window', () => {
     it('highlights the page while it is over the window', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       fireEvent.dragEnter(container.querySelector('.welcome__logo')!);
       expect(homeElement(container)).toHaveClass('home--dropping');
     });
 
     it('keeps the highlight while it crosses from one element to another', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       fireEvent.dragEnter(container.querySelector('.welcome__logo')!);
       fireEvent.dragEnter(container.querySelector('.welcome__name')!);
       fireEvent.dragLeave(container.querySelector('.welcome__logo')!);
@@ -183,7 +194,7 @@ describe('the home page', () => {
     });
 
     it('ends the highlight when it leaves the window', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       fireEvent.dragEnter(container.querySelector('.welcome__logo')!);
       fireEvent.dragLeave(container.querySelector('.welcome__logo')!);
       expect(homeElement(container)).not.toHaveClass('home--dropping');
@@ -192,11 +203,11 @@ describe('the home page', () => {
     it('ends the highlight when the desktop reports a drop, even one that is refused', async () => {
       const http = fakeHttp({
         'POST /api/open': { status: 404, payload: { error: 'gone' } },
-        'GET /api/state': ok(atHome()),
+        'GET /api/state': ok(appState()),
       });
 
       const { container, host } = renderApp(<HomePage />, {
-        state: atHome(), http, desktop: {},
+        state: appState(), http, desktop: {},
       });
 
       fireEvent.dragEnter(container.querySelector('.welcome__logo')!);
@@ -207,7 +218,7 @@ describe('the home page', () => {
     });
 
     it('ends the highlight when it is dropped', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       fireEvent.dragEnter(container.querySelector('.welcome__logo')!);
       fireEvent.dragEnter(container.querySelector('.welcome__name')!);
       fireEvent.drop(container.querySelector('.welcome__name')!);
@@ -217,54 +228,54 @@ describe('the home page', () => {
 
   describe('while a folder opens', () => {
     it('shows nothing about opening while no folder is opening', () => {
-      renderApp(<HomePage />, { state: home() });
+      renderApp(<HomePage />, { state: appStateWithRecent() });
       expect(screen.queryByText('Opening…')).not.toBeInTheDocument();
     });
 
     it('shows that it is opening until the server answers', async () => {
       const answer = deferred<RawAnswer>();
       const http = fakeHttp({ 'POST /api/open': () => answer.promise });
-      const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(getByTip('/books/1946'));
+      const { user } = renderApp(<HomePage />, { state: appStateWithRecent(), http });
+      await user.click(recentOpen(0));
       const opening = await screen.findByText('Opening…');
       expect(opening.closest('[role="status"]')).toHaveClass('welcome__busy');
       expect(opening.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
-      answer.resolve(ok(atHome({ folder: '/books/1946' })));
+      answer.resolve(ok(appState({ folder: '/books/1946' })));
       await waitFor(() => expect(screen.queryByText('Opening…')).not.toBeInTheDocument());
     });
 
     it('shows why the server refused', async () => {
       const http = fakeHttp({
         'POST /api/open': { status: 404, payload: { error: 'That folder no longer exists.' } },
-        'GET /api/state': ok(home()),
+        'GET /api/state': ok(appStateWithRecent()),
       });
 
-      const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(getByTip('/books/1946'));
+      const { user } = renderApp(<HomePage />, { state: appStateWithRecent(), http });
+      await user.click(recentOpen(0));
       expect(await screen.findByText('That folder no longer exists.')).toBeInTheDocument();
     });
 
     it('shows no error box when there is no error', () => {
-      const { container } = renderApp(<HomePage />, { state: atHome() });
+      const { container } = renderApp(<HomePage />, { state: appState() });
       expect(container.querySelector('.welcome__error')).toHaveAttribute('hidden');
     });
   });
 
   describe('the foot', () => {
     it('shows the version of the app and of the spec', () => {
-      renderApp(<HomePage />, { state: atHome() });
+      renderApp(<HomePage />, { state: appState() });
       expect(screen.getByText('Version 1.2.3 · spec 1.0')).toBeInTheDocument();
     });
 
     it('has the settings button with its tip', () => {
-      renderApp(<HomePage />, { state: atHome() });
+      renderApp(<HomePage />, { state: appState() });
 
       expect(tipOf(screen.getByRole('button', { name: 'Settings' })))
         .toBe('Theme, language and repositories');
     });
 
     it('speaks the language of the settings', () => {
-      renderApp(<HomePage />, { state: atHome({ language: 'uk' }) });
+      renderApp(<HomePage />, { state: appState({ language: 'uk' }) });
       expect(screen.getByText('Нещодавні')).toBeInTheDocument();
     });
   });

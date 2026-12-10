@@ -4,7 +4,7 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { RepositoriesProvider, useRepositories } from '@contexts/repositories';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok, type Route } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
@@ -70,7 +70,7 @@ const mount = async (routes: Record<string, Route>, language = 'en') => {
 
   const view = renderApp(
     <RepositoriesProvider><Probe /></RepositoriesProvider>,
-    { http, state: atHome(), language },
+    { http, state: appState(), language },
   );
 
   return { ...view, http };
@@ -233,7 +233,7 @@ describe('the repositories list', () => {
 
       const { user } = renderApp(
         <RepositoriesProvider><Builtin /></RepositoriesProvider>,
-        { http, state: atHome() },
+        { http, state: appState() },
       );
 
       await waitFor(() => expect(reads(http)).toBe(1));

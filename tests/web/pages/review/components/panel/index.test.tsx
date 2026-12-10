@@ -8,13 +8,14 @@ import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
 import { SyncProvider } from '@contexts/sync';
 import Panel from '@pages/review/components/panel';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import { entry, onePart, payload } from '../../../../support/books';
 import { registers } from '../../../../support/registers';
 import fakeHttp, { type Route, ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
-import { getByTip, queryByTip, tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
+import { getElement } from '../../../../support/elements';
 
 const WithIssues = ({ children }: { children: ComponentChildren }) => (
   <EditingProvider>
@@ -47,7 +48,7 @@ const mount = async (books: readonly BookEntry[] = BOOKS, more: Record<string, R
     </ReviewProviders>
   );
 
-  const rendered = renderApp(ui, { http, state: reviewing() });
+  const rendered = renderApp(ui, { http, state: reviewingAppState() });
   await screen.findByText('book: a at 0');
 
   return { http, ...rendered };
@@ -107,14 +108,17 @@ describe('the panel', () => {
   describe('the progress', () => {
     it('says how many records of the open book are done', async () => {
       await mount();
-      expect(getByTip('Records ticked as done in this book')).toHaveTextContent('0 / 3 done');
+      const progress = getElement('.panel__progress');
+      expect(tipOf(progress)).toBe('Records ticked as done in this book');
+      expect(progress).toHaveTextContent('0 / 3 done');
     });
 
     it('a book with every record done is shown complete', async () => {
       const { user } = await mount();
       await user.selectOptions(list(), 'c — Marriages (0/3 done, 0 issues)');
       await screen.findByText('book: c at 2');
-      const progress = getByTip('Records ticked as done in this book');
+      const progress = getElement('.panel__progress');
+      expect(tipOf(progress)).toBe('Records ticked as done in this book');
       expect(progress).toHaveTextContent('2 / 2 done');
       expect(progress).toHaveClass('panel__progress--complete');
     });
@@ -129,7 +133,7 @@ describe('the panel', () => {
         </ReviewProviders>
       );
 
-      const { container } = renderApp(ui, { http, state: reviewing() });
+      const { container } = renderApp(ui, { http, state: reviewingAppState() });
       await screen.findByText('listed: yes');
       expect(container.querySelector('.panel__progress')).not.toBeVisible();
     });
@@ -158,17 +162,18 @@ describe('the panel', () => {
 
     it('the marking buttons say what each does and its keys', async () => {
       await mount();
-      expect(getByTip(/^Mark the selected text as uncertain \((⌘|Ctrl\+)U\)$/)).toBeInTheDocument();
-      expect(getByTip(/^Mark the selected text as a guess .* \((⌘|Ctrl\+)G\)$/)).toBeInTheDocument();
-      expect(getByTip(/^Insert \[unreadable\] .* \((⌘|Ctrl\+)R\)$/)).toBeInTheDocument();
+      expect(tipOf(getElement('.panel__button--uncertain'))).toMatch(/^Mark the selected text as uncertain \((⌘|Ctrl\+)U\)$/);
+      expect(tipOf(getElement('.panel__button--guess'))).toMatch(/^Mark the selected text as a guess .* \((⌘|Ctrl\+)G\)$/);
+      expect(tipOf(getElement('.panel__button--unreadable'))).toMatch(/^Insert \[unreadable\] .* \((⌘|Ctrl\+)R\)$/);
     });
 
     it('dismiss and the marking buttons wait while no mark or text is chosen', async () => {
       await mount();
-      expect(getByTip('Dismiss: the reading is right (Ctrl+D)')).toBeDisabled();
-      expect(getByTip(/as uncertain/)).toBeDisabled();
-      expect(getByTip(/as a guess/)).toBeDisabled();
-      expect(getByTip(/Insert \[unreadable\]/)).toBeDisabled();
+      expect(tipOf(getElement('.panel__button--dismiss'))).toBe('Dismiss: the reading is right (Ctrl+D)');
+      expect(getElement('.panel__button--dismiss')).toBeDisabled();
+      expect(getElement('.panel__button--uncertain')).toBeDisabled();
+      expect(getElement('.panel__button--guess')).toBeDisabled();
+      expect(getElement('.panel__button--unreadable')).toBeDisabled();
     });
 
     it('next issue selects the record of the next issue, and dismiss can act on its mark', async () => {
@@ -176,7 +181,8 @@ describe('the panel', () => {
       await user.click(button(NEXT));
       await user.click(button(NEXT));
       expect(await screen.findByText('record: r2')).toBeInTheDocument();
-      expect(getByTip('Dismiss: the reading is right (Ctrl+D)')).toBeEnabled();
+      expect(tipOf(getElement('.panel__button--dismiss'))).toBe('Dismiss: the reading is right (Ctrl+D)');
+      expect(getElement('.panel__button--dismiss')).toBeEnabled();
     });
 
     it('previous issue from before the first goes round to the last issue', async () => {
@@ -189,8 +195,8 @@ describe('the panel', () => {
       const { user } = await mount();
       await user.click(button(PREVIOUS));
       await screen.findByText('record: r3');
-      expect(getByTip('Type the reading over it, or delete it')).toBeDisabled();
-      expect(queryByTip('Dismiss: the reading is right (Ctrl+D)')).toBeNull();
+      expect(tipOf(getElement('.panel__button--dismiss'))).toBe('Type the reading over it, or delete it');
+      expect(getElement('.panel__button--dismiss')).toBeDisabled();
     });
 
     it('pressing a panel button leaves the focus and the selection where they were', async () => {

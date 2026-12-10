@@ -8,10 +8,10 @@ import type { HitRow } from '@models/search/record-search-model';
 import RecordHitText from '@models/search/record-hit-text';
 import SearchFold from '@models/search/search-fold';
 import RecordHit from '@pages/home/components/browse-dialog/record-hit';
-import { atHome } from '../../../../support/app-state';
+import { appState } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
 import { hit } from '../../../../support/search-results';
-import { tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
 
 interface Options {
   words?: string;
@@ -47,7 +47,7 @@ const show = (given: Hit, options: Options = {}) => {
         onOpen={onOpen}
       />
     </ul>,
-    { state: atHome() },
+    { state: appState() },
   );
 
   return {

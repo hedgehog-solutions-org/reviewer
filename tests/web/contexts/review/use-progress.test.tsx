@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import type { RawAnswer } from '@api/answer';
-import { reviewing } from '../../support/app-state';
+import { reviewingAppState } from '../../support/app-state';
 import {
   entry, onePart, payload, twoParts,
 } from '../../support/books';
@@ -19,7 +19,11 @@ const mount = async (routes: Readonly<Record<string, Route>>) => {
     ...routes,
   });
 
-  renderApp(<ReviewProviders><ReviewProbe /></ReviewProviders>, { http, state: reviewing() });
+  renderApp(
+    <ReviewProviders><ReviewProbe /></ReviewProviders>,
+    { http, state: reviewingAppState() },
+  );
+
   await screen.findByText('book: a at 0');
 
   return http;

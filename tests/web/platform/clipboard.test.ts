@@ -3,13 +3,15 @@ import {
 } from 'vitest';
 import copyText from '@platform/clipboard';
 
+const ADDRESS = 'o@example.org';
+
 const withClipboard = (writeText: ((text: string) => Promise<void>) | undefined) => {
   Object.defineProperty(navigator, 'clipboard', {
     value: writeText && { writeText }, configurable: true,
   });
 };
 
-describe('copyText', () => {
+describe('copyText()', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     withClipboard(undefined);
@@ -19,8 +21,8 @@ describe('copyText', () => {
   it('puts the text on the clipboard of the page and says so', async () => {
     const writeText = vi.fn(async () => {});
     withClipboard(writeText);
-    expect(await copyText('o@example.org')).toBe(true);
-    expect(writeText).toHaveBeenCalledWith('o@example.org');
+    expect(await copyText(ADDRESS)).toBe(true);
+    expect(writeText).toHaveBeenCalledWith(ADDRESS);
   });
 
   it('where the page may not use the clipboard, a hidden field and the copy command stand in', async () => {
@@ -36,8 +38,8 @@ describe('copyText', () => {
       return true;
     });
 
-    expect(await copyText('o@example.org')).toBe(true);
-    expect(copied).toBe('o@example.org');
+    expect(await copyText(ADDRESS)).toBe(true);
+    expect(copied).toBe(ADDRESS);
     expect(document.querySelector('textarea')).toBeNull();
   });
 
@@ -47,7 +49,7 @@ describe('copyText', () => {
     });
 
     document.execCommand = vi.fn(() => false);
-    expect(await copyText('o@example.org')).toBe(false);
+    expect(await copyText(ADDRESS)).toBe(false);
     expect(document.querySelector('textarea')).toBeNull();
   });
 
@@ -58,6 +60,6 @@ describe('copyText', () => {
       throw new Error('gone');
     });
 
-    expect(await copyText('o@example.org')).toBe(false);
+    expect(await copyText(ADDRESS)).toBe(false);
   });
 });

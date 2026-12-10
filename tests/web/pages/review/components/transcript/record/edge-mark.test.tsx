@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import { LocalEdgeKind } from '@pages/review/models/local-edges';
 import EdgeMark from '@pages/review/components/transcript/record/edge-mark';
-import { tipOf } from '../../../../../support/tips';
+import tipOf from '../../../../../support/tips';
 
 describe('the coloured edge of an item changed here', () => {
   it('is drawn in its kind\'s colour, and said and shown on hover as what it means', () => {

@@ -326,6 +326,26 @@ tests are in `tests/eslint/`. Each test's name states one rule in plain words:
 | `packaging/` | PyInstaller recipe, build script (`build.sh`, for macOS, Windows and Linux), the dmg's read-me, the icons |
 | `tests/` | the Python tests (`test_*.py`, with `fixtures.py`), `web/` (the page's tests and their helpers), `eslint/` (the lint rules' tests) and `e2e/` |
 
+#### The page's tests: the rules
+
+1. **One `describe` per file**, named after what it tests as it is used: `<RepositoriesPanel>`,
+   `useDelay()`, `HistoryApi`. What was a phrase is a `describe` inside it; an `it` is a plain sentence.
+2. **A helper's name says what it returns**: `appState()`, `reviewingAppState()`.
+3. **No words of the page in a test.** An element is found by its BEM class, never by its text,
+   label, tip or name, so a change of wording breaks no test: `getElement('.recent__forget')`,
+   `allElements('.repositories__item')`, `queryElement(…)` and `findElement(…)`
+   (`tests/web/support/elements.ts`; a root narrows the search, a closing copy is passed over, and
+   a miss says how many matched). An element a test needs that has no class of its own is given
+   one. Where the words are the outcome, they are compared with the dictionary: `t(key, values)`
+   and `tc(count, key)` (`tests/web/support/words.ts`; a key it does not have fails). Fixture data
+   is a named constant. Playwright finds elements the same way, `page.locator('.block__element')`.
+4. **Behaviour, not a picture.** Each `it` acts or gives an input and checks what follows: a request
+   sent, a callback called, what the person can do next. What is drawn only under a condition stays
+   covered by such a case.
+
+ESLint holds rules 1 and 3 (`eslint/describe-under-test.js`; `eslint/no-ui-wording.js`, which also
+refuses test ids) for the folders listed in `RULED_TESTS` in `eslint.config.js`.
+
 ### The end-to-end test
 
 `tests/test_end_to_end.py` runs the app against a real repository server on this computer:

@@ -1,4 +1,3 @@
-import { screen } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
@@ -7,11 +6,19 @@ import { SignInField, SignInStep } from '@models/sign-in-model';
 import { SignInFormContext } from '@contexts/sign-in/sign-in-form';
 import type { SignInForm } from '@contexts/types/sign-in-form';
 import SignInDialog from '@components/sign-in-dialog';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
+import { allElements, getElement, queryElement } from '../../support/elements';
 import renderApp from '../../support/render-app';
+import { t } from '../../support/words';
+
+const REPOSITORY = { address: 'https://r.example.org', name: 'Archive' };
+const EMAIL = 'o@e';
+const CODE = '12';
+const NAME = 'Olena';
+const FAILURE = 'No such address.';
 
 const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
-  repository: { address: 'https://r.example.org', name: 'Archive' },
+  repository: REPOSITORY,
   showAddress: true,
   step: SignInStep.Email,
   busy: false,
@@ -40,120 +47,123 @@ const show = (more: Partial<SignInForm> = {}) => {
 
   const view = renderApp(
     <SignInFormContext.Provider value={form}><SignInDialog /></SignInFormContext.Provider>,
-    { state: atHome() },
+    { state: appState() },
   );
 
   return { form, ...view };
 };
 
-describe('SignInDialog', () => {
+describe('<SignInDialog>', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   });
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('is a form naming the repository, with its step and its buttons, drawn with the page’s styles', () => {
-    show();
-    const dialog = screen.getByRole('dialog', { name: 'Sign in' });
-    expect(dialog).toHaveClass('dialog', 'sign-in');
-    const form = dialog.querySelector('form.dialog__box.sign-in__form');
-    expect(form?.querySelector('p.sign-in__repository > .sign-in__name')).toHaveTextContent('Archive');
-    expect(form?.querySelector('.sign-in__step.sign-in__step--email .sign-in__input--email')).not.toBeNull();
-    expect(form?.querySelector('.dialog__buttons > .sign-in__cancel.dialog__button')).not.toBeNull();
-    expect(form?.querySelector('.dialog__buttons > .sign-in__submit.dialog__button--primary[type=submit]')).not.toBeNull();
+  const dialog = () => getElement('.dialog.sign-in');
+  const submit = () => getElement('.sign-in__submit');
+
+  it('pressing the main button of the form, drawn with the page’s styles, sends the step', async () => {
+    const { form, user } = show({ email: EMAIL });
+    expect(dialog()).toHaveClass('dialog', 'sign-in');
+    expect(getElement('.dialog__title', dialog()).textContent).toBe(t('signInTitle'));
+    const box = dialog().querySelector('form.dialog__box.sign-in__form');
+    expect(box?.querySelector('p.sign-in__repository > .sign-in__name')).toBe(getElement('.sign-in__name'));
+    expect(getElement('.sign-in__name').textContent).toBe(REPOSITORY.name);
+    expect(box?.querySelector('.sign-in__step.sign-in__step--email .sign-in__input--email')).toBe(getElement('.sign-in__input--email'));
+    expect(getElement('.sign-in__cancel')).toHaveClass('dialog__button', 'sign-in__cancel');
+    expect(getElement('.sign-in__cancel').parentElement).toHaveClass('dialog__buttons');
+    expect(box?.contains(submit())).toBe(true);
+    expect(submit().parentElement).toHaveClass('dialog__buttons');
+    expect(submit()).toHaveClass('dialog__button--primary', 'sign-in__submit');
+    expect(submit()).toHaveAttribute('type', 'submit');
+    await user.click(submit());
+    expect(form.submit).toHaveBeenCalledTimes(1);
   });
 
   it('shows the repository’s address beside its name unless asked not to', () => {
     const { unmount } = show();
-    expect(screen.getByText('https://r.example.org')).toHaveClass('sign-in__address');
+    expect(getElement('.sign-in__address').textContent).toBe(REPOSITORY.address);
+    expect(getElement('.sign-in__address')).toHaveClass('sign-in__address');
     unmount();
     show({ showAddress: false });
-    expect(screen.queryByText('https://r.example.org')).toBeNull();
+    expect(queryElement('.sign-in__address')).toBeNull();
   });
 
-  it('on the e-mail step shows the e-mail field, its hint, and a button that sends the code', () => {
-    show({ email: 'o@e' });
-    expect(screen.getByLabelText('E-mail address')).toHaveValue('o@e');
-    expect(screen.getByLabelText('E-mail address')).not.toHaveAttribute('readonly');
-    expect(screen.getByText('A code to sign in with will be sent to this address.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send code' })).toHaveAttribute('type', 'submit');
-    expect(screen.queryByLabelText('Code from the e-mail')).toBeNull();
+  it('on the e-mail step what is typed in the e-mail field is taken as the address, and the button sends the code', async () => {
+    const { form, user } = show({ email: EMAIL });
+    expect(getElement('.sign-in__input--email')).toHaveValue(EMAIL);
+    expect(getElement('.sign-in__input--email')).not.toHaveAttribute('readonly');
+    expect(getElement('.sign-in__step--email .sign-in__hint').textContent).toBe(t('signInEmailHint'));
+    expect(queryElement('.sign-in__input--code')).toBeNull();
+    expect(submit()).toHaveTextContent(t('signInSendCode'));
+    await user.type(getElement('.sign-in__input--email'), 'a');
+    expect(form.setEmail).toHaveBeenCalledWith(`${EMAIL}a`);
   });
 
-  it('what is typed in the e-mail field is taken as the address', async () => {
-    const { form, user } = show();
-    await user.type(screen.getByLabelText('E-mail address'), 'a');
-    expect(form.setEmail).toHaveBeenCalledWith('a');
-  });
-
-  it('on the code step the e-mail is read-only without its hint and the code field and links show', () => {
-    show({ step: SignInStep.Code, email: 'o@e', code: '12' });
-    expect(screen.getByLabelText('E-mail address')).toHaveAttribute('readonly');
-    expect(screen.queryByText('A code to sign in with will be sent to this address.')).toBeNull();
-    expect(screen.getByLabelText('Code from the e-mail')).toHaveValue('12');
-    expect(screen.getByRole('button', { name: 'Send a new code' })).toHaveClass('sign-in__new-code');
-    expect(screen.getByRole('button', { name: 'Use another address' })).toHaveClass('sign-in__new-code', 'sign-in__other-address');
-    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute('type', 'submit');
-  });
-
-  it('Send a new code and Use another address do what they say', async () => {
-    const { form, user } = show({ step: SignInStep.Code });
-    await user.click(screen.getByRole('button', { name: 'Send a new code' }));
-    await user.click(screen.getByRole('button', { name: 'Use another address' }));
+  it('on the code step the e-mail is fixed, the code is asked, and Send a new code and Use another address do what they say', async () => {
+    const { form, user } = show({ step: SignInStep.Code, email: EMAIL, code: CODE });
+    expect(getElement('.sign-in__input--email')).toHaveAttribute('readonly');
+    expect(queryElement('.sign-in__step--email .sign-in__hint')).toBeNull();
+    expect(getElement('.sign-in__input--code')).toHaveValue(CODE);
+    expect(getElement('.sign-in__new-code:not(.sign-in__other-address)')).toHaveClass('sign-in__new-code');
+    expect(getElement('.sign-in__other-address')).toHaveClass('sign-in__new-code', 'sign-in__other-address');
+    expect(submit()).toHaveTextContent(t('signInSubmit'));
+    await user.click(getElement('.sign-in__new-code:not(.sign-in__other-address)'));
+    await user.click(getElement('.sign-in__other-address'));
     expect(form.sendCode).toHaveBeenCalledTimes(1);
     expect(form.otherAddress).toHaveBeenCalledTimes(1);
   });
 
-  it('the name and the consent show only when a first sign-in asks for them', () => {
+  it('a first sign-in asks for the name and the consent, which are taken as typed and ticked', async () => {
     const { unmount } = show({ step: SignInStep.Code });
-    expect(screen.queryByLabelText('Your name, as others will see it')).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(queryElement('.sign-in__input--name')).toBeNull();
+    expect(queryElement('.sign-in__checkbox')).toBeNull();
     unmount();
 
-    show({
-      step: SignInStep.Code, asksName: true, asksConsent: true, name: 'Olena', consent: true,
+    const { form, user } = show({
+      step: SignInStep.Code, asksName: true, asksConsent: true, name: NAME, consent: false,
     });
 
-    expect(screen.getByLabelText('Your name, as others will see it')).toHaveValue('Olena');
-    expect(screen.getByLabelText('Your name, as others will see it')).toHaveAttribute('maxlength', '80');
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    expect(screen.getByText(/I understand that my name, with my e-mail address/)).toHaveClass('sign-in__consent-text');
+    expect(getElement('.sign-in__input--name')).toHaveValue(NAME);
+    expect(getElement('.sign-in__input--name')).toHaveAttribute('maxlength', '80');
+    expect(getElement('.sign-in__checkbox')).not.toBeChecked();
+    expect(getElement('.sign-in__consent-text').textContent).toBe(t('signInConsent'));
+    expect(getElement('.sign-in__consent-text')).toHaveClass('sign-in__consent-text');
+    await user.type(getElement('.sign-in__input--name'), 'O');
+    await user.click(getElement('.sign-in__checkbox'));
+    expect(form.setName).toHaveBeenCalledWith(`${NAME}O`);
+    expect(form.setConsent).toHaveBeenCalledWith(true);
   });
 
-  it('the name typed and the consent ticked are taken', async () => {
-    const { form, user } = show({ step: SignInStep.Code, asksName: true, asksConsent: true });
-    await user.type(screen.getByLabelText('Your name, as others will see it'), 'O');
-    await user.click(screen.getByRole('checkbox'));
-    expect(form.setName).toHaveBeenCalledWith('O');
-    expect(form.setConsent).toHaveBeenCalledWith(true);
+  it('a consent given is shown ticked', () => {
+    show({ step: SignInStep.Code, asksConsent: true, consent: true });
+    expect(getElement('.sign-in__checkbox')).toBeChecked();
   });
 
   it('the error shows only when there is one', () => {
     const { unmount } = show();
-    expect(document.querySelector('.sign-in__error')).toBeNull();
+    expect(queryElement('.sign-in__error')).toBeNull();
     unmount();
-    show({ error: 'No such address.' });
-    expect(screen.getByText('No such address.')).toHaveClass('sign-in__error');
-  });
-
-  it('pressing the main button sends the step, and the page stays', async () => {
-    const { form, user } = show({ email: 'o@e' });
-    await user.click(screen.getByRole('button', { name: 'Send code' }));
-    expect(form.submit).toHaveBeenCalledTimes(1);
+    show({ error: FAILURE });
+    expect(getElement('.sign-in__error').textContent).toBe(FAILURE);
+    expect(getElement('.sign-in__error')).toHaveClass('sign-in__error');
   });
 
   it('Cancel closes the sign-in unanswered', async () => {
     const { form, user } = show();
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await user.click(getElement('.sign-in__cancel'));
     expect(form.cancel).toHaveBeenCalledTimes(1);
   });
 
   it('while busy the buttons are disabled and Escape does not cancel', async () => {
     const { form, user } = show({ busy: true, step: SignInStep.Code });
 
-    ['Sign in', 'Send a new code', 'Use another address', 'Cancel'].forEach((name) => {
-      expect(screen.getByRole('button', { name })).toBeDisabled();
+    [
+      '.sign-in__submit', '.sign-in__new-code:not(.sign-in__other-address)',
+      '.sign-in__other-address', '.sign-in__cancel',
+    ].forEach((selector) => {
+      expect(getElement(selector)).toBeDisabled();
     });
 
     await user.keyboard('{Escape}');
@@ -162,28 +172,28 @@ describe('SignInDialog', () => {
 
   it('while busy it says so to who hears the page, and not otherwise', () => {
     const { unmount } = show({ busy: true });
-    expect(screen.getByRole('dialog', { name: 'Sign in' })).toHaveAttribute('aria-busy', 'true');
+    expect(dialog()).toHaveAttribute('aria-busy', 'true');
     unmount();
     show();
-    expect(screen.getByRole('dialog', { name: 'Sign in' })).toHaveAttribute('aria-busy', 'false');
+    expect(dialog()).toHaveAttribute('aria-busy', 'false');
   });
 
   it('while the form is sent its own button shows a spinner beside its words', () => {
     show({ busy: true, submitting: true });
-    const send = screen.getByRole('button', { name: 'Send code' });
-    expect(send.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
-    expect(document.querySelectorAll('.spinner')).toHaveLength(1);
+    expect(submit()).toHaveTextContent(t('signInSendCode'));
+    expect(getElement('.spinner', submit())).toHaveAttribute('aria-hidden', 'true');
+    expect(allElements('.spinner')).toHaveLength(1);
   });
 
   it('while a new code is sent the spinner is in Send a new code, not in Sign in', () => {
     show({ busy: true, submitting: false, step: SignInStep.Code });
-    expect(screen.getByRole('button', { name: 'Send a new code' }).querySelector('.spinner')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Sign in' }).querySelector('.spinner')).toBeNull();
+    expect(queryElement('.spinner', getElement('.sign-in__new-code:not(.sign-in__other-address)'))).not.toBeNull();
+    expect(queryElement('.spinner', submit())).toBeNull();
   });
 
   it('shows no spinner while nothing is being sent', () => {
     show({ step: SignInStep.Code });
-    expect(document.querySelector('.spinner')).toBeNull();
+    expect(queryElement('.spinner')).toBeNull();
   });
 
   it('Escape closes the sign-in unanswered while nothing is being sent', async () => {
@@ -200,15 +210,15 @@ describe('SignInDialog', () => {
       return (
         <SignInFormContext.Provider value={form}>
           <SignInDialog />
-          <button type="button" onClick={() => setTick(tick + 1)}>Again</button>
+          <button type="button" className="probe__again" onClick={() => setTick(tick + 1)}>Again</button>
         </SignInFormContext.Provider>
       );
     };
 
-    const { user } = renderApp(<Asking />, { state: atHome() });
-    expect(screen.getByLabelText('Code from the e-mail')).toHaveFocus();
-    screen.getByLabelText('E-mail address').focus();
-    await user.click(screen.getByRole('button', { name: 'Again' }));
-    expect(screen.getByLabelText('Code from the e-mail')).toHaveFocus();
+    const { user } = renderApp(<Asking />, { state: appState() });
+    expect(getElement('.sign-in__input--code')).toHaveFocus();
+    getElement('.sign-in__input--email').focus();
+    await user.click(getElement('.probe__again'));
+    expect(getElement('.sign-in__input--code')).toHaveFocus();
   });
 });

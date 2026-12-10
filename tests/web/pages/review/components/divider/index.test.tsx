@@ -4,11 +4,12 @@ import {
   type Mock, afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import Divider from '@pages/review/components/divider';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import flush from '../../../../support/flush';
-import { queryByTip, tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
+import { queryElement } from '../../../../support/elements';
 
 const PANES = { left: 0, width: 1000 };
 const SCAN_WIDTH = 400;
@@ -45,8 +46,8 @@ const rectOf = (left: number, width: number) => ({
 
 const mount = () => {
   const spies: Spies = { onShare: vi.fn(), onGrab: vi.fn() };
-  const http = fakeHttp({ 'PUT /api/settings': ok(reviewing()) });
-  const result = renderApp(<Harness {...spies} />, { http, state: reviewing() });
+  const http = fakeHttp({ 'PUT /api/settings': ok(reviewingAppState()) });
+  const result = renderApp(<Harness {...spies} />, { http, state: reviewingAppState() });
   const divider = result.container.querySelector<HTMLElement>('.panes__divider')!;
   const panes = result.container.querySelector<HTMLElement>('.panes')!;
 
@@ -186,6 +187,6 @@ describe('the divider between the scan and the transcript', () => {
       .toEqual(['pointercancel', 'pointermove', 'pointerup']);
 
     expect(onGrab).not.toHaveBeenCalledWith(false);
-    expect(queryByTip(/Drag to give/)).not.toBeInTheDocument();
+    expect(queryElement('.panes__divider')).toBeNull();
   });
 });

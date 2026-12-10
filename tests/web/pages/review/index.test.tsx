@@ -6,14 +6,14 @@ import {
 } from 'vitest';
 import { ChangeState } from '@domain/sync';
 import ReviewPage from '@pages/review';
-import { reviewing } from '../../support/app-state';
+import { reviewingAppState } from '../../support/app-state';
 import { details } from '../../support/book-details';
 import { entry, payload } from '../../support/books';
 import fakeHttp, { ok } from '../../support/fake-http';
 import { DUPLICATES, FIRST, NONE_THERE } from '../../support/mount-publish';
 import { registers } from '../../support/registers';
 import renderApp from '../../support/render-app';
-import { tipOf } from '../../support/tips';
+import tipOf from '../../support/tips';
 import { TWO_EDITS, edited, withChanges } from '../../support/commit-views';
 import { LOCAL, linked } from '../../support/sync-views';
 
@@ -24,13 +24,13 @@ const NO_BOOKS = 'No transcript could be opened. Each book\'s folder needs a val
 describe('the review page', () => {
   it('a folder with no usable book says so', async () => {
     const http = fakeHttp({ 'GET /api/books': ok([entry('a', { error: true })]) });
-    renderApp(<ReviewPage />, { http, state: reviewing() });
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     expect(await screen.findByText(NO_BOOKS)).toHaveClass('transcript__empty');
   });
 
   it('a folder with a usable book does not say there is none', async () => {
     const http = fakeHttp({ 'GET /api/books': ok([entry('a')]), 'GET /api/books/a': ok(payload()) });
-    renderApp(<ReviewPage />, { http, state: reviewing() });
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
     expect(screen.queryByText(NO_BOOKS)).not.toBeInTheDocument();
   });
@@ -43,7 +43,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
     fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
     const value = container.querySelector<HTMLElement>('.value[data-key="fields.name"]')!;
@@ -68,7 +68,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    renderApp(<ReviewPage />, { http, state: reviewing() });
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
     await screen.findByRole('dialog', { name: 'Check the book’s details before publishing' });
     const go = await screen.findByRole('button', { name: 'Continue' });
@@ -89,7 +89,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    renderApp(<ReviewPage />, { http, state: reviewing() });
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await screen.findByRole('button', { name: /^Send your changes/ });
     fireEvent.keyDown(document.body, { code: 'KeyK', key: 'k', ctrlKey: true });
     const dialog = await screen.findByRole('dialog', { name: 'Push to Example Repository' });
@@ -109,7 +109,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await screen.findByRole('button', { name: /^Send your changes/ });
     fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
 
@@ -144,7 +144,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await screen.findByRole('button', { name: 'History of changes' });
     fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
 
@@ -173,7 +173,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    renderApp(<ReviewPage />, { http, state: reviewing() });
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     fireEvent.click(await screen.findByRole('button', { name: 'History of changes' }));
     const dialog = await screen.findByRole('dialog', { name: 'History of changes · Births 1946' });
     await within(dialog).findByText('Nothing has been done in this book yet.');
@@ -187,7 +187,7 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
     fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
     const value = container.querySelector<HTMLElement>('.value[data-key="fields.name"]')!;
@@ -199,7 +199,7 @@ describe('the review page', () => {
 
   it('shows the top bar, then the scan beside the panel, the notice and the transcript', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     const page = container.querySelector('.review')!;
 
     expect([...page.children].map((child) => child.className))
@@ -216,7 +216,7 @@ describe('the review page', () => {
 
   it('the divider says what dragging it does', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
 
     expect(tipOf(container.querySelector('.panes__divider'))).toBe(
       'Drag to give the scan or the transcript more room. Double click: half and half',
@@ -225,13 +225,15 @@ describe('the review page', () => {
 
   it('the scan is given the share of the width the folder remembers', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing({ split: 0.3 }) });
+    const state = reviewingAppState({ split: 0.3 });
+    const { container } = renderApp(<ReviewPage />, { http, state });
     expect(container.querySelector('.panes__scan')).toHaveStyle({ width: '30%' });
   });
 
   it('dragging the divider gives the scan more width and marks the panes as being resized', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing({ split: 0.3 }) });
+    const state = reviewingAppState({ split: 0.3 });
+    const { container } = renderApp(<ReviewPage />, { http, state });
     const divider = container.querySelector('.panes__divider')!;
     Element.prototype.setPointerCapture = vi.fn();
 

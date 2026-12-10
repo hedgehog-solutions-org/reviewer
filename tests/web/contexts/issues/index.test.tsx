@@ -11,7 +11,7 @@ import { MarkKind } from '@domain/marked-text';
 import type { Selected, Slot } from '@typings/issue-slots';
 import Transcript from '@pages/review/components/transcript';
 import { IssuesProvider, useIssues } from '@contexts/issues';
-import { reviewing } from '../../support/app-state';
+import { reviewingAppState } from '../../support/app-state';
 import { entry, part, payload } from '../../support/books';
 import deferred from '../../support/deferred';
 import { type Route, ok } from '../../support/fake-http';
@@ -95,7 +95,7 @@ const mount = async ({ books, routes = {}, selected = null }: Options = {}) => {
         ...(books ? { 'GET /api/books': ok(books) } : {}),
         ...routes,
       },
-      state: reviewing(),
+      state: reviewingAppState(),
     },
   );
 

@@ -4,6 +4,9 @@ import {
 
 import { DesktopBridge, WindowMode, type WindowApi } from '@platform/desktop-bridge';
 
+const FOLDER = '/books';
+const DROPPED = '/dropped';
+
 const windowWith = (api?: Partial<WindowApi>): Window => (
   (api ? { pywebview: { api } } : {}) as unknown as Window
 );
@@ -20,9 +23,9 @@ describe('DesktopBridge', () => {
   });
 
   it('inside the desktop window the folder dialog gives the chosen path', async () => {
-    const bridge = new DesktopBridge(windowWith({ pick_folder: async () => '/books' }));
+    const bridge = new DesktopBridge(windowWith({ pick_folder: async () => FOLDER }));
     expect(bridge.isDesktop).toBe(true);
-    expect(await bridge.pickFolder()).toBe('/books');
+    expect(await bridge.pickFolder()).toBe(FOLDER);
   });
 
   it('the window is made small for home and large for review', () => {
@@ -76,7 +79,7 @@ describe('DesktopBridge', () => {
     const host = windowWith();
     const open = vi.fn();
     new DesktopBridge(host).onFolderDropped(open);
-    host.reviewerDropped?.('/dropped');
-    expect(open).toHaveBeenCalledWith('/dropped');
+    host.reviewerDropped?.(DROPPED);
+    expect(open).toHaveBeenCalledWith(DROPPED);
   });
 });

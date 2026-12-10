@@ -5,7 +5,7 @@ import NoAnswer from '@api/no-answer';
 import deferred from './deferred';
 import fakeHttp, { ok } from './fake-http';
 
-describe('fakeHttp', () => {
+describe('fakeHttp()', () => {
   it('answers a route, named by its method and path, with its raw answer', async () => {
     const http = fakeHttp({
       'GET /api/state': ok({ folder: null }),

@@ -1,5 +1,5 @@
 import {
-  act, fireEvent, render, screen,
+  act, fireEvent, render,
 } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
@@ -11,11 +11,17 @@ import {
 } from '@components/tooltip/tip-triggers';
 import runningAnimations, { type RunningAnimations } from '../../support/running-animations';
 import {
-  TipBar as Bar, TipPage as Page, button, byKeys, drawnUnlessHidden, hover, pass, pointTo, shown,
-  tooltip,
+  CLOSE_TIP, PULL_TIP, PUSH_TIP, TipBar as Bar, TipPage as Page, button, byKeys, drawnUnlessHidden,
+  hover, pass, pointTo, shown, tooltip,
 } from '../../support/tip-layer';
+import { getElement } from '../../support/elements';
 
-describe('Tooltip', () => {
+const NOTHING_TO_SEND = 'Nothing to send';
+const ADDRESS = 'someone@example.org';
+const COPIED = 'Copied';
+const TWO_LINES = 'one\ntwo';
+
+describe('<Tooltip>', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     drawnUnlessHidden();
@@ -24,26 +30,23 @@ describe('Tooltip', () => {
   afterEach(() => vi.useRealTimers());
 
   describe('on hover', () => {
-    it('shows the tip of what the pointer rests on, after the delay and not a moment sooner', () => {
+    it('shows the tip of what the pointer rests on after about half a second, and not a moment sooner', () => {
       render(<Bar />);
-      hover(button('Pull'));
+      hover(button('pull'));
       pass(SHOW_TIP_MS - 1);
       expect(tooltip()).toBeNull();
       pass(1);
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
       expect(tooltip()).toHaveAttribute('id', TOOLTIP_ID);
-    });
-
-    it('waits about half a second, long enough not to show a tip on the way across', () => {
       expect(SHOW_TIP_MS).toBeGreaterThanOrEqual(400);
       expect(SHOW_TIP_MS).toBeLessThanOrEqual(700);
     });
 
     it('shows nothing when the pointer moves on before the delay', () => {
       render(<Bar />);
-      hover(button('Pull'));
+      hover(button('pull'));
       pass(SHOW_TIP_MS - 1);
-      pointTo(button('Pull'), document.body);
+      pointTo(button('pull'), document.body);
       pass(SHOW_TIP_MS);
       expect(tooltip()).toBeNull();
       expect(vi.getTimerCount()).toBe(0);
@@ -51,43 +54,43 @@ describe('Tooltip', () => {
 
     it('goes when the pointer leaves, and is gone once it has faded out', () => {
       render(<Bar />);
-      shown(button('Pull'));
-      pointTo(button('Pull'), document.body);
+      shown(button('pull'));
+      pointTo(button('pull'), document.body);
       pass(LEAVE_TIP_MS - 1);
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
       pass(1);
       expect(tooltip()).toBeNull();
     });
 
     it('the next tip along a toolbar shows at once, and so does one a moment after the last went', () => {
       render(<Bar />);
-      shown(button('Pull'));
-      pointTo(button('Pull'), button('Push'));
-      expect(tooltip()).toHaveTextContent('Send your changes');
-      pointTo(button('Push'), document.body);
+      shown(button('pull'));
+      pointTo(button('pull'), button('push'));
+      expect(tooltip()).toHaveTextContent(PUSH_TIP);
+      pointTo(button('push'), document.body);
       pass(LEAVE_TIP_MS);
       expect(tooltip()).toBeNull();
       pass(WARM_TIP_MS - 1);
-      hover(button('Close'));
-      expect(tooltip()).toHaveTextContent('Close');
+      hover(button('close'));
+      expect(tooltip()).toHaveTextContent(CLOSE_TIP);
     });
 
     it('a tip a while after the last one went waits the delay again', () => {
       render(<Bar />);
-      shown(button('Pull'));
-      pointTo(button('Pull'), document.body);
+      shown(button('pull'));
+      pointTo(button('pull'), document.body);
       pass(LEAVE_TIP_MS + WARM_TIP_MS);
-      hover(button('Push'));
+      hover(button('push'));
       expect(tooltip()).toBeNull();
       pass(SHOW_TIP_MS);
-      expect(tooltip()).toHaveTextContent('Send your changes');
+      expect(tooltip()).toHaveTextContent(PUSH_TIP);
     });
 
     it('stays while the pointer is on the tip itself, and goes when it leaves both', () => {
       render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       const shownTip = tooltip()!;
-      pointTo(button('Pull'), shownTip);
+      pointTo(button('pull'), shownTip);
       pass(LEAVE_TIP_MS * 3);
       expect(tooltip()).toBe(shownTip);
       pointTo(shownTip, document.body);
@@ -98,59 +101,58 @@ describe('Tooltip', () => {
     it('a disabled button that has no pointer events of its own still shows its tip', () => {
       render(
         <Page>
-          <div className="bar">
-            <button type="button" disabled {...tip('Nothing to send')}>Push</button>
+          <div className="probe__bar">
+            <button type="button" className="tip-bar__push" disabled {...tip(NOTHING_TO_SEND)}>Push</button>
           </div>
         </Page>,
       );
 
-      const bar = document.querySelector('.bar')!;
-      fireEvent.pointerOut(bar, { relatedTarget: button('Push') });
+      fireEvent.pointerOut(getElement('.probe__bar'), { relatedTarget: button('push') });
       pass(SHOW_TIP_MS);
-      expect(tooltip()).toHaveTextContent('Nothing to send');
+      expect(tooltip()).toHaveTextContent(NOTHING_TO_SEND);
     });
   });
 
   describe('on focus', () => {
     it('shows at once when the keys moved the focus', () => {
       render(<Bar />);
-      byKeys(button('Push'));
-      expect(tooltip()).toHaveTextContent('Send your changes');
+      byKeys(button('push'));
+      expect(tooltip()).toHaveTextContent(PUSH_TIP);
     });
 
     it('shows at once when Option+Tab, Safari\'s way to reach a button, moved the focus', () => {
       render(<Bar />);
       fireEvent.keyDown(document.body, { key: 'Tab', altKey: true });
-      act(() => button('Push').focus());
-      expect(tooltip()).toHaveTextContent('Send your changes');
+      act(() => button('push').focus());
+      expect(tooltip()).toHaveTextContent(PUSH_TIP);
     });
 
     it('shows nothing when a shortcut moved the focus', () => {
       render(<Bar />);
       fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
-      act(() => button('Push').focus());
+      act(() => button('push').focus());
       expect(tooltip()).toBeNull();
     });
 
     it('shows nothing when a click moved the focus', () => {
       render(<Bar />);
-      fireEvent.pointerDown(button('Push'));
-      act(() => button('Push').focus());
+      fireEvent.pointerDown(button('push'));
+      act(() => button('push').focus());
       pass(SHOW_TIP_MS);
       expect(tooltip()).toBeNull();
     });
 
     it('goes when the focus leaves', () => {
       render(<Bar />);
-      byKeys(button('Push'));
-      act(() => button('Push').blur());
+      byKeys(button('push'));
+      act(() => button('push').blur());
       expect(tooltip()).toBeNull();
     });
 
     it('goes when the button is pressed with a key', () => {
       render(<Bar />);
-      byKeys(button('Push'));
-      fireEvent.click(button('Push'));
+      byKeys(button('push'));
+      fireEvent.click(button('push'));
       expect(tooltip()).toBeNull();
     });
   });
@@ -158,32 +160,32 @@ describe('Tooltip', () => {
   describe('it goes', () => {
     it('when the button is pressed, and comes back only once the pointer has left and returned', () => {
       render(<Bar />);
-      shown(button('Pull'));
-      fireEvent.pointerDown(button('Pull'));
+      shown(button('pull'));
+      fireEvent.pointerDown(button('pull'));
       expect(tooltip()).toBeNull();
-      fireEvent.pointerOver(button('Pull'));
+      fireEvent.pointerOver(button('pull'));
       pass(SHOW_TIP_MS);
       expect(tooltip()).toBeNull();
-      pointTo(button('Pull'), document.body);
+      pointTo(button('pull'), document.body);
       pass(LEAVE_TIP_MS + WARM_TIP_MS);
-      shown(button('Pull'));
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      shown(button('pull'));
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
     });
 
     it.each([
       ['the page scrolls', () => fireEvent.scroll(document.querySelector('main')!)],
-      ['the wheel turns', () => fireEvent.wheel(button('Pull'))],
+      ['the wheel turns', () => fireEvent.wheel(button('pull'))],
       ['the window loses the focus', () => fireEvent.blur(window)],
     ])('when %s', (_, away) => {
-      render(<Page><main><button type="button" {...tip('Take in what changed')}>Pull</button></main></Page>);
-      shown(button('Pull'));
+      render(<Page><main><button type="button" className="tip-bar__pull" {...tip(PULL_TIP)}>Pull</button></main></Page>);
+      shown(button('pull'));
       away();
       expect(tooltip()).toBeNull();
     });
 
     it('when its button leaves the page', async () => {
       const { rerender } = render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       rerender(<Page><p>Gone</p></Page>);
       await act(async () => {});
       expect(tooltip()).toBeNull();
@@ -201,14 +203,14 @@ describe('Tooltip', () => {
 
     const fadingOut = () => {
       render(<Bar />);
-      shown(button('Pull'));
-      pointTo(button('Pull'), document.body);
+      shown(button('pull'));
+      pointTo(button('pull'), document.body);
       pass(LEAVE_TIP_MS);
     };
 
     it('is placed first, then shown, so it eases in from where it starts', () => {
       render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       expect(tooltip()).toHaveClass('tooltip', 'tooltip--below', 'tooltip--on');
     });
 
@@ -223,19 +225,19 @@ describe('Tooltip', () => {
     it('turned back as it fades out, the same tip is shown again, from where its fade was', async () => {
       fadingOut();
       const fading = tooltip();
-      hover(button('Pull'));
+      hover(button('pull'));
       expect(tooltip()).toBe(fading);
       expect(tooltip()).toHaveClass('tooltip--on');
       expect(tooltip()).not.toHaveClass('tooltip--leaving');
       await animations.end();
-      expect(tooltip()).toHaveTextContent('Take in what changed');
+      expect(tooltip()).toHaveTextContent(PULL_TIP);
     });
 
     it('sent away as it fades in, the same tip fades out from where its fade was', () => {
       render(<Bar />);
-      byKeys(button('Push'));
+      byKeys(button('push'));
       const fadingIn = tooltip();
-      act(() => button('Push').blur());
+      act(() => button('push').blur());
       expect(tooltip()).toBe(fadingIn);
       expect(tooltip()).toHaveClass('tooltip--leaving');
     });
@@ -245,8 +247,8 @@ describe('Tooltip', () => {
       fireEvent.keyDown(document.body, { key: 'Tab' });
 
       act(() => {
-        button('Push').focus();
-        button('Push').blur();
+        button('push').focus();
+        button('push').blur();
       });
 
       expect(tooltip()).toBeNull();
@@ -260,67 +262,68 @@ describe('Tooltip', () => {
       render(
         <Page>
           <Dialog title="Push" onCancel={onCancel}>
-            <button type="button" {...tip('Send your changes')}>Push</button>
+            <button type="button" className="tip-bar__push" {...tip(PUSH_TIP)}>Push</button>
           </Dialog>
         </Page>,
       );
 
-      shown(button('Push'));
-      fireEvent.keyDown(button('Push'), { key: 'Escape' });
+      shown(button('push'));
+      fireEvent.keyDown(button('push'), { key: 'Escape' });
       expect(tooltip()).toBeNull();
       expect(onCancel).not.toHaveBeenCalled();
-      fireEvent.keyDown(button('Push'), { key: 'Escape' });
+      fireEvent.keyDown(button('push'), { key: 'Escape' });
       expect(onCancel).toHaveBeenCalledOnce();
     });
   });
 
   it('shows the new words when its button\'s tip changes while it is shown', async () => {
-    const { rerender } = render(<Page><button type="button" {...tip('someone@example.org')}>so…</button></Page>);
-    shown(button('so…'));
-    rerender(<Page><button type="button" {...tip('Copied')}>so…</button></Page>);
+    const chip = (words: string) => <Page><button type="button" className="tip-bar__chip" {...tip(words)}>so…</button></Page>;
+    const { rerender } = render(chip(ADDRESS));
+    shown(button('chip'));
+    rerender(chip(COPIED));
     await act(async () => {});
-    expect(tooltip()).toHaveTextContent('Copied');
+    expect(tooltip()).toHaveTextContent(COPIED);
   });
 
   it('keeps the line breaks of its words', () => {
-    render(<Page><span {...tip('one\ntwo')}>one</span></Page>);
-    shown(screen.getByText('one'));
-    expect(tooltip()?.textContent).toBe('one\ntwo');
+    render(<Page><span className="probe__lines" {...tip(TWO_LINES)}>one</span></Page>);
+    shown(getElement('.probe__lines'));
+    expect(tooltip()?.textContent).toBe(TWO_LINES);
   });
 
   describe('what it says to assistive technology', () => {
     it('describes a button that has words of its own while it shows, and no longer once gone', () => {
       render(<Bar />);
-      shown(button('Pull'));
-      expect(button('Pull')).toHaveAccessibleDescription('Take in what changed');
-      pointTo(button('Pull'), document.body);
+      shown(button('pull'));
+      expect(button('pull')).toHaveAccessibleDescription(PULL_TIP);
+      pointTo(button('pull'), document.body);
       pass(LEAVE_TIP_MS);
-      expect(button('Pull')).not.toHaveAttribute('aria-describedby');
+      expect(button('pull')).not.toHaveAttribute('aria-describedby');
     });
 
     it('does not describe a button named by the same words', () => {
       render(<Bar />);
-      shown(button('Close'));
-      expect(button('Close')).not.toHaveAttribute('aria-describedby');
+      shown(button('close'));
+      expect(button('close')).not.toHaveAttribute('aria-describedby');
     });
 
     it('keeps what already described the element, and gives it back after', () => {
       render(
         <Page>
-          <button type="button" aria-describedby="why" {...tip('Send your changes')}>Push</button>
-          <p id="why">Nothing to send</p>
+          <button type="button" className="tip-bar__push" aria-describedby="why" {...tip(PUSH_TIP)}>Push</button>
+          <p id="why">{NOTHING_TO_SEND}</p>
         </Page>,
       );
 
-      shown(button('Push'));
-      expect(button('Push')).toHaveAttribute('aria-describedby', `why ${TOOLTIP_ID}`);
-      fireEvent.pointerDown(button('Push'));
-      expect(button('Push')).toHaveAttribute('aria-describedby', 'why');
+      shown(button('push'));
+      expect(button('push')).toHaveAttribute('aria-describedby', `why ${TOOLTIP_ID}`);
+      fireEvent.pointerDown(button('push'));
+      expect(button('push')).toHaveAttribute('aria-describedby', 'why');
     });
 
     it('is a tooltip, drawn in the body as the dialogs are', () => {
       const { container } = render(<Bar />);
-      shown(button('Pull'));
+      shown(button('pull'));
       expect(tooltip()?.parentElement).toBe(document.body);
       expect(container.contains(tooltip())).toBe(false);
     });
@@ -337,18 +340,18 @@ describe('Tooltip', () => {
     });
 
     render(<Bar />);
-    shown(button('Pull'));
+    shown(button('pull'));
     expect(tooltip()).toHaveClass('tooltip', 'tooltip--below');
     expect(tooltip()).toHaveStyle({ left: '160px', top: '66px' });
   });
 
   it('leaves no listener and no timer behind once gone', () => {
     const { unmount } = render(<Bar />);
-    hover(button('Pull'));
+    hover(button('pull'));
     unmount();
     expect(vi.getTimerCount()).toBe(0);
     const pull = document.createElement('button');
-    pull.setAttribute('data-tip', 'Take in what changed');
+    pull.setAttribute('data-tip', PULL_TIP);
     document.body.append(pull);
     hover(pull);
     pass(SHOW_TIP_MS);

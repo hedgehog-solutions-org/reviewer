@@ -18,7 +18,7 @@ import {
 } from '../../../../support/mount-commit';
 import { press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
-import { tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
 
 const PUSH = 'POST /api/books/a/push';
 const UNDO = 'POST /api/books/a/sync/undo';

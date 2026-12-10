@@ -7,7 +7,7 @@ import { EditingProvider } from '@contexts/editing';
 import { useReview } from '@contexts/review';
 import type { Book } from '@typings/book';
 import Transcript from '@pages/review/components/transcript';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import { entry, payload } from '../../../../support/books';
 import deferred from '../../../../support/deferred';
 import fakeHttp, { ok } from '../../../../support/fake-http';
@@ -96,7 +96,7 @@ describe('the transcript', () => {
         'GET /api/books/a': () => book.promise,
       });
 
-      const { container } = renderApp(bare, { http, state: reviewing() });
+      const { container } = renderApp(bare, { http, state: reviewingAppState() });
       expect(screen.getByRole('status')).toHaveTextContent('Opening…');
       expect(screen.getByRole('status')).toHaveClass('skeleton', 'transcript__skeleton');
       expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
@@ -115,14 +115,14 @@ describe('the transcript', () => {
         'GET /api/books/a': { status: 500, payload: { error: 'broken' } },
       });
 
-      const { container } = renderApp(bare, { http, state: reviewing() });
+      const { container } = renderApp(bare, { http, state: reviewingAppState() });
       await waitFor(() => expect(transcriptOf(container)).toBeEmptyDOMElement());
       expect(transcriptOf(container)).toHaveAttribute('aria-busy', 'false');
     });
 
     it('a folder with no usable book says so', async () => {
       const http = fakeHttp({ 'GET /api/books': ok([]) });
-      renderApp(bare, { http, state: reviewing() });
+      renderApp(bare, { http, state: reviewingAppState() });
       expect(await screen.findByText(/No transcript could be opened/)).toHaveClass('transcript__empty');
     });
 
@@ -148,7 +148,7 @@ describe('the transcript', () => {
 
     it('the remembered record is scrolled to the top when the folder is entered', async () => {
       const { container } = await mountReview(<Transcript />, {
-        state: reviewing({ position: { book: 'a', record: 'r3' } }),
+        state: reviewingAppState({ position: { book: 'a', record: 'r3' } }),
       });
 
       await screen.findByText('revealed: 2#1');

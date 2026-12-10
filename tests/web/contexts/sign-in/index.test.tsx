@@ -10,7 +10,7 @@ import reportBug from '@contexts/services/report-bug';
 import { useSignIn } from '@contexts/sign-in';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok, type Route } from '../../support/fake-http';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import renderApp from '../../support/render-app';
 
 const REPO = { address: 'https://r.example.org', name: 'Archive' };
@@ -43,7 +43,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 
 const open = async (routes: Record<string, Route> = {}) => {
   const http = fakeHttp({ [LIST]: ok({ repositories: [] }), ...routes });
-  const view = renderApp(<Probe />, { http, state: atHome() });
+  const view = renderApp(<Probe />, { http, state: appState() });
   await view.user.click(button('Ask'));
 
   return { ...view, http };
@@ -407,7 +407,7 @@ describe('signing in', () => {
     };
 
     const http = fakeHttp({ [LIST]: ok({ repositories: [] }) });
-    const view = renderApp(<Twice />, { http, state: atHome() });
+    const view = renderApp(<Twice />, { http, state: appState() });
     await view.user.click(button('First'));
     await view.user.type(email(), 'o@e');
     await view.user.click(screen.getByText('Second', { selector: 'button' }));
@@ -440,7 +440,7 @@ describe('signing in', () => {
     };
 
     const http = fakeHttp({ [LIST]: ok({ repositories: [] }) });
-    const view = renderApp(<Both />, { http, state: atHome() });
+    const view = renderApp(<Both />, { http, state: appState() });
     await view.user.click(button('Sign in here'));
     expect(screen.getAllByRole('dialog')).toHaveLength(2);
     expect(email()).toHaveFocus();
@@ -505,7 +505,7 @@ describe('signing in', () => {
     };
 
     const http = fakeHttp({ [LIST]: ok({ repositories: [] }) });
-    const view = renderApp(<Asker />, { http, state: atHome() });
+    const view = renderApp(<Asker />, { http, state: appState() });
     await view.user.click(button('Ask'));
     view.unmount();
     await waitFor(() => expect(answered).toBe(false));

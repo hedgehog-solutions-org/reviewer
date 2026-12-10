@@ -3,13 +3,14 @@ import {
   describe, expect, it, vi,
 } from 'vitest';
 import ScanBar from '@pages/review/components/scan/scan-bar';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
-import { getByTip } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
+import { allElements } from '../../../../support/elements';
 
 const show = (scans: readonly string[], index: number, onShow = vi.fn()) => {
   const result = renderApp(<ScanBar scans={scans} index={index} onShow={onShow} />, {
-    state: reviewing(),
+    state: reviewingAppState(),
   });
 
   return { ...result, onShow, bar: result.container.querySelector('.scan__bar')! };
@@ -45,7 +46,7 @@ describe('the scan bar', () => {
 
   it('a button says which scan it is and which keys reach it', () => {
     show(['a.jpg', 'b.jpg'], 0);
-    expect(getByTip('b.jpg (Alt+2, or Ctrl+← / Ctrl+→)')).toBeInTheDocument();
+    expect(tipOf(allElements('.scan__page')[1]!)).toBe('b.jpg (Alt+2, or Ctrl+← / Ctrl+→)');
   });
 
   it('pressing a button asks for that scan', async () => {

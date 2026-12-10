@@ -7,7 +7,7 @@ import {
 import type { RawAnswer } from '@api/answer';
 import ReviewPage from '@pages/review';
 import Transcript from '@pages/review/components/transcript';
-import { reviewing } from '../../../../../support/app-state';
+import { reviewingAppState } from '../../../../../support/app-state';
 import deferred from '../../../../../support/deferred';
 import { entry, payload } from '../../../../../support/books';
 import fakeHttp, { ok } from '../../../../../support/fake-http';
@@ -15,7 +15,7 @@ import mountReview from '../../../../../support/mount-review';
 import { registers } from '../../../../../support/registers';
 import renderApp from '../../../../../support/render-app';
 import { press } from '../../../../../support/review-probe';
-import { tipOf } from '../../../../../support/tips';
+import tipOf from '../../../../../support/tips';
 
 const heads = vi.hoisted(() => [] as number[]);
 
@@ -234,7 +234,7 @@ describe('a record card', () => {
       'GET /api/books/a': ok(payload(registers())),
     });
 
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
+    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
     await waitFor(() => expect(container.querySelector('.part')).not.toBeNull());
     unfold(container, 'p1');
     fireEvent.mouseDown(card(container, 1));

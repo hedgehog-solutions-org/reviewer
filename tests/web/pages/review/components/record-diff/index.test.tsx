@@ -2,7 +2,7 @@ import { screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import { type DiffRow, ValueKind } from '@domain/record-diff';
 import RecordDiffView, { DiffSide, RecordDiffSingle } from '@pages/review/components/record-diff';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
 
 const row = (key: string, before: string, after: string, more: Partial<DiffRow> = {}): DiffRow => ({
@@ -18,7 +18,7 @@ const ROWS: readonly DiffRow[] = [
 const MINE = { title: 'Mine', absent: false };
 const THEIRS = { title: 'In the repository', absent: false };
 
-const draw = (ui: preact.ComponentChildren) => renderApp(ui, { state: reviewing() });
+const draw = (ui: preact.ComponentChildren) => renderApp(ui, { state: reviewingAppState() });
 
 const pair = (rows: readonly DiffRow[], onlyChanged = false) => draw(
   <RecordDiffView rows={rows} before={MINE} after={THEIRS} onlyChanged={onlyChanged} />,
@@ -43,7 +43,7 @@ describe('a record’s values side by side', () => {
   it('says a record’s type in the interface’s words', () => {
     const { container } = renderApp(
       <RecordDiffView rows={[row('type', 'birth', 'death')]} before={MINE} after={THEIRS} onlyChanged={false} />,
-      { state: reviewing(), language: 'uk' },
+      { state: reviewingAppState(), language: 'uk' },
     );
 
     expect(cells(container, DiffSide.Before)).toEqual(['народження']);

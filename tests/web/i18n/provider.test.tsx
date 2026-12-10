@@ -1,12 +1,19 @@
-import { render, renderHook, screen } from '@testing-library/preact';
+import { render, renderHook } from '@testing-library/preact';
 import type { RenderableProps } from 'preact';
 import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 
+import { Language } from '@i18n/dictionary';
 import { I18nProvider, useTranslator } from '@i18n/provider';
+import { Translator } from '@i18n/translator';
+import { t } from '../support/words';
+import { getElement } from '../support/elements';
 
-const Greeting = () => <p>{useTranslator().t('theme')}</p>;
+const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
+
+const Greeting = () => <p className="probe__greeting">{useTranslator().t('theme')}</p>;
+const greeting = () => getElement('.probe__greeting').textContent;
 
 const wrapperFor = (language: string) => {
   const Wrapper = ({ children }: RenderableProps<unknown>) => (
@@ -16,7 +23,7 @@ const wrapperFor = (language: string) => {
   return Wrapper;
 };
 
-describe('I18nProvider', () => {
+describe('<I18nProvider>', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     document.documentElement.lang = '';
@@ -36,9 +43,9 @@ describe('I18nProvider', () => {
 
   it('changing the language re-renders what was translated', () => {
     const { rerender } = render(<I18nProvider language="en"><Greeting /></I18nProvider>);
-    expect(screen.getByText('Theme')).toBeTruthy();
+    expect(greeting()).toBe(t('theme'));
     rerender(<I18nProvider language="uk"><Greeting /></I18nProvider>);
-    expect(screen.getByText('Тема')).toBeTruthy();
+    expect(greeting()).toBe(UKRAINIAN.theme);
     expect(document.documentElement.lang).toBe('uk');
   });
 

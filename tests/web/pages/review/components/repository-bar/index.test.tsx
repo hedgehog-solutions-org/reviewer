@@ -16,7 +16,7 @@ import deferred from '../../../../support/deferred';
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { LOCAL, linked } from '../../../../support/sync-views';
-import { tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
 
 const SYNC = 'GET /api/books/a/sync';
 const CHECK = 'POST /api/books/a/sync/check';

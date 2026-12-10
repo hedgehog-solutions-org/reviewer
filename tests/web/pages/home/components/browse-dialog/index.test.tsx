@@ -7,7 +7,7 @@ import {
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { Screen } from '@app';
-import { atHome, reviewing } from '../../../../support/app-state';
+import { appState, reviewingAppState } from '../../../../support/app-state';
 import deferred from '../../../../support/deferred';
 import fakeHttp, { ok, type Route } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
@@ -15,9 +15,9 @@ import {
   ARCHIVE, DOWNLOAD, HEDGEHOG, LIST, OPEN, book, books, booksAt, held, heldAt, hit, hits,
   listing, recordsAt, refused,
 } from '../../../../support/search-results';
-import { tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
 
-const OPENED = reviewing({ folder: '/books/b1', name: 'b1' });
+const OPENED = reviewingAppState({ folder: '/books/b1', name: 'b1' });
 
 interface Options {
   desktop?: boolean;
@@ -36,7 +36,7 @@ const show = (routes: Record<string, Route> = {}, options: Options = {}) => {
 
   const view = renderApp(<Screen />, {
     http,
-    state: atHome({ desktop }),
+    state: appState({ desktop }),
     ...(desktop ? { desktop: { pick_folder: pick } } : {}),
   });
 

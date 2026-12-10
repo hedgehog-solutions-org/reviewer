@@ -2,9 +2,13 @@ import { renderHook, act } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import useAsk from '@hooks/use-ask';
 
-describe('useAsk', () => {
+const CANCELLED = 'cancelled';
+const YES = 'yes';
+const SECOND = 'two';
+
+describe('useAsk()', () => {
   it('ask resolves once with the answer', async () => {
-    const { result } = renderHook(() => useAsk<string>('cancelled'));
+    const { result } = renderHook(() => useAsk<string>(CANCELLED));
     let asked!: Promise<string>;
 
     act(() => {
@@ -12,14 +16,14 @@ describe('useAsk', () => {
     });
 
     expect(result.current.shown).toBe(true);
-    act(() => result.current.answer('yes'));
+    act(() => result.current.answer(YES));
     act(() => result.current.answer('no'));
-    await expect(asked).resolves.toBe('yes');
+    await expect(asked).resolves.toBe(YES);
     expect(result.current.shown).toBe(false);
   });
 
   it('asking while it is shown throws', () => {
-    const { result } = renderHook(() => useAsk<string>('cancelled'));
+    const { result } = renderHook(() => useAsk<string>(CANCELLED));
 
     act(() => {
       result.current.ask();
@@ -29,7 +33,7 @@ describe('useAsk', () => {
   });
 
   it('can be asked again after it was answered', async () => {
-    const { result } = renderHook(() => useAsk<string>('cancelled'));
+    const { result } = renderHook(() => useAsk<string>(CANCELLED));
 
     act(() => {
       result.current.ask();
@@ -42,12 +46,12 @@ describe('useAsk', () => {
       second = result.current.ask();
     });
 
-    act(() => result.current.answer('two'));
-    await expect(second).resolves.toBe('two');
+    act(() => result.current.answer(SECOND));
+    await expect(second).resolves.toBe(SECOND);
   });
 
   it('resolves as cancelled when the asking component goes while it is shown', async () => {
-    const { result, unmount } = renderHook(() => useAsk<string>('cancelled'));
+    const { result, unmount } = renderHook(() => useAsk<string>(CANCELLED));
     let asked!: Promise<string>;
 
     act(() => {
@@ -55,6 +59,6 @@ describe('useAsk', () => {
     });
 
     unmount();
-    await expect(asked).resolves.toBe('cancelled');
+    await expect(asked).resolves.toBe(CANCELLED);
   });
 });

@@ -1,14 +1,18 @@
-import { screen } from '@testing-library/preact';
+import { waitFor } from '@testing-library/preact';
+import { expect } from 'vitest';
 import type { ComponentChildren } from 'preact';
 import { EditingProvider } from '@contexts/editing';
 import type { AppState } from '@typings/app';
 import type { Book } from '@typings/book';
-import { reviewing } from './app-state';
+import { reviewingAppState } from './app-state';
 import { entry, onePart, payload } from './books';
+import { getElement } from './elements';
 import fakeHttp, { type Route, ok } from './fake-http';
 import { registers } from './registers';
 import renderApp from './render-app';
 import { ReviewProbe, ReviewProviders } from './review-probe';
+
+export const BOOK_A_OPEN = 'book: a at 0';
 
 export interface MountOptions {
   readonly routes?: Readonly<Record<string, Route>>;
@@ -20,7 +24,7 @@ export interface MountOptions {
 }
 
 const mountReview = async (ui: ComponentChildren, options: MountOptions = {}) => {
-  const { book = registers(), done = [], state = reviewing() } = options;
+  const { book = registers(), done = [], state = reviewingAppState() } = options;
 
   const http = fakeHttp({
     'GET /api/books': ok([entry('a'), entry('b')]),
@@ -37,7 +41,8 @@ const mountReview = async (ui: ComponentChildren, options: MountOptions = {}) =>
     { http, state },
   );
 
-  await screen.findByText(options.opened ?? 'book: a at 0');
+  const opened = options.opened ?? BOOK_A_OPEN;
+  await waitFor(() => expect(getElement('.review-probe__book').textContent).toBe(opened));
 
   return { http, ...rendered };
 };

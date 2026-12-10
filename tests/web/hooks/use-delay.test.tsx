@@ -8,7 +8,7 @@ const pass = (ms: number) => act(() => {
   vi.advanceTimersByTime(ms);
 });
 
-describe('useDelay', () => {
+describe('useDelay()', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -17,15 +17,12 @@ describe('useDelay', () => {
     expect(result.current).toBe(false);
   });
 
-  it('has passed once the delay is over, and not a moment sooner', () => {
+  it('has passed once the delay is over, and not a moment sooner: short enough to be felt as at once, long enough to pass a fast answer by', () => {
     const { result } = renderHook(() => useDelay());
     pass(SHOW_DELAY_MS - 1);
     expect(result.current).toBe(false);
     pass(1);
     expect(result.current).toBe(true);
-  });
-
-  it('waits a time short enough to be felt as at once, and long enough to pass a fast answer by', () => {
     expect(SHOW_DELAY_MS).toBeGreaterThanOrEqual(150);
     expect(SHOW_DELAY_MS).toBeLessThanOrEqual(200);
   });

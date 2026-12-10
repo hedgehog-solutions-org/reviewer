@@ -16,7 +16,7 @@ const mount = () => {
   return { ...view, alive: () => seen.ref?.current, ref: () => seen.ref! };
 };
 
-describe('useAliveRef', () => {
+describe('useAliveRef()', () => {
   it('is alive while the component is on the page', () => {
     const { alive } = mount();
     expect(alive()).toBe(true);

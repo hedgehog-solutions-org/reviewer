@@ -9,7 +9,7 @@ import type { RawAnswer } from '@api/answer';
 import { useEditing } from '@contexts/editing';
 import type { Editing } from '@typings/editing-context';
 import Transcript from '@pages/review/components/transcript';
-import { reviewing } from '../../../../../support/app-state';
+import { reviewingAppState } from '../../../../../support/app-state';
 import deferred from '../../../../../support/deferred';
 import { type Route, ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
@@ -157,7 +157,7 @@ describe('editing a value', () => {
 
         return answers[asked - 1]!.promise;
       },
-      'PUT /api/settings': ok(reviewing({ language: 'uk' })),
+      'PUT /api/settings': ok(reviewingAppState({ language: 'uk' })),
     });
 
     typeIn(field(container, 0), 'Ivan');

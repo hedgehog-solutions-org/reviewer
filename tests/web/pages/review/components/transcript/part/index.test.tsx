@@ -11,7 +11,7 @@ import { ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
 import runningAnimations, { type RunningAnimations } from '../../../../../support/running-animations';
 import { press } from '../../../../../support/review-probe';
-import { tipOf } from '../../../../../support/tips';
+import tipOf from '../../../../../support/tips';
 
 const section = (container: Element, part: string) => (
   container.querySelector<HTMLElement>(`.part[data-part="${part}"]`)!

@@ -9,7 +9,7 @@ import type { RawAnswer } from '@api/answer';
 import { useApp } from '@contexts/app';
 import { SearchMode } from '@models/search/browse-model';
 import { SearchProvider, useSearch } from '@contexts/search';
-import { atHome, reviewing } from '../../support/app-state';
+import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok, type Route } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
@@ -18,7 +18,7 @@ import {
   listing, recordsAt, refused,
 } from '../../support/search-results';
 
-const OPENED = reviewing({ folder: '/books/b1', name: 'b1' });
+const OPENED = reviewingAppState({ folder: '/books/b1', name: 'b1' });
 
 const Probe = () => {
   const search = useSearch();
@@ -91,7 +91,7 @@ const mount = (routes: Record<string, Route>, options: Options = {}) => {
 
   const view = renderApp(closable ? <Closable /> : <SearchProvider><Probe /></SearchProvider>, {
     http,
-    state: atHome({ desktop }),
+    state: appState({ desktop }),
     ...(desktop ? { desktop: { pick_folder: pick } } : {}),
   });
 

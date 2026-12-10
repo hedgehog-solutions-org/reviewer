@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { EditingProvider } from '@contexts/editing';
 import Transcript from '@pages/review/components/transcript';
 import ValueField from '@pages/review/components/transcript/value-field';
-import { reviewing } from '../../../../../support/app-state';
+import { reviewingAppState } from '../../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../../support/fake-http';
 import renderApp from '../../../../../support/render-app';
 import { ReviewProviders, press } from '../../../../../support/review-probe';
@@ -30,7 +30,7 @@ const Shown = ({ first }: { first: ComponentChildren }) => {
 
 const render = (ui: ComponentChildren) => {
   const rendered = renderApp(within(<Shown first={ui} />), {
-    http: fakeHttp({ 'GET /api/books': ok([]) }), state: reviewing(),
+    http: fakeHttp({ 'GET /api/books': ok([]) }), state: reviewingAppState(),
   });
 
   return { ...rendered, rerender: (next: ComponentChildren) => act(() => shown.show(next)) };

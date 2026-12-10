@@ -2,7 +2,7 @@ import { screen } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import type { HistoryEntry } from '@typings/history';
 import EntryDetailBlock from '@pages/review/components/entry-detail';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
 
 const labels = (path: string) => `label of ${path}`;
@@ -14,7 +14,7 @@ const entry = (more: Partial<HistoryEntry> = {}): HistoryEntry => ({
 
 const draw = (shown: HistoryEntry, suggested = false) => renderApp(
   <EntryDetailBlock entry={shown} suggested={suggested} labels={labels} values={values} />,
-  { state: reviewing() },
+  { state: reviewingAppState() },
 );
 
 describe('what an entry says beyond its row', () => {

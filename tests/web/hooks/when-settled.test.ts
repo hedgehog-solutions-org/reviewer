@@ -16,7 +16,7 @@ const turn = async (): Promise<void> => {
   await Promise.resolve();
 };
 
-describe('whenSettled', () => {
+describe('whenSettled()', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 

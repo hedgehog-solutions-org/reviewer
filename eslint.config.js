@@ -6,11 +6,15 @@
 // held in a const (where Airbnb asks for a declaration), a default export is its own statement
 // by name after the definition, and every `if`, `else` and loop has
 // braces (where Airbnb lets a one-line body go without). A statement of several lines, and a
-// `return`, is set apart by blank lines.
+// `return`, is set apart by blank lines. The page's tests that follow the rules of the README
+// ("The page's tests: the rules") have one top-level describe, named after what they test, and
+// find no element by its words.
 import { configs, plugins } from 'eslint-config-airbnb-extended';
 import globals from 'globals';
 import arrowFunctions from './eslint/arrow-functions.js';
 import defaultExportApart from './eslint/default-export-apart.js';
+import describeUnderTest from './eslint/describe-under-test.js';
+import noUiWording from './eslint/no-ui-wording.js';
 import whyComments from './eslint/why-comments.js';
 
 // Airbnb's own restrictions, repeated because a rule's options are replaced, not merged.
@@ -55,6 +59,8 @@ const reviewer = {
   rules: {
     'arrow-functions': arrowFunctions,
     'default-export-apart': defaultExportApart,
+    'describe-under-test': describeUnderTest,
+    'no-ui-wording': noUiWording,
     'why-comments': whyComments,
   },
 };
@@ -68,6 +74,11 @@ const CAMEL_SVG_ATTRIBUTE = 'JSXAttribute[name.name=/^(stroke|fill|clip|font|mar
 
 const TESTS = 'tests/web';
 const PAGE_FILES = ['src/web/**/*.{ts,tsx}', `${TESTS}/**/*.{ts,tsx}`, 'vite.config.ts'];
+
+// The folders of tests/web whose tests follow the rules of the page's tests (README): a folder
+// is added here once its tests are converted, until the list is every folder.
+const RULED_TESTS = ['app', 'components', 'hooks', 'i18n', 'platform', 'support']
+  .map((folder) => `${TESTS}/${folder}/**/*.{ts,tsx}`);
 
 // Airbnb's React rules, applied to the Preact app only.
 const reactConfigs = [...configs.react.recommended, ...configs.react.typescript]
@@ -232,6 +243,18 @@ const config = [
     name: 'reviewer/models',
     files: [`${SRC}/models/**/*.{ts,tsx}`, `${SRC}/pages/*/models/**/*.{ts,tsx}`],
     rules: { 'no-restricted-imports': ['error', { patterns: PREACT_IMPORTS }] },
+  },
+  {
+    name: 'reviewer/test-rules',
+    files: RULED_TESTS,
+    plugins: { reviewer },
+    rules: { 'reviewer/no-ui-wording': 'error' },
+  },
+  {
+    name: 'reviewer/test-files',
+    files: RULED_TESTS.map((glob) => glob.replace('*.{ts,tsx}', '*.test.{ts,tsx}')),
+    plugins: { reviewer },
+    rules: { 'reviewer/describe-under-test': 'error' },
   },
   {
     name: 'reviewer/size',

@@ -1,15 +1,19 @@
-import { screen } from '@testing-library/preact';
+import { waitFor } from '@testing-library/preact';
+import { expect } from 'vitest';
 import type { ComponentChildren } from 'preact';
 import { CommitProvider, useCommit } from '@contexts/commit';
 import { DetailsProvider } from '@contexts/details';
 import { SyncProvider, useSync } from '@contexts/sync';
 import type { SyncView } from '@typings/sync';
 import { details } from './book-details';
+import { findElement, getElement } from './elements';
 import { type Call, type Route, ok } from './fake-http';
 import mountReview from './mount-review';
 import { press } from './review-probe';
 
 export const SYNC = 'GET /api/books/a/sync';
+const VIEW_HERE = 'sync view: here';
+const COMMIT_READ = 'commit read: yes';
 export const CHECK = 'POST /api/books/a/sync/check';
 
 const Opener = () => {
@@ -18,8 +22,8 @@ const Opener = () => {
 
   return (
     <>
-      <p>{`sync view: ${view ? 'here' : '-'}`}</p>
-      <p>{`commit read: ${sheet?.loaded ? 'yes' : 'no'}`}</p>
+      <p className="commit-probe__view">{`sync view: ${view ? 'here' : '-'}`}</p>
+      <p className="commit-probe__read">{`commit read: ${sheet?.loaded ? 'yes' : 'no'}`}</p>
       <button type="button" onClick={recheck}>recheck</button>
       <button type="button" onClick={() => open()}>open commit</button>
       <button type="button" onClick={() => open({ record: 'r2' })}>open at r2</button>
@@ -53,10 +57,10 @@ export const mountCommit = async (
 );
 
 export const openCommit = async (opener = 'open commit') => {
-  await screen.findByText('sync view: here');
+  await waitFor(() => expect(getElement('.commit-probe__view').textContent).toBe(VIEW_HERE));
   press(opener);
-  await screen.findByRole('dialog');
-  await screen.findByText('commit read: yes');
+  await findElement('.dialog.commit');
+  await waitFor(() => expect(getElement('.commit-probe__read').textContent).toBe(COMMIT_READ));
 };
 
 export const sentTo = (http: { calls: readonly Call[] }, call: string) => http.calls

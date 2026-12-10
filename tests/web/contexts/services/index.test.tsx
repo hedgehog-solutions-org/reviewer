@@ -4,12 +4,12 @@ import {
   describe, expect, it, vi,
 } from 'vitest';
 import { ServicesProvider, useServices } from '@contexts/services';
-import { atHome } from '../../support/app-state';
+import { appState } from '../../support/app-state';
 import fakeHttp, { ok } from '../../support/fake-http';
 
 describe('ServicesProvider', () => {
   it('every service asks the server through the one http client given', async () => {
-    const http = fakeHttp({ 'GET /api/state': ok(atHome()), 'GET /api/repositories': ok({ repositories: [] }) });
+    const http = fakeHttp({ 'GET /api/state': ok(appState()), 'GET /api/repositories': ok({ repositories: [] }) });
 
     const Wrapper = ({ children }: RenderableProps<unknown>) => (
       <ServicesProvider http={http}>{children}</ServicesProvider>

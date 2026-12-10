@@ -3,20 +3,20 @@ import { describe, expect, it } from 'vitest';
 import { EditingProvider } from '@contexts/editing';
 import { SyncProvider } from '@contexts/sync';
 import Topbar from '@pages/review/components/topbar';
-import { atHome, reviewing } from '../../../../support/app-state';
+import { appState, reviewingAppState } from '../../../../support/app-state';
 import { entry, payload } from '../../../../support/books';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
-import { tipOf } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
 
 const mount = () => {
   const http = fakeHttp({
     'GET /api/books': ok([entry('a')]),
     'GET /api/books/a': ok(payload()),
     'PUT /api/position': ok({}),
-    'POST /api/close': ok(atHome()),
+    'POST /api/close': ok(appState()),
     'GET /api/books/a/sync': ok(linked()),
   });
 
@@ -31,7 +31,7 @@ const mount = () => {
     </ReviewProviders>
   );
 
-  return { http, ...renderApp(ui, { http, state: reviewing({ folder: '/books/1946', name: '1946' }) }) };
+  return { http, ...renderApp(ui, { http, state: reviewingAppState({ folder: '/books/1946', name: '1946' }) }) };
 };
 
 const back = () => screen.getByRole('button', { name: '← Folders' });

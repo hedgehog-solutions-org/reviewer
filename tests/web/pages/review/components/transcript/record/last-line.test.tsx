@@ -5,9 +5,9 @@ import {
 import { HistoryItem } from '@domain/history';
 import type { ItemLine } from '@models/history/item-lines';
 import LastLine from '@pages/review/components/transcript/record/last-line';
-import { reviewing } from '../../../../../support/app-state';
+import { reviewingAppState } from '../../../../../support/app-state';
 import renderApp from '../../../../../support/render-app';
-import { tipOf } from '../../../../../support/tips';
+import tipOf from '../../../../../support/tips';
 
 const line = (more: Partial<ItemLine> = {}): ItemLine => ({
   text: 'Nov 27, 2026 · changed · Ivan',
@@ -23,7 +23,7 @@ const line = (more: Partial<ItemLine> = {}): ItemLine => ({
 
 const draw = (block: string, shown: ItemLine | null) => renderApp(
   <LastLine block={block} line={shown} onOpen={() => {}} />,
-  { state: reviewing() },
+  { state: reviewingAppState() },
 );
 
 describe('an item\'s last line in the repository', () => {
@@ -49,7 +49,7 @@ describe('an item\'s last line in the repository', () => {
 
   it('pressing it opens the history of its item', () => {
     const onOpen = vi.fn();
-    renderApp(<LastLine block="record" line={line()} onOpen={onOpen} />, { state: reviewing() });
+    renderApp(<LastLine block="record" line={line()} onOpen={onOpen} />, { state: reviewingAppState() });
     fireEvent.click(screen.getByRole('button', { name: 'Nov 27, 2026 · changed · Ivan' }));
     expect(onOpen).toHaveBeenCalledWith({ item: HistoryItem.Record, id: 'r1' });
   });

@@ -10,12 +10,13 @@ import {
   fit, wheelFactor, zoomAt, transformOf,
 } from '@pages/review/models/scan-view';
 import Scan from '@pages/review/components/scan';
-import { reviewing } from '../../../../support/app-state';
+import { reviewingAppState } from '../../../../support/app-state';
 import { entry, part, record } from '../../../../support/books';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
-import { getByTip } from '../../../../support/tips';
+import tipOf from '../../../../support/tips';
+import { allElements } from '../../../../support/elements';
 
 const PANE = {
   left: 100, top: 50, width: 800, height: 400,
@@ -51,7 +52,7 @@ const mount = async () => {
       <ReviewProbe />
       <Harness />
     </ReviewProviders>,
-    { http: fakeHttp(routes), state: reviewing() },
+    { http: fakeHttp(routes), state: reviewingAppState() },
   );
 
   await screen.findByText('record: r1');
@@ -100,7 +101,9 @@ describe('the scan of the selected record', () => {
     const { image, user } = await mount();
     press('select r2');
     expect(image).toHaveAttribute('src', '/scans/a/x.jpg');
-    await user.click(getByTip('y.jpg (Alt+2, or Ctrl+← / Ctrl+→)'));
+    const second = allElements('.scan__page')[1]!;
+    expect(tipOf(second)).toBe('y.jpg (Alt+2, or Ctrl+← / Ctrl+→)');
+    await user.click(second);
     expect(image).toHaveAttribute('src', '/scans/a/y.jpg');
   });
 

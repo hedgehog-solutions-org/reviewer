@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { DetailsProvider, DetailsPurpose, useDetails } from '@contexts/details';
 import { SyncProvider } from '@contexts/sync';
 import type { BookDetails } from '@typings/details';
 import type { SyncView } from '@typings/sync';
 import { details } from './book-details';
+import { getElement } from './elements';
 import { type Route, ok } from './fake-http';
 import mountReview from './mount-review';
 import { LOCAL } from './sync-views';
@@ -17,8 +17,8 @@ const Opener = () => {
 
   return (
     <>
-      <button type="button" onClick={() => open('a', DetailsPurpose.Edit)}>open</button>
-      <button type="button" onClick={() => open('a', DetailsPurpose.Publishing)}>publish</button>
+      <button type="button" className="details-probe__open" onClick={() => open('a', DetailsPurpose.Edit)}>open</button>
+      <button type="button" className="details-probe__publish" onClick={() => open('a', DetailsPurpose.Publishing)}>publish</button>
     </>
   );
 };
@@ -48,14 +48,14 @@ const mountDetails = async (form: ComponentChildren, options: DetailsMount = {})
     },
   );
 
-  await mounted.user.click(screen.getByRole('button', { name: options.opener ?? 'open' }));
+  await mounted.user.click(getElement(`.details-probe__${options.opener ?? 'open'}`));
 
   return mounted;
 };
 
 export default mountDetails;
 
-export const dialog = () => screen.getByRole('dialog');
+export const dialog = () => getElement('.dialog.details');
 
 export const sent = (http: { calls: readonly { method: string; path: string }[] }) => (
   http.calls.filter((call) => `${call.method} ${call.path}` === SAVE)

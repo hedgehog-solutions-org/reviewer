@@ -1,46 +1,56 @@
-import { screen } from '@testing-library/preact';
+import { waitFor } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
 import {
   afterEach, describe, expect, it,
 } from 'vitest';
 import { useApp } from '@contexts/app';
+import { Language } from '@i18n/dictionary';
 import { useTranslator } from '@i18n/provider';
-import { atHome, reviewing } from './app-state';
+import { Translator } from '@i18n/translator';
+import { appState, reviewingAppState } from './app-state';
+import { getElement, queryElement } from './elements';
 import fakeHttp, { ok } from './fake-http';
 import renderApp from './render-app';
+import { t } from './words';
+
+const NAME = 'x';
+const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
 
 const Folder = () => {
   const { state } = useApp();
-  const t = useTranslator();
+  const i18n = useTranslator();
   const [shown, setShown] = useState(false);
 
   return (
     <div>
-      <p>{`${t.t('theme')}: ${state.name ?? '-'}`}</p>
-      <button type="button" onClick={() => setShown(true)}>show</button>
-      {shown && <p>shown</p>}
+      <p className="probe__folder">{`${i18n.t('theme')}: ${state.name ?? '-'}`}</p>
+      <button type="button" className="probe__show" onClick={() => setShown(true)}>show</button>
+      {shown && <p className="probe__shown">shown</p>}
     </div>
   );
 };
 
-describe('renderApp', () => {
+const folder = () => getElement('.probe__folder').textContent;
+
+describe('renderApp()', () => {
   afterEach(() => {
     document.documentElement.lang = '';
   });
 
   it('a component sees the state given, in the language given', () => {
-    renderApp(<Folder />, { state: reviewing(), language: 'uk' });
-    expect(screen.getByText('Тема: 1946')).toBeInTheDocument();
+    const state = reviewingAppState();
+    renderApp(<Folder />, { state, language: 'uk' });
+    expect(folder()).toBe(`${String(UKRAINIAN.theme)}: ${state.name ?? ''}`);
   });
 
   it('with no state given, the state is asked of the server as the app starts', async () => {
-    renderApp(<Folder />, { http: fakeHttp({ 'GET /api/state': ok(atHome({ name: 'x' })) }) });
-    expect(await screen.findByText('Theme: x')).toBeInTheDocument();
+    renderApp(<Folder />, { http: fakeHttp({ 'GET /api/state': ok(appState({ name: NAME })) }) });
+    await waitFor(() => expect(folder()).toBe(`${t('theme')}: ${NAME}`));
   });
 
   it('gives a user that acts on the page', async () => {
-    const { user } = renderApp(<Folder />, { state: atHome() });
-    await user.click(screen.getByRole('button', { name: 'show' }));
-    expect(screen.getByText('shown')).toBeInTheDocument();
+    const { user } = renderApp(<Folder />, { state: appState() });
+    await user.click(getElement('.probe__show'));
+    expect(queryElement('.probe__shown')).not.toBeNull();
   });
 });

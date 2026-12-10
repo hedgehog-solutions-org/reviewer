@@ -37,7 +37,7 @@ const EmailChip = ({
   return (
     <button
       type="button"
-      className={className}
+      className={className ? `email-chip ${className}` : 'email-chip'}
       aria-label={label}
       tabIndex={tabIndex}
       {...tip(copied ? i18n.t('lineCopied') : email)}

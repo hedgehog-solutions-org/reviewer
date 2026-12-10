@@ -5,7 +5,7 @@ import {
 import type { RawAnswer } from '@api/answer';
 import Theme from '@domain/app';
 import { useApp } from '@contexts/app';
-import { atHome, reviewing } from '../../support/app-state';
+import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
@@ -35,7 +35,7 @@ const Probe = () => {
       <p>{`recent: ${app.state.recent.map((folder) => folder.name).join(', ')}`}</p>
       <p>{`theme: ${app.state.theme}`}</p>
       {act('open', () => app.openFolder('/books/1946'))}
-      {act('downloaded', () => app.openDownloaded(reviewing()))}
+      {act('downloaded', () => app.openDownloaded(reviewingAppState()))}
       {act('back', () => app.backToFolders())}
       {act('forget', () => app.forgetRecent('/books/1946'))}
       {act('dark', () => app.saveSettings({ theme: Theme.Dark }))}
@@ -55,9 +55,9 @@ const inTurn = (...answers: (RawAnswer | Promise<RawAnswer>)[]) => () => answers
 
 describe('the app context', () => {
   it('opening a folder the server refuses shows why and refreshes the recent folders', async () => {
-    const fresh = atHome({ recent: [{ path: '/books/1947', name: '1947', exists: true }] });
+    const fresh = appState({ recent: [{ path: '/books/1947', name: '1947', exists: true }] });
     const http = fakeHttp({ 'POST /api/open': GONE, 'GET /api/state': ok(fresh) });
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'open' }));
     expect(await screen.findByText('error: That folder no longer exists.')).toBeInTheDocument();
     expect(await screen.findByText('recent: 1947')).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('the app context', () => {
 
   it('opening a folder while the server does not answer says it is not responding and ends busy', async () => {
     const http = fakeHttp({ 'POST /api/open': new Error('offline') });
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'open' }));
     expect(await screen.findByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
     expect(screen.getByText('busy: no')).toBeInTheDocument();
@@ -79,21 +79,21 @@ describe('the app context', () => {
 
   it('opening a folder clears the last error, is busy until the server answers, then reviews it', async () => {
     const opened = deferred<RawAnswer>();
-    const http = fakeHttp({ 'POST /api/open': inTurn(GONE, opened.promise), 'GET /api/state': ok(atHome()) });
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const http = fakeHttp({ 'POST /api/open': inTurn(GONE, opened.promise), 'GET /api/state': ok(appState()) });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'open' }));
     await screen.findByText('error: That folder no longer exists.');
     await user.click(screen.getByRole('button', { name: 'open' }));
     expect(await screen.findByText('busy: yes')).toBeInTheDocument();
     expect(screen.getByText('error:')).toBeInTheDocument();
-    opened.resolve(ok(reviewing()));
+    opened.resolve(ok(reviewingAppState()));
     expect(await screen.findByText('page: review')).toBeInTheDocument();
     expect(screen.getByText('busy: no')).toBeInTheDocument();
   });
 
   it('a book downloaded into a folder goes on to that folder, the last error cleared', async () => {
-    const http = fakeHttp({ 'POST /api/open': GONE, 'GET /api/state': ok(atHome()) });
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const http = fakeHttp({ 'POST /api/open': GONE, 'GET /api/state': ok(appState()) });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'open' }));
     await screen.findByText('error: That folder no longer exists.');
     await user.click(screen.getByRole('button', { name: 'downloaded' }));
@@ -102,8 +102,8 @@ describe('the app context', () => {
   });
 
   it('going back to the folders asks the review page first and stays when it says no', async () => {
-    const http = fakeHttp({ 'POST /api/close': ok(atHome()) });
-    const { user } = renderApp(<Probe />, { http, state: reviewing() });
+    const http = fakeHttp({ 'POST /api/close': ok(appState()) });
+    const { user } = renderApp(<Probe />, { http, state: reviewingAppState() });
     await user.click(screen.getByRole('button', { name: 'stay' }));
     await user.click(screen.getByRole('button', { name: 'back' }));
     await flush();
@@ -112,8 +112,8 @@ describe('the app context', () => {
   });
 
   it('going back to the folders closes the folder and shows the home page once the review page agrees', async () => {
-    const http = fakeHttp({ 'POST /api/close': ok(atHome()) });
-    const { user } = renderApp(<Probe />, { http, state: reviewing() });
+    const http = fakeHttp({ 'POST /api/close': ok(appState()) });
+    const { user } = renderApp(<Probe />, { http, state: reviewingAppState() });
     await user.click(screen.getByRole('button', { name: 'agree' }));
     await user.click(screen.getByRole('button', { name: 'back' }));
     expect(await screen.findByText('page: home')).toBeInTheDocument();
@@ -121,15 +121,15 @@ describe('the app context', () => {
   });
 
   it('going back to the folders with no review page asking leaves at once', async () => {
-    const http = fakeHttp({ 'POST /api/close': ok(atHome()) });
-    const { user } = renderApp(<Probe />, { http, state: reviewing() });
+    const http = fakeHttp({ 'POST /api/close': ok(appState()) });
+    const { user } = renderApp(<Probe />, { http, state: reviewingAppState() });
     await user.click(screen.getByRole('button', { name: 'back' }));
     expect(await screen.findByText('page: home')).toBeInTheDocument();
   });
 
   it('a folder the server does not close stays on the review page', async () => {
     const http = fakeHttp({ 'POST /api/close': new Error('offline') });
-    const { user } = renderApp(<Probe />, { http, state: reviewing() });
+    const { user } = renderApp(<Probe />, { http, state: reviewingAppState() });
     await user.click(screen.getByRole('button', { name: 'back' }));
     await waitFor(() => expect(http.calls).toHaveLength(1));
     await flush();
@@ -137,8 +137,8 @@ describe('the app context', () => {
   });
 
   it('a folder dropped on the window is opened only while the home page is shown', async () => {
-    const http = fakeHttp({ 'POST /api/open': ok(reviewing()) });
-    const { host } = renderApp(<Probe />, { http, state: atHome(), desktop: {} });
+    const http = fakeHttp({ 'POST /api/open': ok(reviewingAppState()) });
+    const { host } = renderApp(<Probe />, { http, state: appState(), desktop: {} });
     host.reviewerDropped?.('/books/1946');
     expect(await screen.findByText('page: review')).toBeInTheDocument();
     host.reviewerDropped?.('/books/1947');
@@ -159,14 +159,14 @@ describe('the app context', () => {
       },
     });
 
-    const { host } = renderApp(<Probe />, { http, state: atHome(), desktop: {} });
+    const { host } = renderApp(<Probe />, { http, state: appState(), desktop: {} });
     host.reviewerDropped?.('/books/1946');
     await waitFor(() => expect(report).toHaveBeenCalledWith(bug));
   });
 
   it('a drop that names no folder opens nothing', async () => {
-    const http = fakeHttp({ 'POST /api/open': ok(reviewing()) });
-    const { host } = renderApp(<Probe />, { http, state: atHome(), desktop: {} });
+    const http = fakeHttp({ 'POST /api/open': ok(reviewingAppState()) });
+    const { host } = renderApp(<Probe />, { http, state: appState(), desktop: {} });
     host.reviewerDropped?.('');
     await flush();
     expect(http.calls).toEqual([]);
@@ -176,7 +176,7 @@ describe('the app context', () => {
     const closeNow = vi.fn(async () => {});
 
     const { user, host } = renderApp(<Probe />, {
-      state: reviewing(), desktop: { close_now: closeNow },
+      state: reviewingAppState(), desktop: { close_now: closeNow },
     });
 
     await user.click(screen.getByRole('button', { name: 'stay' }));
@@ -189,14 +189,14 @@ describe('the app context', () => {
 
   it('closing the window with no review page asking closes at once', async () => {
     const closeNow = vi.fn(async () => {});
-    const { host } = renderApp(<Probe />, { state: atHome(), desktop: { close_now: closeNow } });
+    const { host } = renderApp(<Probe />, { state: appState(), desktop: { close_now: closeNow } });
     await host.reviewerRequestClose?.();
     expect(closeNow).toHaveBeenCalledOnce();
   });
 
   it('forgetting a recent folder takes the recent folders the server answers', async () => {
-    const http = fakeHttp({ 'DELETE /api/recent': ok(atHome()) });
-    const state = atHome({ recent: reviewing().recent });
+    const http = fakeHttp({ 'DELETE /api/recent': ok(appState()) });
+    const state = appState({ recent: reviewingAppState().recent });
     const { user } = renderApp(<Probe />, { http, state });
     expect(screen.getByText('recent: 1946')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'forget' }));
@@ -207,11 +207,11 @@ describe('the app context', () => {
   it('a changed setting takes effect before the server answers, and is sent to be saved', async () => {
     const saved = deferred<RawAnswer>();
     const http = fakeHttp({ 'PUT /api/settings': () => saved.promise });
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'dark' }));
     expect(await screen.findByText('theme: dark')).toBeInTheDocument();
     expect(http.calls[0]?.body).toEqual({ theme: 'dark' });
-    saved.resolve(ok(atHome({ theme: Theme.Dark, recent: reviewing().recent })));
+    saved.resolve(ok(appState({ theme: Theme.Dark, recent: reviewingAppState().recent })));
     await flush();
     expect(screen.getByText('recent:')).toBeInTheDocument();
   });
@@ -221,7 +221,7 @@ describe('the app context', () => {
       'PUT /api/settings': inTurn({ status: 500, payload: { error: 'disk full' } }),
     });
 
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'dark' }));
     await waitFor(() => expect(http.calls).toHaveLength(1));
     await flush();
@@ -230,7 +230,7 @@ describe('the app context', () => {
   });
 
   it('the app can be told the server is not responding, and says so', async () => {
-    const { user } = renderApp(<Probe />, { state: reviewing() });
+    const { user } = renderApp(<Probe />, { state: reviewingAppState() });
     await user.click(screen.getByRole('button', { name: 'not responding' }));
     expect(await screen.findByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
   });
@@ -238,11 +238,11 @@ describe('the app context', () => {
   it('changing the language clears the error, which was in the old language', async () => {
     const http = fakeHttp({
       'POST /api/open': GONE,
-      'GET /api/state': ok(atHome()),
-      'PUT /api/settings': ok(atHome({ language: 'uk' })),
+      'GET /api/state': ok(appState()),
+      'PUT /api/settings': ok(appState({ language: 'uk' })),
     });
 
-    const { user } = renderApp(<Probe />, { http, state: atHome() });
+    const { user } = renderApp(<Probe />, { http, state: appState() });
     await user.click(screen.getByRole('button', { name: 'open' }));
     await screen.findByText('error: That folder no longer exists.');
     await user.click(screen.getByRole('button', { name: 'ukrainian' }));
