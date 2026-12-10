@@ -3,6 +3,7 @@ import RecordDiff from '@domain/record-diff';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
 import type { RejectedItem } from '@typings/local-changes-model';
+import { tip } from '@components/tooltip/tip';
 import RecordDiffLabels from '../../models/record-diff-labels';
 import { DiffSide, RecordDiffSingle } from '../record-diff';
 import {
@@ -39,7 +40,7 @@ const RejectedCard = ({ item, card }: { item: RejectedItem; card: CardState }) =
           busy={card.busy}
         />
         {change?.kindLabel && <span className="commit__kind">{i18n.t(change.kindLabel)}</span>}
-        <span className="commit__badge commit__badge--error" title={i18n.t('markRecordRejectedTitle')}>
+        <span className="commit__badge commit__badge--error" {...tip(i18n.t('markRecordRejectedTitle'))}>
           {i18n.t('markRecordRejected')}
         </span>
       </div>

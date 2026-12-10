@@ -18,6 +18,7 @@ import {
 } from '../../../../support/mount-commit';
 import { press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
+import { tipOf } from '../../../../support/tips';
 
 const PUSH = 'POST /api/books/a/push';
 const UNDO = 'POST /api/books/a/sync/undo';
@@ -203,7 +204,7 @@ describe('the commit dialog', () => {
       await openCommit();
       const tick = option(/Record r1/).querySelector('.commit__tick')!;
       expect(tick).toBeDisabled();
-      expect(tick).toHaveAttribute('title', expect.stringMatching(/^Not sent: /));
+      expect(tipOf(tick)).toMatch(/^Not sent: /);
       expect(option(/Record r1/).querySelector('.commit__where--held')).not.toBeNull();
     });
 
@@ -214,7 +215,7 @@ describe('the commit dialog', () => {
       keyOnList(' ');
       const status = option(/status/).querySelector('.commit__tick')!;
       expect(status).toBeDisabled();
-      expect(status).toHaveAttribute('title', expect.stringMatching(/tick them first/));
+      expect(tipOf(status)).toMatch(/tick them first/);
     });
 
     it('a chip opens the dialog with its change selected', async () => {
@@ -274,7 +275,7 @@ describe('the commit dialog', () => {
       await mount(withChanges([edited('r2')], { conflicts: [conflict('r1')] }));
       await openCommit();
       expect(pushButton()).toBeDisabled();
-      expect(pushButton()).toHaveAttribute('title', 'Settle the conflicts first: a push waits for them');
+      expect(tipOf(pushButton())).toBe('Settle the conflicts first: a push waits for them');
     });
 
     it('the dialog draws every button waiting while an action runs', async () => {

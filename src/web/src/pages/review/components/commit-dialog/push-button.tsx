@@ -1,6 +1,7 @@
 import { useCommit } from '@contexts/commit';
 import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 
 const PushButton = ({ sheet }: { sheet: CommitSheet }) => {
   const i18n = useTranslator();
@@ -11,7 +12,7 @@ const PushButton = ({ sheet }: { sheet: CommitSheet }) => {
     <button
       className="dialog__button dialog__button--primary commit__push"
       type="button"
-      title={i18n.t(sheet.conflicted ? 'commitPushConflicts' : 'commitPushTitle')}
+      {...tip(i18n.t(sheet.conflicted ? 'commitPushConflicts' : 'commitPushTitle'))}
       disabled={!sheet.pushable}
       onClick={push}
     >

@@ -9,6 +9,7 @@ import useExitCopy from '@hooks/use-exit-copy';
 import type { NewComment } from '@typings/discussion';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';
+import { labelTip } from '@components/tooltip/tip';
 import CommentItem from './comment-item';
 import Composer from './composer';
 import type { ComposerRegistry } from '../../types/composer-keys';
@@ -85,8 +86,7 @@ const DiscussionPaneBody = ({ sheet }: { sheet: DiscussionSheet }) => {
         <button
           className="discussion__close"
           type="button"
-          title={i18n.t('close')}
-          aria-label={i18n.t('close')}
+          {...labelTip(i18n.t('close'))}
           onClick={close}
         >
           ×

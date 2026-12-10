@@ -167,7 +167,7 @@ make. Each folder has one job:
 | `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
 | `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `find`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
 | `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
-| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary, the spinner and the skeleton that show a wait |
+| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary, the spinner and the skeleton that show a wait, the tooltip |
 | `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`), waiting until an element's animations have ended (`when-settled`), the copy that what closed leaves behind to fade out (`use-exit-copy`), the short time before a wait is shown (`use-delay`) |
 | `i18n/` | the translator, and the strings in English and Ukrainian |
 | `platform/` | the desktop window around the page (`window.pywebview.api`), the clipboard, the platform's modifier key, the highlights drawn over a text |
@@ -214,6 +214,15 @@ says its `label` just after (a status that arrives with its words is often not r
 hidden from it, a spinner alone is named by its `label`, and the list that is being filled is
 marked `aria-busy`, never the place that holds the status. With reduced motion a skeleton does not shimmer and a spinner
 turns slowly.
+
+No element has a `title`: the hint a title would show is drawn by the page's one tooltip
+(`components/tooltip`, mounted once in `app/index.tsx`). An element asks for it with
+`{...tip(text)}`, or `{...labelTip(text)}` when it has no words of its own (an icon, ×, a
+select) and the text names it too. The layer listens on `document`: it shows a tip after
+half a second of hover, at once after another tip or on keyboard focus, also for a disabled
+button; it hides it when the pointer or the focus leaves, on a press, a typed key, the
+wheel, Escape, or when a dialog opens over it. It fades by a transition, so a fade turned
+back midway goes on from where it was, and with reduced motion it does not move.
 
 #### How the contexts fit together
 

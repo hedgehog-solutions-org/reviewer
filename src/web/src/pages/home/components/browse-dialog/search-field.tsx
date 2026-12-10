@@ -4,6 +4,7 @@ import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
 import { SearchMode } from '@models/search/browse-model';
 import RecordSearchModel from '@models/search/record-search-model';
+import { labelTip } from '@components/tooltip/tip';
 
 const BOOK_TEXT_MAX = 200;
 
@@ -30,7 +31,7 @@ const SearchField = () => {
 
   return (
     <>
-      <div className="browse__modes" role="group" title={i18n.t('searchModeTitle')}>
+      <div className="browse__modes" role="group" {...labelTip(i18n.t('searchModeTitle'))}>
         {MODES.map((each) => (
           <button
             key={each.mode}

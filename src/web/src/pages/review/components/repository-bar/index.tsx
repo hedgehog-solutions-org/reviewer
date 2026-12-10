@@ -1,4 +1,5 @@
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import useRepositoryBar from '../../hooks/use-repository-bar';
 import Actions from './actions';
 import Counts from './counts';
@@ -27,11 +28,11 @@ const RepositoryBar = () => {
       <span
         className={wide ? 'repository-bar__notice repository-bar__notice--wide' : 'repository-bar__notice'}
         hidden={notices.length === 0}
-        title={notices.join('\n')}
+        {...tip(notices.join('\n'))}
       >
         {notices[0] ?? ''}
       </span>
-      <span className="repository-bar__offline" title={i18n.t('offlineTitle')} hidden={!model.offline}>
+      <span className="repository-bar__offline" {...tip(i18n.t('offlineTitle'))} hidden={!model.offline}>
         {i18n.t('offline')}
       </span>
       <Actions model={model} bar={bar} />

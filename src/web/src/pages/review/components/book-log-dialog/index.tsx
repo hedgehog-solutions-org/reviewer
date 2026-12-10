@@ -6,6 +6,7 @@ import { useSyncView } from '@contexts/sync';
 import { useTranslator } from '@i18n/provider';
 import BookLogModel from '@models/history/book-log-model';
 import HistoryModel from '@models/history/history-model';
+import { labelTip } from '@components/tooltip/tip';
 import LogEnd from './log-end';
 import LogPane from './log-pane';
 import LogRow, { rowId } from './log-row';
@@ -85,8 +86,7 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
         <button
           className="book-log__close"
           type="button"
-          title={i18n.t('close')}
-          aria-label={i18n.t('close')}
+          {...labelTip(i18n.t('close'))}
           onClick={close}
         >
           ×

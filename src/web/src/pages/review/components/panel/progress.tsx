@@ -1,5 +1,6 @@
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import PanelModel from '../../models/panel-model';
 
 const Progress = () => {
@@ -12,7 +13,7 @@ const Progress = () => {
     : 'panel__progress';
 
   return (
-    <span className={className} title={i18n.t('progressTitle')} hidden={!view}>
+    <span className={className} {...tip(i18n.t('progressTitle'))} hidden={!view}>
       {view?.text}
     </span>
   );

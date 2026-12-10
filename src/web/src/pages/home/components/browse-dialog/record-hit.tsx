@@ -1,5 +1,6 @@
 import { useTranslator } from '@i18n/provider';
 import type { HitRow } from '@models/search/record-search-model';
+import { tip } from '@components/tooltip/tip';
 import DownloadBar from './download-bar';
 import MarkedValue from './marked-value';
 
@@ -31,7 +32,7 @@ const RecordHit = ({
 
             {lines.last && (
               <span className="browse__hit-last">
-                <span className="browse__hit-text" title={lines.last}>{lines.last}</span>
+                <span className="browse__hit-text" {...tip(lines.last)}>{lines.last}</span>
               </span>
             )}
           </div>

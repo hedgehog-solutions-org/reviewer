@@ -1,5 +1,6 @@
 import Spinner from '@components/spinner';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 
 interface Props {
   title: string;
@@ -20,7 +21,7 @@ const DownloadBar = ({
       <button
         className="dialog__button browse__open"
         type="button"
-        title={i18n.t('openHereTitle')}
+        {...tip(i18n.t('openHereTitle'))}
         hidden={!held}
         disabled={busy}
         onClick={onOpen}
@@ -31,7 +32,7 @@ const DownloadBar = ({
       <button
         className="dialog__button browse__download"
         type="button"
-        title={title}
+        {...tip(title)}
         disabled={busy}
         onClick={onDownload}
       >

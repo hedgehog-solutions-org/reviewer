@@ -1,6 +1,7 @@
 import { useApp } from '@contexts/app';
 import type { RecentFolder as Folder } from '@typings/app';
 import { useTranslator } from '@i18n/provider';
+import { labelTip, tip } from '@components/tooltip/tip';
 
 interface Props {
   folder: Folder;
@@ -16,7 +17,7 @@ const RecentFolder = ({ folder }: Props) => {
         className="recent__open"
         type="button"
         disabled={!folder.exists}
-        title={folder.exists ? folder.path : i18n.t('recentMissing')}
+        {...tip(folder.exists ? folder.path : i18n.t('recentMissing'))}
         onClick={() => openFolder(folder.path)}
       >
         <span className="recent__name">{folder.name}</span>
@@ -26,7 +27,7 @@ const RecentFolder = ({ folder }: Props) => {
       <button
         className="recent__forget"
         type="button"
-        title={i18n.t('recentForget')}
+        {...labelTip(i18n.t('recentForget'))}
         onClick={() => forgetRecent(folder.path)}
       >
         ✕

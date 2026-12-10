@@ -3,6 +3,7 @@ import type { HttpClient } from '@api/http-client';
 import type { AppState } from '@typings/app';
 import { AppProvider, Page, useApp } from '@contexts/app';
 import { SignInProvider } from '@contexts/sign-in';
+import Tooltip from '@components/tooltip';
 import { ServicesProvider } from '@contexts/services';
 import { I18nProvider } from '@i18n/provider';
 import HomePage from '@pages/home';
@@ -50,8 +51,10 @@ export const Screen = () => {
   );
 };
 
+// WHY: first, so its keys are heard before any dialog's: Escape over a tip takes only the tip.
 const App = () => (
   <AppProviders>
+    <Tooltip />
     <Screen />
   </AppProviders>
 );

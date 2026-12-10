@@ -5,6 +5,7 @@ import { useTranslator } from '@i18n/provider';
 import type { Translator } from '@i18n/translator';
 import { PartTick } from '@models/commit/commit-selection';
 import HeldReasons from '@models/commit/held-reasons';
+import { tip } from '@components/tooltip/tip';
 import type { LocalEdge } from '../../models/local-edges';
 import MarkedWords from '../marked-words';
 import statusWord from './status-word';
@@ -67,7 +68,7 @@ const Where = ({ row }: { row: CommitListRow }) => {
 
   const className = held === null ? 'commit__where' : 'commit__where commit__where--held';
 
-  return <span className={className} title={text}>{text}</span>;
+  return <span className={className} {...tip(text)}>{text}</span>;
 };
 
 const CommitRow = ({
@@ -114,12 +115,12 @@ const CommitRow = ({
         aria-hidden="true"
         checked={whole}
         disabled={!row.tickable}
-        title={part ? i18n.t('commitPartHint') : tickTitle(row, i18n)}
+        {...tip(part ? i18n.t('commitPartHint') : tickTitle(row, i18n))}
       />
       {!part && (
         <span
           className={['commit__edge', edge && `commit__edge--${edge.kind}`].filter(Boolean).join(' ')}
-          title={edge?.title ?? ''}
+          {...tip(edge?.title)}
         />
       )}
       <span className="commit__name">

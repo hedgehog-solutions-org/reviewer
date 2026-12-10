@@ -16,6 +16,7 @@ import deferred from '../../../../support/deferred';
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { LOCAL, linked } from '../../../../support/sync-views';
+import { tipOf } from '../../../../support/tips';
 
 const SYNC = 'GET /api/books/a/sync';
 const CHECK = 'POST /api/books/a/sync/check';
@@ -91,7 +92,7 @@ describe('the repository bar', () => {
     it('the bar of a local book draws the Publish button alone', async () => {
       const { bar } = await mount(LOCAL);
       await waitFor(() => expect(bar()).toBeVisible());
-      expect(button('Publish')).toHaveAttribute('title', expect.stringMatching(/^Publish this book/));
+      expect(tipOf(button('Publish'))).toMatch(/^Publish this book/);
       expect(hidden('.repository-bar__button--pull')).toBe(true);
       expect(hidden('.repository-bar__button--push')).toBe(true);
       expect(hidden('.repository-bar__button--log')).toBe(true);
@@ -134,7 +135,7 @@ describe('the repository bar', () => {
       await mount(linked({ incoming: 3, canPush: true, changes: [LOCAL_CHANGE] }));
       const incoming = await screen.findByText('3 ↓');
       expect(incoming).toHaveAttribute('aria-label', '3 records changed in the repository since your last pull');
-      expect(incoming).toHaveAttribute('title', '3 records changed in the repository since your last pull');
+      expect(tipOf(incoming)).toBe('3 records changed in the repository since your last pull');
       expect(screen.getByText('1 ↑')).toHaveAttribute('aria-label', '1 change a push would send');
     });
 
@@ -163,11 +164,11 @@ describe('the repository bar', () => {
       expect(push).toHaveClass('repository-bar__button--conflict');
     });
 
-    it('the first notice is shown and all of them are its title', async () => {
+    it('the first notice is shown and all of them are its tip', async () => {
       await mount(linked({ problems: ['one', 'two'], needsPull: true }));
       const notice = await screen.findByText(/problems/);
       expect(notice).toHaveClass('repository-bar__notice');
-      expect(notice.title.split('\n')).toHaveLength(2);
+      expect(tipOf(notice)?.split('\n')).toHaveLength(2);
     });
 
     it('a book its repository removed offers to keep it as a local book, the note given the room', async () => {
@@ -189,7 +190,7 @@ describe('the repository bar', () => {
       await mount(linked());
       const offline = await screen.findByText('Offline');
       expect(offline).toBeVisible();
-      expect(offline).toHaveAttribute('title', expect.stringMatching(/^No network connection/));
+      expect(tipOf(offline)).toMatch(/^No network connection/);
       expect(hidden('.repository-bar__button--pull')).toBe(true);
     });
 

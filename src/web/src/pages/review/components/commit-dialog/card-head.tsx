@@ -1,6 +1,7 @@
 import { CardAction, useCommit } from '@contexts/commit';
 import { useTranslator } from '@i18n/provider';
 import type { ChangeItem } from '@typings/local-changes-model';
+import { tip } from '@components/tooltip/tip';
 import MarkedWords from '../marked-words';
 
 interface TitleProps {
@@ -25,7 +26,7 @@ export const CardTitle = ({
       type="button"
       className="commit__card-title commit__card-title--link"
       data-action={CardAction.Select}
-      title={i18n.t('selectTitle')}
+      {...tip(i18n.t('selectTitle'))}
       disabled={busy}
       onClick={() => show(itemKey)}
     >
@@ -47,7 +48,7 @@ const CardHead = ({ item, busy }: { item: ChangeItem; busy: boolean }) => {
       {item.badge && item.badgeLabel && item.tone && (
         <span
           className={`commit__badge commit__badge--${item.tone}`}
-          title={item.badgeTitle ? i18n.t(item.badgeTitle) : undefined}
+          {...tip(item.badgeTitle ? i18n.t(item.badgeTitle) : null)}
         >
           {i18n.t(item.badgeLabel)}
         </span>

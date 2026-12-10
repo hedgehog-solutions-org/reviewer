@@ -1,4 +1,5 @@
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 
 interface Props {
   readonly scans: readonly string[];
@@ -17,7 +18,7 @@ const ScanBar = ({ scans, index, onShow }: Props) => {
           key={id}
           type="button"
           className={i === index ? 'scan__page scan__page--on' : 'scan__page'}
-          title={i18n.t('scanTitle', { id, n: i + 1 })}
+          {...tip(i18n.t('scanTitle', { id, n: i + 1 }))}
           onClick={() => onShow(i)}
         >
           {i + 1}

@@ -7,6 +7,7 @@ import type { ItemLine } from '@models/history/item-lines';
 import LastLine from '@pages/review/components/transcript/record/last-line';
 import { reviewing } from '../../../../../support/app-state';
 import renderApp from '../../../../../support/render-app';
+import { tipOf } from '../../../../../support/tips';
 
 const line = (more: Partial<ItemLine> = {}): ItemLine => ({
   text: 'Nov 27, 2026 · changed · Ivan',
@@ -26,18 +27,18 @@ const draw = (block: string, shown: ItemLine | null) => renderApp(
 );
 
 describe('an item\'s last line in the repository', () => {
-  it('says when, what and who in one quiet line, with its meaning as the title', () => {
+  it('says when, what and who in one quiet line, with its meaning as its tip', () => {
     draw('record', line());
     const text = screen.getByRole('button', { name: 'Nov 27, 2026 · changed · Ivan' });
     expect(text).toHaveClass('record__last');
-    expect(text).toHaveAttribute('title', 'Last change: Nov 27, 2026 · changed · Ivan');
+    expect(tipOf(text)).toBe('Last change: Nov 27, 2026 · changed · Ivan');
   });
 
-  it('a line waiting for a moderator says so first in its title', () => {
+  it('a line waiting for a moderator says so first in its tip', () => {
     draw('part', line({ reviewTitle: 'Not reviewed yet' }));
 
-    expect(screen.getByRole('button', { name: /changed · Ivan/ }))
-      .toHaveAttribute('title', 'Not reviewed yet. Last change: Nov 27, 2026 · changed · Ivan');
+    expect(tipOf(screen.getByRole('button', { name: /changed · Ivan/ })))
+      .toBe('Not reviewed yet. Last change: Nov 27, 2026 · changed · Ivan');
   });
 
   it('shows no address: addresses are for the history and the log alone', () => {

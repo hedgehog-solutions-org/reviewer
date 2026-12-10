@@ -4,6 +4,7 @@ import { useTimer } from '@hooks/use-timer';
 import { useTranslator } from '@i18n/provider';
 import AccountText from '@models/search/account-text';
 import copyText from '@platform/clipboard';
+import { tip } from '../tooltip/tip';
 
 const COPIED_MS = 1500;
 
@@ -39,7 +40,7 @@ const EmailChip = ({
       className={className}
       aria-label={label}
       tabIndex={tabIndex}
-      title={copied ? i18n.t('lineCopied') : email}
+      {...tip(copied ? i18n.t('lineCopied') : email)}
       onClick={copy}
     >
       {AccountText.short(email)}

@@ -1,0 +1,60 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+// WHY: the words a title showed on hover, drawn by the page's own layer (components/tooltip)
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: $z-tooltip;
+  width: max-content;
+  max-width: min(#{$tooltip-width}, calc(100vw - #{2 * $tooltip-margin}));
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: $radius-md;
+  background: var(--card);
+  box-shadow: 0 4px 14px var(--shade);
+  color: var(--text);
+  font: #{$text-xs}/#{$line-height} $font-ui;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  opacity: 0;
+  pointer-events: none;
+  // WHY: measured before it is placed (components/tooltip): unseen until then
+  visibility: hidden;
+
+  &--below,
+  &--above {
+    visibility: visible;
+  }
+
+  // WHY: it starts a little towards its trigger, and goes back there as it leaves
+  @include moves {
+    &--below {
+      transform: translateY(-$tooltip-shift);
+    }
+
+    &--above {
+      transform: translateY($tooltip-shift);
+    }
+  }
+
+  // WHY: a transition, not an animation: turned back halfway, it goes on from where it is
+  &--on,
+  &--leaving {
+    transition: opacity $motion-time-reduced $motion-ease;
+
+    @include moves {
+      transition:
+        opacity $motion-time $motion-ease,
+        transform $motion-time $motion-ease;
+    }
+  }
+
+  &--on {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}

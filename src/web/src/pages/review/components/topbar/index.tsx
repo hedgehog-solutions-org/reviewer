@@ -2,6 +2,7 @@ import Folder from '@components/icons/folder';
 import { useApp } from '@contexts/app';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import RepositoryBar from '../repository-bar';
 
 const Topbar = () => {
@@ -14,7 +15,7 @@ const Topbar = () => {
       <button
         className="topbar__back"
         type="button"
-        title={i18n.t('backTitle')}
+        {...tip(i18n.t('backTitle'))}
         disabled={locked}
         // WHY: the value being edited keeps the focus, so leaving can save it first.
         onMouseDown={(event) => event.preventDefault()}
@@ -25,7 +26,7 @@ const Topbar = () => {
       <img className="topbar__logo" src="/assets/img/logo.svg" alt="" />
       <span className="topbar__name wordmark wordmark--small">Reviewer</span>
       <span className="topbar__dot" aria-hidden="true">·</span>
-      <span className="topbar__folder" title={state.folder ?? ''}>
+      <span className="topbar__folder" {...tip(state.folder)}>
         <Folder className="topbar__folder-icon" />
         <span className="topbar__folder-name">{state.name ?? ''}</span>
       </span>

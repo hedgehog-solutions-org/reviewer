@@ -14,6 +14,7 @@ import { registers } from '../../../../support/registers';
 import fakeHttp, { type Route, ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
+import { getByTip, queryByTip, tipOf } from '../../../../support/tips';
 
 const WithIssues = ({ children }: { children: ComponentChildren }) => (
   <EditingProvider>
@@ -53,7 +54,9 @@ const mount = async (books: readonly BookEntry[] = BOOKS, more: Record<string, R
 };
 
 const list = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Book' });
-const button = (name: string) => screen.getByRole('button', { name });
+const button = (name: string | RegExp) => screen.getByRole('button', { name });
+const PREVIOUS = /^Previous issue/;
+const NEXT = /^Next issue/;
 
 describe('the panel', () => {
   describe('the list of books', () => {
@@ -104,14 +107,14 @@ describe('the panel', () => {
   describe('the progress', () => {
     it('says how many records of the open book are done', async () => {
       await mount();
-      expect(screen.getByTitle('Records ticked as done in this book')).toHaveTextContent('0 / 3 done');
+      expect(getByTip('Records ticked as done in this book')).toHaveTextContent('0 / 3 done');
     });
 
     it('a book with every record done is shown complete', async () => {
       const { user } = await mount();
       await user.selectOptions(list(), 'c — Marriages (0/3 done, 0 issues)');
       await screen.findByText('book: c at 2');
-      const progress = screen.getByTitle('Records ticked as done in this book');
+      const progress = getByTip('Records ticked as done in this book');
       expect(progress).toHaveTextContent('2 / 2 done');
       expect(progress).toHaveClass('panel__progress--complete');
     });
@@ -135,57 +138,64 @@ describe('the panel', () => {
   describe('the issue buttons', () => {
     it('previous and next issue can be pressed when a book of the folder has issues', async () => {
       await mount();
-      expect(button('▲')).toBeEnabled();
-      expect(button('▼')).toBeEnabled();
+      expect(button(PREVIOUS)).toBeEnabled();
+      expect(button(NEXT)).toBeEnabled();
+    });
+
+    it('previous and next issue are glyphs named by their tips, keys and all', async () => {
+      await mount();
+      expect(button('Previous issue (Alt+↑ or Shift+F7)')).toHaveTextContent('▲');
+      expect(tipOf(button(NEXT))).toBe('Next issue (Alt+↓ or F7)');
+      expect(button('Next issue (Alt+↓ or F7)')).toHaveTextContent('▼');
     });
 
     it('previous and next issue wait when no readable book has an issue, the open one counted as it is now', async () => {
       const books = [entry('a', { issues: 2 }), entry('b', { error: true, issues: 4 })];
       await mount(books, { 'GET /api/books/a': ok(payload()) });
-      expect(button('▲')).toBeDisabled();
-      expect(button('▼')).toBeDisabled();
+      expect(button(PREVIOUS)).toBeDisabled();
+      expect(button(NEXT)).toBeDisabled();
     });
 
     it('the marking buttons say what each does and its keys', async () => {
       await mount();
-      expect(screen.getByTitle(/^Mark the selected text as uncertain \((⌘|Ctrl\+)U\)$/)).toBeInTheDocument();
-      expect(screen.getByTitle(/^Mark the selected text as a guess .* \((⌘|Ctrl\+)G\)$/)).toBeInTheDocument();
-      expect(screen.getByTitle(/^Insert \[unreadable\] .* \((⌘|Ctrl\+)R\)$/)).toBeInTheDocument();
+      expect(getByTip(/^Mark the selected text as uncertain \((⌘|Ctrl\+)U\)$/)).toBeInTheDocument();
+      expect(getByTip(/^Mark the selected text as a guess .* \((⌘|Ctrl\+)G\)$/)).toBeInTheDocument();
+      expect(getByTip(/^Insert \[unreadable\] .* \((⌘|Ctrl\+)R\)$/)).toBeInTheDocument();
     });
 
     it('dismiss and the marking buttons wait while no mark or text is chosen', async () => {
       await mount();
-      expect(screen.getByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeDisabled();
-      expect(screen.getByTitle(/as uncertain/)).toBeDisabled();
-      expect(screen.getByTitle(/as a guess/)).toBeDisabled();
-      expect(screen.getByTitle(/Insert \[unreadable\]/)).toBeDisabled();
+      expect(getByTip('Dismiss: the reading is right (Ctrl+D)')).toBeDisabled();
+      expect(getByTip(/as uncertain/)).toBeDisabled();
+      expect(getByTip(/as a guess/)).toBeDisabled();
+      expect(getByTip(/Insert \[unreadable\]/)).toBeDisabled();
     });
 
     it('next issue selects the record of the next issue, and dismiss can act on its mark', async () => {
       const { user } = await mount();
-      await user.click(button('▼'));
-      await user.click(button('▼'));
+      await user.click(button(NEXT));
+      await user.click(button(NEXT));
       expect(await screen.findByText('record: r2')).toBeInTheDocument();
-      expect(screen.getByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeEnabled();
+      expect(getByTip('Dismiss: the reading is right (Ctrl+D)')).toBeEnabled();
     });
 
     it('previous issue from before the first goes round to the last issue', async () => {
       const { user } = await mount();
-      await user.click(button('▲'));
+      await user.click(button(PREVIOUS));
       expect(await screen.findByText('record: r3')).toBeInTheDocument();
     });
 
     it('the dismiss button on an [unreadable] says to type over it and waits', async () => {
       const { user } = await mount();
-      await user.click(button('▲'));
+      await user.click(button(PREVIOUS));
       await screen.findByText('record: r3');
-      expect(screen.getByTitle('Type the reading over it, or delete it')).toBeDisabled();
-      expect(screen.queryByTitle('Dismiss: the reading is right (Ctrl+D)')).toBeNull();
+      expect(getByTip('Type the reading over it, or delete it')).toBeDisabled();
+      expect(queryByTip('Dismiss: the reading is right (Ctrl+D)')).toBeNull();
     });
 
     it('pressing a panel button leaves the focus and the selection where they were', async () => {
       await mount();
-      expect(fireEvent.mouseDown(button('▼'))).toBe(false);
+      expect(fireEvent.mouseDown(button(NEXT))).toBe(false);
       expect(fireEvent.mouseDown(list())).toBe(true);
     });
   });

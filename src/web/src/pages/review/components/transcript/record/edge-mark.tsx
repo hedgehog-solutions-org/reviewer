@@ -1,3 +1,4 @@
+import { labelTip } from '@components/tooltip/tip';
 import type { LocalEdge } from '../../../models/local-edges';
 
 interface Props {
@@ -10,8 +11,7 @@ const EdgeMark = ({ block, edge }: Props) => (
     className={edge ? `${block}__edge ${block}__edge--${edge.kind}` : `${block}__edge`}
     role="img"
     hidden={edge === null}
-    title={edge?.title ?? ''}
-    aria-label={edge?.title}
+    {...labelTip(edge?.title)}
   />
 );
 

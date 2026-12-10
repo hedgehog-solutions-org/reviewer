@@ -8,6 +8,7 @@ import { useBookLogOpen } from '@contexts/book-log';
 import { SyncAction } from '@contexts/sync';
 import ModKey from '@platform/mod-key';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import type { RepositoryBarState } from '../../hooks/use-repository-bar';
 import type RepositoryBarModel from '../../models/repository-bar-model';
 import DiscussionButton from './discussion-button';
@@ -38,7 +39,7 @@ const BarButton = ({
       hidden={!shown}
       disabled={!enabled}
       aria-label={said}
-      title={title}
+      {...tip(title)}
       // WHY: the value being edited keeps the focus: the action saves it first.
       onMouseDown={(event) => event.preventDefault()}
       onClick={(event) => onPress?.(event.currentTarget)}

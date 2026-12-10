@@ -9,6 +9,7 @@ import { MarkKind } from '@domain/marked-text';
 import ModKey from '@platform/mod-key';
 import { useTranslator } from '@i18n/provider';
 import { countedBooks } from '@models/issue-slots';
+import { labelTip } from '@components/tooltip/tip';
 import PanelModel from '../../models/panel-model';
 
 const ICON = 'panel__button panel__button--icon';
@@ -27,22 +28,22 @@ const IssueButtons = () => {
 
   return (
     <>
-      <button className="panel__button panel__button--prev-issue" type="button" title={i18n.t('issuePrev')} disabled={none} onClick={() => goto(Direction.Back)}>
+      <button className="panel__button panel__button--prev-issue" type="button" {...labelTip(i18n.t('issuePrev'))} disabled={none} onClick={() => goto(Direction.Back)}>
         ▲
       </button>
-      <button className="panel__button panel__button--next-issue" type="button" title={i18n.t('issueNext')} disabled={none} onClick={() => goto(Direction.Forward)}>
+      <button className="panel__button panel__button--next-issue" type="button" {...labelTip(i18n.t('issueNext'))} disabled={none} onClick={() => goto(Direction.Forward)}>
         ▼
       </button>
-      <button className={`${ICON} panel__button--dismiss`} type="button" title={unreadable ? i18n.t('dismissUnreadable') : i18n.t('dismissTitle', keys('D'))} disabled={!currentMark || unreadable} onClick={dismiss}>
+      <button className={`${ICON} panel__button--dismiss`} type="button" {...labelTip(unreadable ? i18n.t('dismissUnreadable') : i18n.t('dismissTitle', keys('D')))} disabled={!currentMark || unreadable} onClick={dismiss}>
         <Check className="panel__icon" />
       </button>
-      <button className={`${ICON} panel__button--uncertain`} type="button" title={i18n.t('markUncertainTitle', keys('U'))} disabled={!canWrap} onClick={() => mark(MarkKind.Uncertain)}>
+      <button className={`${ICON} panel__button--uncertain`} type="button" {...labelTip(i18n.t('markUncertainTitle', keys('U')))} disabled={!canWrap} onClick={() => mark(MarkKind.Uncertain)}>
         <Question className="panel__icon" />
       </button>
-      <button className={`${ICON} panel__button--guess`} type="button" title={i18n.t('markGuessTitle', keys('G'))} disabled={!canWrap} onClick={() => mark(MarkKind.Guess)}>
+      <button className={`${ICON} panel__button--guess`} type="button" {...labelTip(i18n.t('markGuessTitle', keys('G')))} disabled={!canWrap} onClick={() => mark(MarkKind.Guess)}>
         <Waves className="panel__icon" />
       </button>
-      <button className={`${ICON} panel__button--unreadable`} type="button" title={i18n.t('markUnreadableTitle', keys('R'))} disabled={!canMark} onClick={() => mark(MarkKind.Unreadable)}>
+      <button className={`${ICON} panel__button--unreadable`} type="button" {...labelTip(i18n.t('markUnreadableTitle', keys('R')))} disabled={!canMark} onClick={() => mark(MarkKind.Unreadable)}>
         <EyeOff className="panel__icon" />
       </button>
     </>

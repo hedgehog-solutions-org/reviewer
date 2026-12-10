@@ -1,4 +1,5 @@
 import { useTranslator } from '@i18n/provider';
+import { labelTip } from '@components/tooltip/tip';
 
 interface Props {
   readonly incoming: number | null;
@@ -9,8 +10,7 @@ const Count = ({ kind, shown, said }: { kind: string; shown: string | null; said
   <span
     className={`repository-bar__count repository-bar__count--${kind}`}
     hidden={shown === null}
-    aria-label={shown === null ? undefined : said}
-    title={shown === null ? undefined : said}
+    {...labelTip(shown === null ? null : said)}
   >
     {shown ?? ''}
   </span>

@@ -10,6 +10,7 @@ import { atHome } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import fakeHttp, { ok } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
+import { getByTip, tipOf } from '../../support/tips';
 
 const FOLDERS = [
   { path: '/books/1946', name: '1946', exists: true },
@@ -35,21 +36,21 @@ describe('the home page', () => {
 
     it('marks a folder that no longer exists and cannot open it', () => {
       const { container } = renderApp(<HomePage />, { state: home() });
-      const missing = screen.getByTitle('This folder no longer exists');
+      const missing = getByTip('This folder no longer exists');
       expect(missing).toBeDisabled();
       expect(missing.closest('li')).toHaveClass('recent__item--missing');
       expect(container.querySelectorAll('.recent__item--missing')).toHaveLength(1);
     });
 
-    it('titles an existing folder with its path', () => {
+    it('an existing folder has its path as its tip', () => {
       renderApp(<HomePage />, { state: home() });
-      expect(screen.getByTitle('/books/1946')).toBeEnabled();
+      expect(getByTip('/books/1946')).toBeEnabled();
     });
 
     it('opens a recent folder when it is clicked', async () => {
       const http = fakeHttp({ 'POST /api/open': ok(atHome({ folder: '/books/1946' })) });
       const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(screen.getByTitle('/books/1946'));
+      await user.click(getByTip('/books/1946'));
       expect(http.calls).toContainEqual(expect.objectContaining({ path: '/api/open' }));
       expect(http.calls[0]?.body).toEqual({ path: '/books/1946' });
     });
@@ -71,7 +72,8 @@ describe('the home page', () => {
       const fresh = atHome({ recent: [FOLDERS[1]!] });
       const http = fakeHttp({ 'DELETE /api/recent': ok(fresh) });
       const { user } = renderApp(<HomePage />, { state: home(), http });
-      const forget = screen.getAllByTitle(/^Remove from this list/)[0]!;
+      const forget = screen.getAllByRole('button', { name: /^Remove from this list/ })[0]!;
+      expect(tipOf(forget)).toBe('Remove from this list (the folder itself is not touched)');
       await user.click(forget);
       await waitFor(() => expect(http.calls).toHaveLength(1));
 
@@ -113,14 +115,14 @@ describe('the home page', () => {
       renderApp(<HomePage />, { state: atHome({ desktop: false }), desktop: {} });
       const open = screen.getByRole('button', { name: 'Open folder…' });
       expect(open).toBeDisabled();
-      expect(open).toHaveAttribute('title', 'Available in the Reviewer app');
+      expect(tipOf(open)).toBe('Available in the Reviewer app');
     });
 
     it('is offered when the server says this is the desktop window', () => {
       renderApp(<HomePage />, { state: atHome({ desktop: true }) });
       const open = screen.getByRole('button', { name: 'Open folder…' });
       expect(open).toBeEnabled();
-      expect(open).toHaveAttribute('title', '');
+      expect(tipOf(open)).toBeNull();
     });
 
     it('does nothing when the window api is not there yet at the click', async () => {
@@ -223,7 +225,7 @@ describe('the home page', () => {
       const answer = deferred<RawAnswer>();
       const http = fakeHttp({ 'POST /api/open': () => answer.promise });
       const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(screen.getByTitle('/books/1946'));
+      await user.click(getByTip('/books/1946'));
       const opening = await screen.findByText('Opening…');
       expect(opening.closest('[role="status"]')).toHaveClass('welcome__busy');
       expect(opening.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
@@ -238,7 +240,7 @@ describe('the home page', () => {
       });
 
       const { user } = renderApp(<HomePage />, { state: home(), http });
-      await user.click(screen.getByTitle('/books/1946'));
+      await user.click(getByTip('/books/1946'));
       expect(await screen.findByText('That folder no longer exists.')).toBeInTheDocument();
     });
 
@@ -254,11 +256,11 @@ describe('the home page', () => {
       expect(screen.getByText('Version 1.2.3 · spec 1.0')).toBeInTheDocument();
     });
 
-    it('has the settings button with its title', () => {
+    it('has the settings button with its tip', () => {
       renderApp(<HomePage />, { state: atHome() });
 
-      expect(screen.getByRole('button', { name: 'Settings' }))
-        .toHaveAttribute('title', 'Theme, language and repositories');
+      expect(tipOf(screen.getByRole('button', { name: 'Settings' })))
+        .toBe('Theme, language and repositories');
     });
 
     it('speaks the language of the settings', () => {

@@ -1,6 +1,7 @@
 import { PartStatus } from '@domain/book';
 import Enums from '@domain/enums';
 import { useTranslator } from '@i18n/provider';
+import { labelTip } from '@components/tooltip/tip';
 import useHeld from '../use-held';
 import usePendingChoice from '../use-pending-choice';
 
@@ -22,7 +23,7 @@ const StatusChoice = ({
   return (
     <select
       className={done ? 'part__status part__status--done' : 'part__status'}
-      title={i18n.t('statusTitle')}
+      {...labelTip(i18n.t('statusTitle'))}
       ref={ref}
       value={chosen}
       onMouseDown={hold}

@@ -1,5 +1,6 @@
 import { useId } from 'preact/hooks';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import useHeld from '../use-held';
 import usePendingChoice from '../use-pending-choice';
 
@@ -19,7 +20,7 @@ const DoneTick = ({
   const [checked, choose] = usePendingChoice(done, redrawn);
 
   return (
-    <label className="record__done" title={i18n.t('doneTitle')} htmlFor={id}>
+    <label className="record__done" {...tip(i18n.t('doneTitle'))} htmlFor={id}>
       <input
         ref={ref}
         id={id}

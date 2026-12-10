@@ -4,6 +4,7 @@ import { useSyncView } from '@contexts/sync';
 import { useTranslator } from '@i18n/provider';
 import LineDates from '@models/line-dates';
 import ItemLines from '@models/history/item-lines';
+import { tip } from '@components/tooltip/tip';
 import LocalEdges from '../../models/local-edges';
 
 const ItemLine = ({ shown }: { shown: boolean }) => {
@@ -33,7 +34,7 @@ const ItemLine = ({ shown }: { shown: boolean }) => {
       <button
         className="details__last"
         type="button"
-        title={drawn ? [edge?.title, drawn.reviewTitle, drawn.title].filter(Boolean).join('. ') : ''}
+        {...tip(drawn ? [edge?.title, drawn.reviewTitle, drawn.title].filter(Boolean).join('. ') : '')}
         onClick={(event) => {
           if (!drawn) {
             return;

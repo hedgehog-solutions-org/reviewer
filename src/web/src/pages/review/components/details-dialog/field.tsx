@@ -1,5 +1,6 @@
 import { useDetails } from '@contexts/details';
 import { TEXT_MAX } from '@models/details/details-model';
+import { tip } from '@components/tooltip/tip';
 import type { Said, FieldProps, InputProps } from '../../types/field';
 
 // WHY: as the old page's fields: names and codes are not words a spell checker knows.
@@ -64,7 +65,7 @@ export const TextInput = ({
     maxLength: year ? 4 : TEXT_MAX,
     inputMode: year ? 'numeric' as const : undefined,
     placeholder,
-    title,
+    ...tip(title),
     readOnly,
     hidden,
     'aria-invalid': problems ? 'true' as const : undefined,

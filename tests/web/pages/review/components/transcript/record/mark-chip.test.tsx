@@ -6,6 +6,7 @@ import { ChangeMark } from '@models/commit/change-tones';
 import MarkChip from '@pages/review/components/transcript/record/mark-chip';
 import { reviewing } from '../../../../../support/app-state';
 import renderApp from '../../../../../support/render-app';
+import { tipOf } from '../../../../../support/tips';
 
 const REJECTED = { kind: ChangeMark.Rejected, label: 'Rejected', title: 'The moderator said no' };
 
@@ -14,7 +15,7 @@ describe('the chip of how an item stands against its repository', () => {
     renderApp(<MarkChip block="record" mark={REJECTED} onPress={vi.fn()} />, { state: reviewing() });
     const chip = shown.getByRole('button', { name: 'Rejected: The moderator said no' });
     expect(chip).toHaveTextContent('Rejected');
-    expect(chip).toHaveAttribute('title', 'The moderator said no');
+    expect(tipOf(chip)).toBe('The moderator said no');
     expect(chip).toHaveClass('record__sync', 'record__sync--error');
   });
 

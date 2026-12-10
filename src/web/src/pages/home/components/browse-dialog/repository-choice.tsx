@@ -1,6 +1,7 @@
 import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
 import RepositoryLabel from '@models/search/repository-label';
+import { labelTip } from '@components/tooltip/tip';
 
 const RepositoryChoice = () => {
   const i18n = useTranslator();
@@ -15,8 +16,7 @@ const RepositoryChoice = () => {
   return (
     <select
       className="browse__repository"
-      title={name}
-      aria-label={name}
+      {...labelTip(name)}
       hidden={repositories.length < 2}
       disabled={busy}
       value={repository ?? ''}

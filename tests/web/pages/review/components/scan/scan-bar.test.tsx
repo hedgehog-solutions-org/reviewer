@@ -5,6 +5,7 @@ import {
 import ScanBar from '@pages/review/components/scan/scan-bar';
 import { reviewing } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
+import { getByTip } from '../../../../support/tips';
 
 const show = (scans: readonly string[], index: number, onShow = vi.fn()) => {
   const result = renderApp(<ScanBar scans={scans} index={index} onShow={onShow} />, {
@@ -44,7 +45,7 @@ describe('the scan bar', () => {
 
   it('a button says which scan it is and which keys reach it', () => {
     show(['a.jpg', 'b.jpg'], 0);
-    expect(screen.getByTitle('b.jpg (Alt+2, or Ctrl+← / Ctrl+→)')).toBeInTheDocument();
+    expect(getByTip('b.jpg (Alt+2, or Ctrl+← / Ctrl+→)')).toBeInTheDocument();
   });
 
   it('pressing a button asks for that scan', async () => {

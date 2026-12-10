@@ -2,6 +2,7 @@ import { useIssueCount } from '@contexts/issues';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
 import { countedBooks } from '@models/issue-slots';
+import { labelTip } from '@components/tooltip/tip';
 import PanelModel from '../../models/panel-model';
 
 const BookList = () => {
@@ -16,7 +17,7 @@ const BookList = () => {
   return (
     <select
       className="panel__books"
-      title={i18n.t('book')}
+      {...labelTip(i18n.t('book'))}
       value={String(bookIndex)}
       disabled={locked}
       onChange={(event) => chooseBook(Number(event.currentTarget.value))}

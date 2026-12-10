@@ -15,6 +15,7 @@ import { entry, part, record } from '../../../../support/books';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
+import { getByTip } from '../../../../support/tips';
 
 const PANE = {
   left: 100, top: 50, width: 800, height: 400,
@@ -99,7 +100,7 @@ describe('the scan of the selected record', () => {
     const { image, user } = await mount();
     press('select r2');
     expect(image).toHaveAttribute('src', '/scans/a/x.jpg');
-    await user.click(screen.getByTitle('y.jpg (Alt+2, or Ctrl+← / Ctrl+→)'));
+    await user.click(getByTip('y.jpg (Alt+2, or Ctrl+← / Ctrl+→)'));
     expect(image).toHaveAttribute('src', '/scans/a/y.jpg');
   });
 

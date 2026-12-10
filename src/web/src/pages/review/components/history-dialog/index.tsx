@@ -7,6 +7,7 @@ import { useTranslator } from '@i18n/provider';
 import type { Translator } from '@i18n/translator';
 import DiffLines from '@models/history/diff-lines';
 import HistoryModel from '@models/history/history-model';
+import { labelTip } from '@components/tooltip/tip';
 import EntryRow from './entry-row';
 import HistoryTitle from './history-title';
 
@@ -74,8 +75,7 @@ const HistoryBox = ({ sheet }: { sheet: HistorySheet }) => {
           ref={closeRef}
           className="history__close"
           type="button"
-          title={i18n.t('close')}
-          aria-label={i18n.t('close')}
+          {...labelTip(i18n.t('close'))}
           onClick={close}
         >
           ×

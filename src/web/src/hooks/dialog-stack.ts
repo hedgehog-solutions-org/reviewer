@@ -6,8 +6,12 @@ export interface StackEntry {
   key?(event: KeyboardEvent): void;
 }
 
+type JoinListener = (root: HTMLElement | null) => void;
+
 class DialogStack {
   private readonly open: StackEntry[] = [];
+
+  private readonly joinListeners = new Set<JoinListener>();
 
   get anyShown(): boolean {
     return this.open.length > 0;
@@ -19,8 +23,17 @@ class DialogStack {
     }
 
     this.open.push(entry);
+    this.joinListeners.forEach((listener) => listener(entry.root()));
 
     return () => this.leave(entry);
+  }
+
+  onJoin(listener: JoinListener): () => void {
+    this.joinListeners.add(listener);
+
+    return () => {
+      this.joinListeners.delete(listener);
+    };
   }
 
   cancelAll(): void {

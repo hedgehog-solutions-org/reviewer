@@ -4,6 +4,7 @@ import {
 } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import { HALF, shareAt, shareLanded } from '../../models/split';
 
 interface Props {
@@ -97,7 +98,7 @@ const Divider = ({
   return (
     <div
       className={dragging ? 'panes__divider panes__divider--dragging' : 'panes__divider'}
-      title={i18n.t('dividerTitle')}
+      {...tip(i18n.t('dividerTitle'))}
       onPointerDown={onPointerDown}
       onDblClick={halve}
     />

@@ -33,6 +33,7 @@ $motion-time-reduced: .1s;
 $motion-ease: cubic-bezier(.2, 0, 0, 1);
 $motion-shift: 8px;
 $motion-scale: .97;
+$tooltip-shift: 4px;
 
 $spinner-time: .8s;
 $spinner-time-reduced: 6s;
@@ -71,6 +72,9 @@ $z-pane-closing: 3;
 $z-pane: 4;
 
 $z-dialog: 10;
+$z-tooltip: 20;
+$tooltip-width: 320px;
+$tooltip-margin: 8px;
 $dialog-width: 440px;
 $history-width: 760px;
 $browse-width: 640px;

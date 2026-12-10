@@ -28,6 +28,8 @@ is the one in `src/reviewer/version.py`.
 
 - A book is made of **parts**, as the Genealogical Document Spec 1.0 has them. A part folds
   under its heading and has its own Draft / Done.
+- A button's hint is the app's own tooltip, in place of the system's: it fades in and out,
+  and shows on keyboard focus too.
 - Parts, dialogs and the discussion open and close with a short motion. With **Reduce
   motion** on nothing moves.
 - A wait shows the grey shape of what is coming, and a turning ring on the button at work,

@@ -5,6 +5,7 @@ import Enums from '@domain/enums';
 import { useTranslator } from '@i18n/provider';
 import DiscussionModel from '@models/discussion/discussion-model';
 import HistoryModel from '@models/history/history-model';
+import { tip } from '@components/tooltip/tip';
 
 interface Props {
   readonly comment: Comment;
@@ -48,7 +49,7 @@ const CommentItem = ({
       <header className="discussion__meta">
         <span className="discussion__author">{comment.author.name}</span>
         <time className="discussion__when" dateTime={comment.at}>{HistoryModel.when(comment.at, i18n)}</time>
-        <span className="discussion__via" hidden={!byEmail} title={i18n.t('discussionByEmailTitle')}>
+        <span className="discussion__via" hidden={!byEmail} {...tip(i18n.t('discussionByEmailTitle'))}>
           {i18n.t('discussionByEmail')}
         </span>
         <span className="discussion__fresh" hidden={!fresh}>{i18n.t('discussionNew')}</span>

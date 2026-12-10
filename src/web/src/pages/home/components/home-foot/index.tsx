@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import Gear from '@components/icons/gear';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import SettingsDialog from '../settings-dialog';
 
 const HomeFoot = () => {
@@ -20,7 +21,7 @@ const HomeFoot = () => {
       <button
         className="home-foot__settings"
         type="button"
-        title={i18n.t('settingsOpenTitle')}
+        {...tip(i18n.t('settingsOpenTitle'))}
         onClick={(event) => {
           // WHY: Safari does not focus a clicked button, and the dialog hands the focus back to it.
           event.currentTarget.focus();

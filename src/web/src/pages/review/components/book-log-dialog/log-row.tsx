@@ -5,6 +5,7 @@ import { HistoryAction } from '@domain/history';
 import type { LogEntry } from '@typings/history';
 import AccountText from '@models/search/account-text';
 import type { LogRow as Row } from '@models/history/book-log-model';
+import { tip } from '@components/tooltip/tip';
 import MarkedWords from '../marked-words';
 
 export const LogAbout = ({ row }: { row: Row }) => {
@@ -66,7 +67,7 @@ const LogRow = ({
       <span className="book-log__what">{row.what}</span>
       <span className="book-log__about"><LogAbout row={row} /></span>
       <span className="book-log__who">
-        <span className="book-log__name" title={row.who}>{row.who}</span>
+        <span className="book-log__name" {...tip(row.who)}>{row.who}</span>
         {row.email !== null && (
           <EmailChip
             email={row.email}

@@ -3,6 +3,7 @@ import Dialog from '@components/dialog';
 import { useCommit } from '@contexts/commit';
 import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
+import { labelTip } from '@components/tooltip/tip';
 import ChangeList from './change-list';
 import Pane from './pane';
 import PushButton from './push-button';
@@ -37,8 +38,7 @@ const CommitBox = ({ sheet }: { sheet: CommitSheet }) => {
           ref={closeRef}
           className="commit__close"
           type="button"
-          title={i18n.t('close')}
-          aria-label={i18n.t('close')}
+          {...labelTip(i18n.t('close'))}
           onClick={close}
         >
           ×

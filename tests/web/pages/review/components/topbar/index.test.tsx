@@ -9,6 +9,7 @@ import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
+import { tipOf } from '../../../../support/tips';
 
 const mount = () => {
   const http = fakeHttp({
@@ -36,9 +37,9 @@ const mount = () => {
 const back = () => screen.getByRole('button', { name: '← Folders' });
 
 describe('the top bar', () => {
-  it('names the open folder, with its path as the title', () => {
+  it('names the open folder, with its path as its tip', () => {
     mount();
-    expect(screen.getByText('1946').closest('.topbar__folder')).toHaveAttribute('title', '/books/1946');
+    expect(tipOf(screen.getByText('1946').closest('.topbar__folder'))).toBe('/books/1946');
   });
 
   it('sets the folder apart from the app\'s name by a dot, with a folder icon before its name', () => {
@@ -68,7 +69,7 @@ describe('the top bar', () => {
 
   it('the back button says where it goes', () => {
     mount();
-    expect(back()).toHaveAttribute('title', 'Back to the list of folders');
+    expect(tipOf(back())).toBe('Back to the list of folders');
   });
 
   it('pressing the back button leaves the focus where it was', () => {

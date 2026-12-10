@@ -119,7 +119,7 @@ Unticking brings it back. A done record can still be edited.
 - The panel's first row has the **book select**, where you move to another book, and the
   gear of **Book details** beside it. Its second row shows how many records of the book are ticked
   as done out of all of them («12 / 47 done», green when the book is finished), with ▲ ▼
-  for the issues and the four marking buttons, each an icon whose title says what it does and
+  for the issues and the four marking buttons, each an icon whose tooltip says what it does and
   its key. The book select lists every book with its done count and its issues.
 
 ## Working with a repository
@@ -278,7 +278,7 @@ When the open book belongs to a repository, the top of the review screen shows:
 - **↑** with a number, in amber: your changes that a push would send. Each number is shown
   only when it is above 0; point at it for the full sentence. A change that cannot be sent
   as it is, or one already sent, is not counted;
-- four icon buttons, each with its words and its key as the hover title: the speech bubble,
+- four icon buttons, each with its words and its key in its tooltip: the speech bubble,
   **Discussion**, which opens [the book's discussion](#the-books-discussion), with the number of
   comments beside it and a dot while some are new to you; the document icon,
   **History of changes**, which opens [the book's log](#the-books-log); the arrow down, which
@@ -286,7 +286,7 @@ When the open book belongs to a repository, the top of the review screen shows:
   up (⌘K, Ctrl+K), which pushes and opens [the commit dialog](#the-commit-dialog). Pull and
   Push are filled stronger, in the colours of their counts, when there is something to pull or
   to push, and quiet when there is not; Push has a warning tone while a conflict stands, and
-  its title says so;
+  its tooltip says so;
 - the buttons that stay worded, because they are rare and say what they do: **Publish**,
   **Sign in** and **Keep as a local book**.
 
@@ -472,7 +472,7 @@ for that record, part or description. Arrow keys move through the rows, Space ti
 - A part's status goes only with the records of its part: a push sends the records first,
   and a «done» would otherwise say that someone checked records that are not in the
   repository. So the status cannot be ticked while a changed record of its part is not;
-  unticking such a record unticks the status, and its hover title says **A part's status
+  unticking such a record unticks the status, and its tooltip says **A part's status
   goes only with every changed record of the part: tick them first**.
 - A record you add and leave unticked is not sent, and a record after it that you tick goes
   where it belongs after the nearest record the repository has, or that is ticked; the order

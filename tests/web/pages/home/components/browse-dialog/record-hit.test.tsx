@@ -11,6 +11,7 @@ import RecordHit from '@pages/home/components/browse-dialog/record-hit';
 import { atHome } from '../../../../support/app-state';
 import renderApp from '../../../../support/render-app';
 import { hit } from '../../../../support/search-results';
+import { tipOf } from '../../../../support/tips';
 
 interface Options {
   words?: string;
@@ -84,11 +85,11 @@ describe('a record found by a name', () => {
     expect(piece('.browse__hit-tag')).toBeNull();
   });
 
-  it('says who wrote it, with the whole line as its title and no address', () => {
+  it('says who wrote it, with the whole line as its tip and no address', () => {
     show(hit('b1', 'r1'));
     const text = piece('.browse__hit-text');
     expect(text?.textContent).toContain('Olena');
-    expect(text).toHaveAttribute('title', text?.textContent ?? '');
+    expect(tipOf(text)).toBe(text?.textContent);
     expect(document.body.textContent).not.toContain('olena@example.org');
   });
 
@@ -129,7 +130,7 @@ describe('a record found by a name', () => {
   it('downloads its book on Download…, which says it opens at this record', async () => {
     const { user, onDownload, row } = show(hit('b1', 'r1'));
     const button = screen.getByRole('button', { name: 'Download…' });
-    expect(button).toHaveAttribute('title', 'Choose a folder for this book; it opens at this record once it is there');
+    expect(tipOf(button)).toBe('Choose a folder for this book; it opens at this record once it is there');
     await user.click(button);
     expect(onDownload).toHaveBeenCalledWith(row);
   });

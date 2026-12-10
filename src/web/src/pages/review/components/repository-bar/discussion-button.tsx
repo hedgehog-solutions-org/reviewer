@@ -1,6 +1,7 @@
 import Chat from '@components/icons/chat';
 import { useDiscussionBadge } from '@contexts/discussion';
 import { useTranslator } from '@i18n/provider';
+import { labelTip } from '@components/tooltip/tip';
 
 interface Props {
   readonly shown: boolean;
@@ -26,8 +27,7 @@ const DiscussionButton = ({ shown }: Props) => {
       className={className}
       type="button"
       hidden={!shown}
-      aria-label={said}
-      title={said}
+      {...labelTip(said)}
       aria-pressed={opened}
       // WHY: the value being edited keeps the focus: the action saves it first.
       onMouseDown={(event) => event.preventDefault()}

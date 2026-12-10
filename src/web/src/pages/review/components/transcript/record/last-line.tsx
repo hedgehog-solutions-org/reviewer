@@ -1,4 +1,5 @@
 import type { HistoryTarget, ItemLine } from '@models/history/item-lines';
+import { tip } from '@components/tooltip/tip';
 
 interface Props {
   readonly block: string;
@@ -14,7 +15,7 @@ const LastLine = ({ block, line, onOpen }: Props) => {
       <button
         className={`${block}__last`}
         type="button"
-        title={title}
+        {...tip(title)}
         onClick={() => line && onOpen(line.opens)}
       >
         {line?.text ?? ''}

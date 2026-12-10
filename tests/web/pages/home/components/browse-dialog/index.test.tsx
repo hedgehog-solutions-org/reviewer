@@ -15,6 +15,7 @@ import {
   ARCHIVE, DOWNLOAD, HEDGEHOG, LIST, OPEN, book, books, booksAt, held, heldAt, hit, hits,
   listing, recordsAt, refused,
 } from '../../../../support/search-results';
+import { tipOf } from '../../../../support/tips';
 
 const OPENED = reviewing({ folder: '/books/b1', name: 'b1' });
 
@@ -241,13 +242,13 @@ describe('the find dialog', () => {
       expect(field()).toHaveFocus();
     });
 
-    it('shows a book with its summary, Download… and its title', async () => {
+    it('shows a book with its summary, Download… and its tip', async () => {
       await opened();
       const item = inDialog().getByText('Book b1').closest('.browse__item') as HTMLElement;
       expect(item.querySelector('.book-summary__line')).toHaveTextContent('Домоткань · 1946');
 
-      expect(within(item).getByRole('button', { name: 'Download…' }))
-        .toHaveAttribute('title', 'Choose a folder for this book; it opens once it is there');
+      expect(tipOf(within(item).getByRole('button', { name: 'Download…' })))
+        .toBe('Choose a folder for this book; it opens once it is there');
     });
 
     it('offers Open on a book already in a recent folder', async () => {

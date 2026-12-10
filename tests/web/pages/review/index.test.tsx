@@ -13,6 +13,7 @@ import fakeHttp, { ok } from '../../support/fake-http';
 import { DUPLICATES, FIRST, NONE_THERE } from '../../support/mount-publish';
 import { registers } from '../../support/registers';
 import renderApp from '../../support/render-app';
+import { tipOf } from '../../support/tips';
 import { TWO_EDITS, edited, withChanges } from '../../support/commit-views';
 import { LOCAL, linked } from '../../support/sync-views';
 
@@ -217,8 +218,7 @@ describe('the review page', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
     const { container } = renderApp(<ReviewPage />, { http, state: reviewing() });
 
-    expect(container.querySelector('.panes__divider')).toHaveAttribute(
-      'title',
+    expect(tipOf(container.querySelector('.panes__divider'))).toBe(
       'Drag to give the scan or the transcript more room. Double click: half and half',
     );
   });

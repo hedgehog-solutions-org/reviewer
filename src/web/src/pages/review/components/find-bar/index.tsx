@@ -4,6 +4,7 @@ import { useFind } from '@contexts/find';
 import Direction from '@domain/direction';
 import { useTranslator } from '@i18n/provider';
 import FindModel from '@models/find/find-model';
+import { labelTip } from '@components/tooltip/tip';
 import useFindKeys from './use-find-keys';
 import useFindMarks from './use-find-marks';
 
@@ -48,8 +49,7 @@ const FindBar = () => {
     <button
       className="find__button"
       type="button"
-      title={i18n.t(name)}
-      aria-label={i18n.t(name)}
+      {...labelTip(i18n.t(name))}
       disabled={disabled}
       onMouseDown={keepFocus}
       onKeyDown={onKey}

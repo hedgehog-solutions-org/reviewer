@@ -1,5 +1,6 @@
 import { useTranslator } from '@i18n/provider';
 import ChangeTones from '@models/commit/change-tones';
+import { tip } from '@components/tooltip/tip';
 import type { RecordMark } from '../../../models/record-marks';
 
 interface Props {
@@ -17,7 +18,7 @@ const MarkChip = ({ block, mark, onPress }: Props) => {
       className={tone ? `${block}__sync ${block}__sync--${tone}` : `${block}__sync`}
       type="button"
       hidden={mark === null}
-      title={mark?.title ?? ''}
+      {...tip(mark?.title)}
       aria-label={mark ? i18n.t('markSpoken', { mark: mark.label, detail: mark.title }) : undefined}
       onClick={onPress}
     >

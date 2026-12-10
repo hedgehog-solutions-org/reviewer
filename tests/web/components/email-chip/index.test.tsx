@@ -5,6 +5,7 @@ import {
 import EmailChip from '@components/email-chip';
 import { atHome } from '../../support/app-state';
 import renderApp from '../../support/render-app';
+import { tipOf } from '../../support/tips';
 
 const LONG = 'someone.with.a.long.name@example.org';
 
@@ -20,10 +21,10 @@ describe('EmailChip', () => {
     Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
   });
 
-  it('shows the address shortened as text and the whole address as its title', () => {
+  it('shows the address shortened as text and the whole address as its tip', () => {
     renderApp(<EmailChip email={LONG} />, { state: atHome() });
     const chip = screen.getByRole('button', { name: 'someone.wit…@example.org' });
-    expect(chip).toHaveAttribute('title', LONG);
+    expect(tipOf(chip)).toBe(LONG);
     expect(chip).toHaveAttribute('type', 'button');
   });
 
@@ -52,7 +53,7 @@ describe('EmailChip', () => {
     expect(screen.getByRole('button').querySelector('b')).toBeNull();
   });
 
-  it('a click copies the whole address and says Copied in the title for a moment', async () => {
+  it('a click copies the whole address and says Copied in the tip for a moment', async () => {
     const writeText = vi.fn(async () => {});
     renderApp(<EmailChip email={LONG} />, { state: atHome() });
     withClipboard(writeText);
@@ -60,11 +61,11 @@ describe('EmailChip', () => {
     fireEvent.click(chip);
     await vi.advanceTimersByTimeAsync(0);
     expect(writeText).toHaveBeenCalledWith(LONG);
-    expect(chip).toHaveAttribute('title', 'Copied');
+    expect(tipOf(chip)).toBe('Copied');
     await vi.advanceTimersByTimeAsync(1499);
-    expect(chip).toHaveAttribute('title', 'Copied');
+    expect(tipOf(chip)).toBe('Copied');
     await vi.advanceTimersByTimeAsync(1);
-    expect(chip).toHaveAttribute('title', LONG);
+    expect(tipOf(chip)).toBe(LONG);
   });
 
   it('says nothing is copied when neither way of copying works', async () => {
@@ -77,7 +78,7 @@ describe('EmailChip', () => {
     document.execCommand = vi.fn(() => false);
     fireEvent.click(screen.getByRole('button'));
     await vi.advanceTimersByTimeAsync(0);
-    expect(screen.getByRole('button')).toHaveAttribute('title', LONG);
+    expect(tipOf(screen.getByRole('button'))).toBe(LONG);
     delete (document as { execCommand?: unknown }).execCommand;
   });
 

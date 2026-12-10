@@ -11,6 +11,7 @@ import { ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
 import runningAnimations, { type RunningAnimations } from '../../../../../support/running-animations';
 import { press } from '../../../../../support/review-probe';
+import { tipOf } from '../../../../../support/tips';
 
 const section = (container: Element, part: string) => (
   container.querySelector<HTMLElement>(`.part[data-part="${part}"]`)!
@@ -200,8 +201,7 @@ describe('a part of the transcript', () => {
       const { container } = await mountReview(<Transcript />);
       expect(status(container, 'p1').value).toBe('draft');
 
-      expect(status(container, 'p1')).toHaveAttribute(
-        'title',
+      expect(tipOf(status(container, 'p1'))).toBe(
         'Draft: not yet checked by a person. Done: this part is checked against the scans.',
       );
 

@@ -3,6 +3,7 @@ import { CardAction, useCommit } from '@contexts/commit';
 import { useTranslator } from '@i18n/provider';
 import type { CardState } from '@models/commit/commit-dialog-state';
 import type { ChangeItem } from '@typings/local-changes-model';
+import { tip } from '@components/tooltip/tip';
 
 interface ButtonProps {
   readonly action: CardAction;
@@ -21,7 +22,7 @@ export const CardButton = ({
     type="button"
     className={className}
     data-action={action}
-    title={title}
+    {...tip(title)}
     aria-pressed={pressed}
     disabled={disabled}
     onClick={onPress}

@@ -3,6 +3,7 @@ import { useApp, useDesktop } from '@contexts/app';
 import Folder from '@components/icons/folder';
 import Search from '@components/icons/search';
 import { useTranslator } from '@i18n/provider';
+import { tip } from '@components/tooltip/tip';
 import BrowseDialog from '../browse-dialog';
 
 const Actions = () => {
@@ -17,7 +18,7 @@ const Actions = () => {
         className="welcome__action welcome__action--open"
         type="button"
         disabled={!isDesktop}
-        title={isDesktop ? '' : i18n.t('openFolderBrowser')}
+        {...tip(isDesktop ? '' : i18n.t('openFolderBrowser'))}
         onClick={chooseFolder}
       >
         <Folder className="welcome__action-icon" />

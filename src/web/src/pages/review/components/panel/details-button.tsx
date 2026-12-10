@@ -4,6 +4,7 @@ import { useDetails } from '@contexts/details';
 import { useReview } from '@contexts/review';
 import { useSync } from '@contexts/sync';
 import { useTranslator } from '@i18n/provider';
+import { labelTip } from '@components/tooltip/tip';
 
 const DetailsButton = () => {
   const i18n = useTranslator();
@@ -28,7 +29,7 @@ const DetailsButton = () => {
       ref={buttonRef}
       className="panel__button panel__button--icon panel__button--details"
       type="button"
-      title={i18n.t('detailsOpen')}
+      {...labelTip(i18n.t('detailsOpen'))}
       disabled={!open || busy}
       onClick={() => {
         returnRef.current = document.activeElement === buttonRef.current;

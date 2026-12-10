@@ -15,6 +15,7 @@ import mountReview from '../../../../../support/mount-review';
 import { registers } from '../../../../../support/registers';
 import renderApp from '../../../../../support/render-app';
 import { press } from '../../../../../support/review-probe';
+import { tipOf } from '../../../../../support/tips';
 
 const heads = vi.hoisted(() => [] as number[]);
 
@@ -111,7 +112,7 @@ describe('a record card', () => {
     const { container } = await unfolded();
     const label = card(container, 0).querySelector('.record__done');
     expect(label).toHaveTextContent('Done');
-    expect(label).toHaveAttribute('title', 'This record is checked against the scan');
+    expect(tipOf(label)).toBe('This record is checked against the scan');
   });
 
   it('ticking a record sends it as done, and it is greyed when the server keeps it', async () => {

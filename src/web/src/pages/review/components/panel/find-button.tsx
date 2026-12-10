@@ -3,6 +3,7 @@ import { useFind } from '@contexts/find';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
 import ModKey from '@platform/mod-key';
+import { labelTip } from '@components/tooltip/tip';
 
 const FindButton = () => {
   const i18n = useTranslator();
@@ -14,8 +15,7 @@ const FindButton = () => {
     <button
       className="panel__button panel__button--icon panel__button--find"
       type="button"
-      title={title}
-      aria-label={title}
+      {...labelTip(title)}
       aria-pressed={shown}
       disabled={!open}
       onClick={find}

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/preact';
+import { act, fireEvent } from '@testing-library/preact';
 import { useRef } from 'preact/hooks';
 import {
   type Mock, afterEach, beforeEach, describe, expect, it, vi,
@@ -8,6 +8,7 @@ import { reviewing } from '../../../../support/app-state';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import flush from '../../../../support/flush';
+import { queryByTip, tipOf } from '../../../../support/tips';
 
 const PANES = { left: 0, width: 1000 };
 const SCAN_WIDTH = 400;
@@ -83,7 +84,7 @@ describe('the divider between the scan and the transcript', () => {
   );
 
   it('says what dragging it does', () => {
-    expect(mount().divider).toHaveAttribute('title', expect.stringContaining('Drag to give the scan'));
+    expect(tipOf(mount().divider)).toContain('Drag to give the scan');
   });
 
   it('pressing it takes the pointer and does not move the caret in the transcript', () => {
@@ -185,6 +186,6 @@ describe('the divider between the scan and the transcript', () => {
       .toEqual(['pointercancel', 'pointermove', 'pointerup']);
 
     expect(onGrab).not.toHaveBeenCalledWith(false);
-    expect(screen.queryByTitle(/Drag to give/)).not.toBeInTheDocument();
+    expect(queryByTip(/Drag to give/)).not.toBeInTheDocument();
   });
 });
