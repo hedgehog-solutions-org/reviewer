@@ -52,7 +52,7 @@ the same way; the scans are optional.
 
 Press **Open folder…** and choose it, or a folder that contains several such folders.
 
-<p align="center"><img src="docs/screenshot-home.png" width="640" alt="The home screen: recent folders on the left, the Open folder button in the middle, theme and language at the bottom"></p>
+<p align="center"><img src="docs/screenshot-home.png" width="640" alt="The home screen: recent folders on the left, Open folder and Find a book or a record in the middle, the version and Settings at the bottom"></p>
 
 | In `t.json` | Meaning | On screen |
 |---|---|---|
