@@ -165,7 +165,7 @@ const en: Dictionary = {
   publishChoose: 'Which repository should it go to?',
   publishNext: 'Next',
   publishChecking: 'Looking for this archive file in {repository}…',
-  publishConfirm: 'Publish this book to {repository}? Anyone will be able to read and download it; its records are not reviewed until they are accepted there. The book’s authors, their names and e-mail addresses as the book has them, become public with it.',
+  publishConfirm: 'Publish this book to {repository}? Anyone will be able to read and download it. The book’s authors, their names and e-mail addresses as the book has them, become public with it.',
   publishDuplicates: 'This repository already has a transcript of this archive file. You can download it and suggest corrections there instead.',
   publishButton: 'Publish',
   publishAnyway: 'Publish mine anyway',

@@ -30,11 +30,14 @@ const PublishBox = ({ question }: { question: PublishQuestion }) => {
       {question.step === PublishStep.Choose && (
         <RepositoryChoice question={question} firstRef={firstRef} />
       )}
+
       <p className="publish__question" hidden={!question.question}>
         {question.step === PublishStep.Checking && <Spinner inline />}
         {question.question}
       </p>
+
       <CandidateBooks question={question} />
+
       <p className="publish__error" hidden={!error}>{error}</p>
       <ul className="publish__problems" hidden={problems.length === 0}>
         {problems.map((problem, index) => (
