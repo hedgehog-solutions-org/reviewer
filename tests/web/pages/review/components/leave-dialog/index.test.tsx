@@ -9,14 +9,15 @@ import {
 } from '../../../../support/elements';
 import mountReview, { BOOK_A_OPEN } from '../../../../support/mount-review';
 import { press } from '../../../../support/review-probe';
+import { t } from '../../../../support/words';
 
 const REASON = 'Read-only.';
 const REFUSED = { status: 403, payload: { error: REASON } };
 const SAVED = 'Ivan Petrenko';
 const TYPED = 'Ivan';
 const BOOK_B_OPEN = 'book: b at 1';
-const DISCARD = '.dialog__button--discard';
-const GO_BACK = '.dialog__button--primary';
+const DISCARD = '.leave__discard';
+const GO_BACK = '.leave__back';
 
 const value = (container: Element) => getElement('.value[data-record="0"][data-key="fields.name"]', container);
 const openBook = () => getElement('.review-probe__book').textContent;
@@ -52,8 +53,11 @@ describe('<LeaveDialog>', () => {
   it('leaving a book with a value the server refuses asks, saying why, and discarding the edit puts back the saved text and goes on to the other book', async () => {
     const { typed } = await asked();
     expect(getElement('.dialog__reason', getElement('.dialog--leave')).textContent).toBe(REASON);
-    expect(getElement(DISCARD)).toHaveClass('dialog__button');
-    expect(getElement(GO_BACK)).toHaveClass('dialog__button');
+    expect(getElement('.dialog--leave')).toHaveAccessibleName(t('leaveTitle'));
+    expect(getElement(DISCARD)).toHaveClass('dialog__button', 'dialog__button--discard');
+    expect(getElement(DISCARD)).toHaveAccessibleName(t('leaveDiscard'));
+    expect(getElement(GO_BACK)).toHaveClass('dialog__button', 'dialog__button--primary');
+    expect(getElement(GO_BACK)).toHaveAccessibleName(t('leaveStay'));
     fireEvent.click(getElement(DISCARD));
     await waitFor(() => expect(openBook()).toBe(BOOK_B_OPEN));
     expect(typed.textContent).toBe(SAVED);

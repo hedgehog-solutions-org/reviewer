@@ -13,6 +13,13 @@ const PART_LABELS: Readonly<Record<PartDetail, string>> = {
   [PartDetail.YearTo]: 'detailsLabelYearTo',
 };
 
+const PART_INPUT_CLASSES: Readonly<Record<PartDetail, string>> = {
+  [PartDetail.Title]: 'details__input--part-title',
+  [PartDetail.Place]: 'details__input--part-place',
+  [PartDetail.YearFrom]: 'details__input--part-year-from',
+  [PartDetail.YearTo]: 'details__input--part-year-to',
+};
+
 const PartRow = ({ part, bookPlace }: { part: DetailsPartView; bookPlace: string }) => {
   const i18n = useTranslator();
   const { setPart } = useDetails();
@@ -30,7 +37,7 @@ const PartRow = ({ part, bookPlace }: { part: DetailsPartView; bookPlace: string
           >
             <TextInput
               slot={partSlot(part.id, key)}
-              className={`details__input--part-${key}`}
+              className={PART_INPUT_CLASSES[key]}
               year={key === PartDetail.YearFrom || key === PartDetail.YearTo}
               placeholder={key === PartDetail.Place
                 ? bookPlace || i18n.t('detailsPartPlaceBook') : undefined}

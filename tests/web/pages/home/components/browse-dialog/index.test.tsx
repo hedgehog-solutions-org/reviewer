@@ -108,9 +108,14 @@ describe('<BrowseDialog>', () => {
       const { user } = show();
       expect(queryElement('.dialog')).toBeNull();
       await user.click(find());
-      expect(dialog()).toBeInTheDocument();
+      expect(dialog()).toHaveAccessibleName(t('browseTitle'));
+      expect(find()).toHaveAccessibleName(t('findBook'));
       expect(field()).toHaveFocus();
+      expect(field()).toHaveAccessibleName(t('browseSearch'));
       expect(field()).toHaveValue('');
+      expect(modeButton(SearchMode.Books)).toHaveAccessibleName(t('searchBooks'));
+      expect(modeButton(SearchMode.Records)).toHaveAccessibleName(t('searchRecords'));
+      expect(closeButton()).toHaveAccessibleName(t('close'));
       expect(modeButton(SearchMode.Books)).toHaveAttribute('aria-pressed', 'true');
       expect(modeButton(SearchMode.Records)).toHaveAttribute('aria-pressed', 'false');
     });
@@ -177,6 +182,7 @@ describe('<BrowseDialog>', () => {
       const choice = inDialog('.browse__repository');
 
       expect(choice).not.toHaveAttribute('hidden');
+      expect(choice).toHaveAccessibleName(t('browseRepository'));
 
       expect(allElements('option', choice).map((option) => option.textContent)).toEqual([
         t('repositoryLabelBuiltIn', { name: HEDGEHOG.name }),
@@ -283,8 +289,10 @@ describe('<BrowseDialog>', () => {
 
       expect(allElements('.book-summary__line', first)[0]).toHaveTextContent(SUMMARY_LINE);
       expect(tipOf(getElement('.browse__download', first))).toBe(t('downloadTitle'));
+      expect(getElement('.browse__download', first)).toHaveAccessibleName(t('download'));
       await waitFor(() => expect(getElement('.browse__open', second)).not.toHaveAttribute('hidden'));
       expect(getElement('.browse__open', first)).toHaveAttribute('hidden');
+      expect(getElement('.browse__open', second)).toHaveAccessibleName(t('openHere'));
     });
 
     it('says what went wrong, as an error, with Retry when trying again may help', async () => {
@@ -292,6 +300,7 @@ describe('<BrowseDialog>', () => {
       await waitFor(() => expect(statusText().textContent).toBe(t('browseUnreachable')));
       expect(inDialog('.browse__status')).toHaveClass('browse__status--error');
       expect(inDialog('.browse__retry')).not.toHaveAttribute('hidden');
+      expect(inDialog('.browse__retry')).toHaveAccessibleName(t('retry'));
     });
 
     it('says there is nothing found, not as an error and without Retry', async () => {
@@ -336,6 +345,7 @@ describe('<BrowseDialog>', () => {
 
     it('are loaded on Load more, which goes with the last page', async () => {
       const { user } = await opened({ ...paged, [booksAt('', 'c2')]: books([book('b2')]) });
+      expect(inDialog('.browse__more')).toHaveAccessibleName(t('browseMore'));
       await user.click(inDialog('.browse__more'));
       await listed('b1', 'b2');
       expect(inDialog('.browse__more')).toHaveAttribute('hidden');

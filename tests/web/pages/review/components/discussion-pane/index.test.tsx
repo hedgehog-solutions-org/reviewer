@@ -117,6 +117,7 @@ describe('<DiscussionPane>', () => {
       await mount({ 'GET /api/books/a/discussion/summary': ok({ count: 0, unread: null }) });
       await shownButton();
       expect(tipOf(button())).toBe(t('discussionOpenTitle'));
+      expect(button()).toHaveAccessibleName(t('discussionOpenTitle'));
       expect(getElement('.repository-bar__talk-count', button())).toHaveAttribute('hidden');
       expect(getElement('.repository-bar__dot', button())).toHaveAttribute('hidden');
     });
@@ -135,6 +136,7 @@ describe('<DiscussionPane>', () => {
       const pane = await open();
       expect(pane).toHaveAttribute('data-own-keys');
       expect(getElement('.discussion__title', pane).textContent).toBe(t('discussionTitle', { book: BOOK_TITLE }));
+      expect(pane).toHaveAccessibleName(t('discussionTitle', { book: BOOK_TITLE }));
       expect(button()).toHaveAttribute('aria-pressed', 'true');
       expect(queryElement('.dialog')).toBeNull();
       fireEvent.click(button());
@@ -182,7 +184,7 @@ describe('<DiscussionPane>', () => {
       const skeleton = getElement('.skeleton', pane);
       await waitFor(() => expect(getElement('.skeleton__label', skeleton).textContent).toBe(t('logLoading')));
       expect(skeleton).toHaveAttribute('role', 'status');
-      expect(skeleton).toHaveClass('skeleton', 'discussion__skeleton');
+      expect(skeleton).toHaveClass('discussion__skeleton');
       await act(async () => held.resolve(ok(discussion())));
       await waitFor(() => expect(items()).toHaveLength(3));
       expect(queryElement('.skeleton', pane)).toBeNull();
@@ -193,6 +195,7 @@ describe('<DiscussionPane>', () => {
       const { http } = await mount();
       await shownButton();
       await waitFor(() => expect(tipOf(button())).toBe(unread(1)));
+      expect(button()).toHaveAccessibleName(unread(1));
       expect(getElement('.repository-bar__talk-count', button()).textContent).toBe('3');
       expect(getElement('.repository-bar__dot', button())).not.toHaveAttribute('hidden');
       await open();
@@ -213,8 +216,11 @@ describe('<DiscussionPane>', () => {
       await open();
       await waitFor(() => expect(items()).toHaveLength(3));
       const area = input();
+      expect(area).toHaveAccessibleName(t('discussionPlaceholder'));
+      expect(send()).toHaveAccessibleName(t('discussionSend'));
       type(area, 'See @Se');
       const pick = await findElement('.discussion__pick');
+      expect(getElement('.discussion__picker')).toHaveAccessibleName(t('discussionTagTitle'));
       expect(pick.textContent).toBe(SEED.name);
       fireEvent.mouseDown(pick);
       expect(area.value).toBe(WRITTEN);
@@ -251,8 +257,10 @@ describe('<DiscussionPane>', () => {
       const { http } = await mount({ 'POST /api/books/a/discussion': ok(written) });
       await open();
       await waitFor(() => expect(items()).toHaveLength(3));
+      expect(replyOf(items()[1]!)).toHaveAccessibleName(t('discussionReply'));
       fireEvent.click(replyOf(items()[1]!));
       const reply = getElement<HTMLTextAreaElement>('.discussion__input', items()[1]);
+      expect(reply).toHaveAccessibleName(t('discussionReplyPlaceholder'));
       type(reply, 'Thanks');
       fireEvent.click(getElement('.discussion__send', items()[1]));
       await waitFor(() => expect(items().map((li) => li.dataset.comment)).toEqual(['c1', 'c2', 'c5', 'c3']));
@@ -268,6 +276,7 @@ describe('<DiscussionPane>', () => {
       await open();
       await waitFor(() => expect(items()).toHaveLength(3));
       expect(queryElement('.discussion__action--remove', items()[0])).toBeNull();
+      expect(getElement('.discussion__action--remove', items()[2])).toHaveAccessibleName(t('discussionRemove'));
       fireEvent.click(getElement('.discussion__action--remove', items()[2]));
       expect(getElement('.discussion__confirm', items()[2])).toHaveTextContent(t('discussionRemoveAsk'));
       fireEvent.click(getElement('.discussion__action--danger', items()[2]));

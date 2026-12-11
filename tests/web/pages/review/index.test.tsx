@@ -70,7 +70,7 @@ describe('<ReviewPage>', () => {
     fireEvent.change(books(), { target: { value: '1' } });
     const dialog = await findElement('.dialog--leave');
     expect(getElement('.dialog__title', dialog).textContent).toBe(t('leaveTitle'));
-    fireEvent.click(getElement('.dialog__button--primary', dialog));
+    fireEvent.click(getElement('.leave__back', dialog));
     await noDialog();
     expect(books()).toHaveValue('0');
   });

@@ -158,6 +158,7 @@ test.describe('<Tooltip>', () => {
     await openBook(page);
     const details = page.locator(DETAILS);
     const tooltip = page.locator('.tooltip');
+    await expect(details).toHaveAccessibleName(t('detailsOpen'));
     await pointAt(page, details);
     await page.waitForTimeout(SHOW_TIP_MS / 2);
     await expect(tooltip).toHaveCount(0);
@@ -365,6 +366,7 @@ test.describe('<Tooltip>', () => {
     await atHome(page, request);
     const open = page.locator('.welcome__action--open');
     await expect(open).toBeDisabled();
+    await expect(open).toHaveAccessibleName(t('openFolder'));
 
     await open.evaluate((button) => {
       window.overDisabled = false;

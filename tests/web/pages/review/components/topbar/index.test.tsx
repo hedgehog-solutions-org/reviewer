@@ -16,6 +16,7 @@ import { t } from '../../../../support/words';
 
 const FOLDER_PATH = '/books/1946';
 const FOLDER_NAME = '1946';
+const SYNC_CHECK = '/api/books/a/sync/check';
 
 const mount = () => {
   const http = fakeHttp({
@@ -66,10 +67,13 @@ describe('<Topbar>', () => {
   it('the back button says where it goes, keeps the focus where it was and takes the reviewer back', async () => {
     const { http, user } = mount();
     expect(tipOf(back())).toBe(t('backTitle'));
+    expect(back()).toHaveAccessibleName(t('back'));
     expect(fireEvent.mouseDown(back())).toBe(false);
     await waitFor(() => expect(getElement('.review-probe__book').textContent).toBe(BOOK_A_OPEN));
+    // WHY: opening a book asks the repository after the book is shown; the close must come last.
+    await waitFor(() => expect(http.calls.map((call) => call.path)).toContain(SYNC_CHECK));
     await user.click(back());
-    await waitFor(() => expect(http.calls.map((call) => call.path)).toContain('/api/close'));
+    await waitFor(() => expect(http.calls.at(-1)?.path).toBe('/api/close'));
   });
 
   it('the back button waits while an action holds the transcript', async () => {

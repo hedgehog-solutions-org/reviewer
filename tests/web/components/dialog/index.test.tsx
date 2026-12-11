@@ -39,7 +39,7 @@ describe('<Dialog>', () => {
     expect(dialog).toHaveAccessibleName(SIGN_IN);
     expect(dialog).toHaveAttribute('role', 'dialog');
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveClass('dialog', 'sign-in');
+    expect(dialog).toHaveClass('sign-in');
     expect(dialog.querySelector('.dialog__box > h3.dialog__title')).toBe(getElement('.dialog__title', dialog));
     expect(getElement('.dialog__title', dialog).textContent).toBe(SIGN_IN);
   });
@@ -90,7 +90,7 @@ describe('<Dialog>', () => {
 
   it('puts the extra classes on its title when asked', () => {
     render(<Dialog title={DETAILS} titleClassName="details__title" onCancel={vi.fn()} />);
-    expect(getElement('.dialog__title')).toHaveClass('dialog__title', 'details__title');
+    expect(getElement('.dialog__title')).toHaveClass('details__title');
   });
 
   it('Escape cancels the topmost dialog only', async () => {
@@ -450,7 +450,7 @@ describe('<Dialog>', () => {
     it('a copy of it stays, marked as closing, until its exit animation ends', async () => {
       const view = render(<Dialog title={LEAVE} className="leave" onCancel={vi.fn()}><p>{SURE}</p></Dialog>);
       view.unmount();
-      expect(closing()).toHaveClass('dialog', 'leave');
+      expect(closing()).toHaveClass('leave');
       expect(closing()).toHaveTextContent(SURE);
       await animations.end();
       expect(document.body.querySelector('.dialog')).toBeNull();

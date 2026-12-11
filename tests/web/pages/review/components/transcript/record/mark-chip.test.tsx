@@ -19,9 +19,9 @@ describe('<MarkChip>', () => {
     renderApp(<MarkChip block="record" mark={REJECTED} onPress={vi.fn()} />, { state: reviewingAppState() });
     const chip = getElement('.record__sync');
     expect(chip.textContent).toBe(LABEL);
-    expect(chip).toHaveAttribute('aria-label', t('markSpoken', { mark: LABEL, detail: TITLE }));
+    expect(chip).toHaveAccessibleName(t('markSpoken', { mark: LABEL, detail: TITLE }));
     expect(tipOf(chip)).toBe(TITLE);
-    expect(chip).toHaveClass('record__sync', 'record__sync--error');
+    expect(chip).toHaveClass('record__sync--error');
   });
 
   it('is hidden when there is nothing to say', () => {

@@ -54,6 +54,7 @@ describe('<DetailsDialog>', () => {
     fireEvent.click(lineIn(form));
     const history = await findElement('.dialog.history');
     expect(getElement('.history__title', history).textContent).toBe(t('historyOfDescription'));
+    expect(history).toHaveAccessibleName(t('historyOfDescription'));
     expect(allElements('.dialog')).toEqual([form, history]);
     expect(http.calls.filter((call) => `${call.method} ${call.path}` === DESCRIPTION_HISTORY)).toHaveLength(1);
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });

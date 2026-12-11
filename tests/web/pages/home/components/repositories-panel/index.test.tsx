@@ -116,14 +116,16 @@ describe('<RepositoriesPanel>', () => {
       expect(inRow(BUILT_IN, '.repositories__tag').textContent).toBe(t('repositoryBuiltIn'));
       expect(inRowIfAny(BUILT_IN, '.repositories__button--remove')).toBeNull();
       expect(inRow(BUILT_IN, '.repositories__who').textContent).toBe(t('repositoryNotSignedIn'));
-      expect(inRow(BUILT_IN, '.repositories__button--sign-in')).toBeInTheDocument();
+      expect(inRow(BUILT_IN, '.repositories__button--sign-in')).toHaveAccessibleName(t('repositorySignIn'));
 
       expect(inRow(OTHER, '.repositories__name').textContent).toBe(OTHER.name);
       expect(inRow(OTHER, '.repositories__address').textContent).toBe(OTHER.address);
       expect(inRowIfAny(OTHER, '.repositories__tag')).toBeNull();
       expect(inRow(OTHER, '.repositories__who').textContent).toBe(t('repositorySignedIn', SIGNED_IN_AS));
-      expect(inRow(OTHER, '.repositories__button--sign-out')).toBeInTheDocument();
-      expect(inRow(OTHER, '.repositories__button--remove')).toBeInTheDocument();
+      expect(inRow(OTHER, '.repositories__button--sign-out')).toHaveAccessibleName(t('repositorySignOut'));
+      expect(inRow(OTHER, '.repositories__button--remove')).toHaveAccessibleName(t('repositoryRemove'));
+      expect(field()).toHaveAccessibleName(t('repositoryAddAddress'));
+      expect(add()).toHaveAccessibleName(t('repositoryAdd'));
       expect(inRowIfAny(OTHER, '.repositories__button--sign-in')).toBeNull();
     });
 
@@ -252,6 +254,8 @@ describe('<RepositoriesPanel>', () => {
       await user.click(inRow(OTHER, '.repositories__button--remove'));
       expect(inRow(OTHER, '.repositories__question').textContent).toBe(t('repositoryRemoveConfirm'));
       expect(inRow(OTHER, '.repositories__button--keep')).toHaveFocus();
+      expect(inRow(OTHER, '.repositories__button--keep')).toHaveAccessibleName(t('repositoryKeep'));
+      expect(inRow(OTHER, '.repositories__button--confirm-remove')).toHaveAccessibleName(t('repositoryRemove'));
       await user.click(inRow(OTHER, '.repositories__button--keep'));
       expect(inRowIfAny(OTHER, '.repositories__question')).toBeNull();
       expect(inRow(OTHER, '.repositories__button--remove')).toHaveFocus();

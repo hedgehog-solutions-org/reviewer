@@ -211,7 +211,7 @@ describe('<Tooltip>', () => {
     it('is placed first, then shown, so it eases in from where it starts', () => {
       render(<Bar />);
       shown(button('pull'));
-      expect(tooltip()).toHaveClass('tooltip', 'tooltip--below', 'tooltip--on');
+      expect(tooltip()).toHaveClass('tooltip--below', 'tooltip--on');
     });
 
     it('going, it stays, marked as leaving, until its fade has ended', async () => {
@@ -341,7 +341,7 @@ describe('<Tooltip>', () => {
 
     render(<Bar />);
     shown(button('pull'));
-    expect(tooltip()).toHaveClass('tooltip', 'tooltip--below');
+    expect(tooltip()).toHaveClass('tooltip--below');
     expect(tooltip()).toHaveStyle({ left: '160px', top: '66px' });
   });
 

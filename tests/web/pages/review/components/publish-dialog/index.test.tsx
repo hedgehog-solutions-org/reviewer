@@ -110,6 +110,7 @@ describe('<PublishDialog>', () => {
     await findElement('.dialog.publish');
     await waitFor(() => expect(go()).toHaveFocus());
     expect(box()).toHaveAccessibleName(t('publishDialogTitle'));
+    expect(getElement('.dialog__box', box())).toHaveClass('publish__box');
     expect(question().textContent).toBe(t('publishConfirm', { repository: FIRST.name }));
   });
 
@@ -120,9 +121,14 @@ describe('<PublishDialog>', () => {
       await waitFor(() => expect(first).toHaveFocus());
       expect(first).toBeChecked();
       expect(second).not.toBeChecked();
+      expect(first).toHaveAccessibleName(FIRST_LABEL);
+      expect(second).toHaveAccessibleName(SECOND_LABEL);
       expect(allElements('.publish__repository-name', box()).map((each) => each.textContent)).toEqual([FIRST_LABEL, SECOND_LABEL]);
       expect(getElement('.dialog__reason', box()).textContent).toBe(t('publishChoose'));
       expect(go().textContent).toBe(t('publishNext'));
+      expect(go()).toHaveAccessibleName(t('publishNext'));
+      expect(cancel()).toHaveAccessibleName(t('cancel'));
+      expect(go()).toHaveClass('dialog__button', 'dialog__button--primary');
       fireEvent.click(second!);
       fireEvent.click(go());
 

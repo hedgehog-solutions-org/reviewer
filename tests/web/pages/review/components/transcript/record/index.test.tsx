@@ -109,6 +109,7 @@ describe('<Record>', () => {
     const label = getElement('.record__done', card(0));
     expect(label.textContent).toBe(t('done'));
     expect(tipOf(label)).toBe(t('doneTitle'));
+    expect(tick(0)).toHaveAccessibleName(t('done'));
     fireEvent.click(tick(0));
     await findProbeReading('done', 'r1');
     expect(http.calls.at(-1)?.body).toEqual({ record: 'r1', done: true });

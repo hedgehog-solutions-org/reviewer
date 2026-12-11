@@ -40,6 +40,24 @@ const opened = async (options: DetailsMount = {}) => {
   return mounted;
 };
 
+const FIELD_LABELS: readonly (readonly [DetailsField | string, string])[] = [
+  [DetailsField.Title, 'detailsLabelTitle'],
+  [DetailsField.Place, 'detailsLabelPlace'],
+  [DetailsField.Description, 'detailsLabelDescription'],
+  [DetailsField.ArchiveName, 'detailsLabelArchive'],
+  [DetailsField.Fonds, 'detailsLabelFonds'],
+  [DetailsField.Inventory, 'detailsLabelInventory'],
+  [DetailsField.File, 'detailsLabelFile'],
+  [DetailsField.YearFrom, 'detailsLabelYearFrom'],
+  [DetailsField.YearTo, 'detailsLabelYearTo'],
+  [DetailsField.Language, 'detailsLabelLanguage'],
+  [DetailsField.LicenseUrl, 'detailsLabelLicenseUrl'],
+  ['scanSource.name', 'detailsLabelScanName'],
+  ['scanSource.url', 'detailsLabelScanUrl'],
+  ['scanSource.idPattern', 'detailsLabelScanIdPattern'],
+  ['scanSource.urlTemplate', 'detailsLabelScanUrlTemplate'],
+];
+
 const conflict: RawAnswer = { status: 409, payload: { error: 'book file changed on disk' } };
 
 describe('<DetailsDialog>', () => {
@@ -66,6 +84,19 @@ describe('<DetailsDialog>', () => {
         t('detailsAboutCreated', { value: String(readOnly.createdAt) }),
         t('detailsAboutUpdated', { value: String(readOnly.updatedAt) }),
       ].join(' · '));
+    });
+
+    it('names the dialog, and each of its fields by its label', async () => {
+      await opened();
+      expect(dialog()).toHaveAccessibleName(t('detailsTitle'));
+
+      FIELD_LABELS.forEach(([field, label]) => {
+        expect(getElement('.details__input', fieldOf(field))).toHaveAccessibleName(t(label));
+      });
+
+      expect(getElement('.details__select--license', dialog())).toHaveAccessibleName(t('detailsLabelLicense'));
+      expect(save()).toHaveAccessibleName(t('detailsSave'));
+      expect(inDialog('.details__cancel')).toHaveAccessibleName(t('cancel'));
     });
 
     it('says Loading over the shape of its fields, and shows no field, while the details are being read', async () => {
@@ -175,6 +206,7 @@ describe('<DetailsDialog>', () => {
       await user.type(title(), TYPED_TITLE);
       await user.click(save());
       await waitFor(() => expect(inDialog('.details__reload')).toHaveFocus());
+      expect(inDialog('.details__reload')).toHaveAccessibleName(t('detailsReload'));
       expect(save()).toBeDisabled();
       await user.click(inDialog('.details__reload'));
       await waitFor(() => expect(title()).toHaveFocus());
@@ -201,6 +233,8 @@ describe('<DetailsDialog>', () => {
       expect(getElement('.details__discard-question', dialog()).textContent).toBe(t('detailsDiscardQuestion'));
       expect(getElement('.details__discard', dialog())).toBeVisible();
       expect(inDialog('.details__keep')).toHaveFocus();
+      expect(inDialog('.details__keep')).toHaveAccessibleName(t('detailsKeep'));
+      expect(inDialog('.details__discard-button')).toHaveAccessibleName(t('detailsDiscard'));
       expect(save()).not.toBeVisible();
       await user.keyboard('{Escape}');
       expect(getElement('.details__discard', dialog())).not.toBeVisible();
@@ -235,6 +269,10 @@ describe('<DetailsDialog>', () => {
       await opened();
       const births = getElement('[data-part="births"]', dialog());
       expect(getElement('.details__input--part-place', births)).toHaveAttribute('placeholder', BOOK.header.place);
+      expect(getElement('.details__input--part-title', births)).toHaveAccessibleName(t('detailsLabelTitle'));
+      expect(getElement('.details__input--part-place', births)).toHaveAccessibleName(t('detailsLabelPlace'));
+      expect(getElement('.details__input--part-year-from', births)).toHaveAccessibleName(t('detailsLabelYearFrom'));
+      expect(getElement('.details__input--part-year-to', births)).toHaveAccessibleName(t('detailsLabelYearTo'));
       expect(getElement('.details__part-fields', births).textContent).toBe(t('detailsPartFields', { fields: PART_FIELD_LABEL }));
     });
 

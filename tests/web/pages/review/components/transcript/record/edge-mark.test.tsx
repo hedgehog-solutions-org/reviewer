@@ -11,8 +11,8 @@ describe('<EdgeMark>', () => {
   it('is drawn in its kind\'s colour, and said and shown on hover as what it means', () => {
     render(<EdgeMark block="record" edge={{ kind: LocalEdgeKind.New, title: TITLE }} />);
     const edge = getElement('.record__edge');
-    expect(edge).toHaveClass('record__edge', 'record__edge--new');
-    expect(edge).toHaveAttribute('aria-label', TITLE);
+    expect(edge).toHaveClass('record__edge--new');
+    expect(edge).toHaveAccessibleName(TITLE);
     expect(tipOf(edge)).toBe(TITLE);
   });
 

@@ -88,6 +88,7 @@ describe('<CommitDialog>', () => {
 
     it('Undo asks the server to put back what the repository has', async () => {
       const { http } = await atRecord(TWO_EDITS, { [UNDO]: ok(withChanges([edited('r2')])) });
+      expect(inCard('edit:r1', CardAction.Undo)).toHaveAccessibleName(t('undo'));
       fireEvent.click(inCard('edit:r1', CardAction.Undo));
       await waitFor(() => expect(sentTo(http, UNDO)).toEqual([{ record: 'r1' }]));
     });
@@ -151,6 +152,7 @@ describe('<CommitDialog>', () => {
   describe('a rejected suggestion', () => {
     it('Send again asks first on the card, then sends it again', async () => {
       const { http } = await atRecord(SUGGESTION, { [SEND_AGAIN]: ok(SUGGESTION) });
+      expect(inCard('edit:r1', CardAction.SendAgain)).toHaveAccessibleName(t('sendAgain'));
       fireEvent.click(inCard('edit:r1', CardAction.SendAgain));
       const question = getElement('.commit__confirm', card('edit:r1'));
       expect(getElement('.commit__confirm-text', question).textContent).toBe(t('sendAgainConfirm'));
@@ -226,6 +228,7 @@ describe('<CommitDialog>', () => {
     it('Remove asks first, then takes it out', async () => {
       const { http } = await mount(REJECTED, { [REMOVE]: ok(linked()) });
       await openCommit('open at r1');
+      expect(inCard('rejected:r1', CardAction.Remove)).toHaveAccessibleName(t('rejectedRemove'));
       fireEvent.click(inCard('rejected:r1', CardAction.Remove));
       const question = getElement('.commit__confirm', card('rejected:r1'));
       expect(getElement('.commit__confirm-text', question).textContent).toBe(t('rejectedRemoveConfirm'));

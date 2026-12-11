@@ -65,17 +65,18 @@ describe('<SignInDialog>', () => {
 
   it('pressing the main button of the form, drawn with the page’s styles, sends the step', async () => {
     const { form, user } = show({ email: EMAIL });
-    expect(dialog()).toHaveClass('dialog', 'sign-in');
+    expect(dialog()).toHaveAccessibleName(t('signInTitle'));
     expect(getElement('.dialog__title', dialog()).textContent).toBe(t('signInTitle'));
     const box = dialog().querySelector('form.dialog__box.sign-in__form');
     expect(box?.querySelector('p.sign-in__repository > .sign-in__name')).toBe(getElement('.sign-in__name'));
     expect(getElement('.sign-in__name').textContent).toBe(REPOSITORY.name);
     expect(box?.querySelector('.sign-in__step.sign-in__step--email .sign-in__input--email')).toBe(getElement('.sign-in__input--email'));
-    expect(getElement('.sign-in__cancel')).toHaveClass('dialog__button', 'sign-in__cancel');
+    expect(getElement('.sign-in__cancel')).toHaveClass('dialog__button');
+    expect(getElement('.sign-in__cancel')).toHaveAccessibleName(t('cancel'));
     expect(getElement('.sign-in__cancel').parentElement).toHaveClass('dialog__buttons');
     expect(box?.contains(submit())).toBe(true);
     expect(submit().parentElement).toHaveClass('dialog__buttons');
-    expect(submit()).toHaveClass('dialog__button--primary', 'sign-in__submit');
+    expect(submit()).toHaveClass('dialog__button--primary');
     expect(submit()).toHaveAttribute('type', 'submit');
     await user.click(submit());
     expect(form.submit).toHaveBeenCalledTimes(1);
@@ -84,7 +85,6 @@ describe('<SignInDialog>', () => {
   it('shows the repository’s address beside its name unless asked not to', () => {
     const { unmount } = show();
     expect(getElement('.sign-in__address').textContent).toBe(REPOSITORY.address);
-    expect(getElement('.sign-in__address')).toHaveClass('sign-in__address');
     unmount();
     show({ showAddress: false });
     expect(queryElement('.sign-in__address')).toBeNull();
@@ -92,6 +92,7 @@ describe('<SignInDialog>', () => {
 
   it('on the e-mail step what is typed in the e-mail field is taken as the address, and the button sends the code', async () => {
     const { form, user } = show({ email: EMAIL });
+    expect(getElement('.sign-in__input--email')).toHaveAccessibleName(t('signInEmail'));
     expect(getElement('.sign-in__input--email')).toHaveValue(EMAIL);
     expect(getElement('.sign-in__input--email')).not.toHaveAttribute('readonly');
     expect(getElement('.sign-in__step--email .sign-in__hint').textContent).toBe(t('signInEmailHint'));
@@ -105,9 +106,11 @@ describe('<SignInDialog>', () => {
     const { form, user } = show({ step: SignInStep.Code, email: EMAIL, code: CODE });
     expect(getElement('.sign-in__input--email')).toHaveAttribute('readonly');
     expect(queryElement('.sign-in__step--email .sign-in__hint')).toBeNull();
+    expect(getElement('.sign-in__input--code')).toHaveAccessibleName(t('signInCode'));
     expect(getElement('.sign-in__input--code')).toHaveValue(CODE);
-    expect(getElement('.sign-in__new-code:not(.sign-in__other-address)')).toHaveClass('sign-in__new-code');
-    expect(getElement('.sign-in__other-address')).toHaveClass('sign-in__new-code', 'sign-in__other-address');
+    expect(getElement('.sign-in__new-code:not(.sign-in__other-address)')).toHaveAccessibleName(t('signInNewCode'));
+    expect(getElement('.sign-in__other-address')).toHaveClass('sign-in__new-code');
+    expect(getElement('.sign-in__other-address')).toHaveAccessibleName(t('signInOtherAddress'));
     expect(submit()).toHaveTextContent(t('signInSubmit'));
     await user.click(getElement('.sign-in__new-code:not(.sign-in__other-address)'));
     await user.click(getElement('.sign-in__other-address'));
@@ -125,11 +128,12 @@ describe('<SignInDialog>', () => {
       step: SignInStep.Code, asksName: true, asksConsent: true, name: NAME, consent: false,
     });
 
+    expect(getElement('.sign-in__input--name')).toHaveAccessibleName(t('signInName'));
     expect(getElement('.sign-in__input--name')).toHaveValue(NAME);
     expect(getElement('.sign-in__input--name')).toHaveAttribute('maxlength', '80');
     expect(getElement('.sign-in__checkbox')).not.toBeChecked();
     expect(getElement('.sign-in__consent-text').textContent).toBe(t('signInConsent'));
-    expect(getElement('.sign-in__consent-text')).toHaveClass('sign-in__consent-text');
+    expect(getElement('.sign-in__checkbox')).toHaveAccessibleName(t('signInConsent'));
     await user.type(getElement('.sign-in__input--name'), 'O');
     await user.click(getElement('.sign-in__checkbox'));
     expect(form.setName).toHaveBeenCalledWith(`${NAME}O`);
@@ -147,7 +151,6 @@ describe('<SignInDialog>', () => {
     unmount();
     show({ error: FAILURE });
     expect(getElement('.sign-in__error').textContent).toBe(FAILURE);
-    expect(getElement('.sign-in__error')).toHaveClass('sign-in__error');
   });
 
   it('Cancel closes the sign-in unanswered', async () => {

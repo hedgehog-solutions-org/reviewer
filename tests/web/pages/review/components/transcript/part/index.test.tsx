@@ -196,6 +196,7 @@ describe('<Part>', () => {
 
       expect(status('p1').value).toBe('draft');
       expect(tipOf(status('p1'))).toBe(t('statusTitle'));
+      expect(status('p1')).toHaveAccessibleName(t('statusTitle'));
 
       expect(allElements('option', status('p1')).map((option) => option.textContent))
         .toEqual([t('draft'), t('done')]);

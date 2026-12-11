@@ -13,6 +13,7 @@ import { findElement, getElement, queryElement } from '../../../../support/eleme
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { LOCAL } from '../../../../support/sync-views';
+import { t } from '../../../../support/words';
 
 const BOOK = details();
 
@@ -39,6 +40,7 @@ const title = () => inputOf(DetailsField.Title);
 describe('<DetailsButton>', () => {
   it('opens the details of the open book', async () => {
     const { user } = await mount();
+    expect(button()).toHaveAccessibleName(t('detailsOpen'));
     await user.click(button());
     await findElement('.dialog.details');
     await waitFor(() => expect(title()).toHaveValue(BOOK.header.title));

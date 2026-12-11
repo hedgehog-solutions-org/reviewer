@@ -107,6 +107,7 @@ describe('<BookLogDialog>', () => {
       getElement('.probe__open').focus();
       await open();
       expect(getElement('.book-log__title').textContent).toBe(t('logTitle', { book: BOOK_TITLE }));
+      expect(getElement('.dialog.book-log')).toHaveAccessibleName(t('logTitle', { book: BOOK_TITLE }));
       await waitFor(() => expect(getElement('.book-log__count').textContent).toBe(t('logProgress', { accepted: 4, records: 10 })));
       await waitFor(() => expect(rows()).toHaveLength(2));
       const [first, second] = rows();

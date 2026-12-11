@@ -20,14 +20,14 @@ const LeaveDialog = () => {
       <p className="dialog__reason">{leaveQuestion}</p>
       <div className="dialog__buttons">
         <button
-          className="dialog__button dialog__button--discard"
+          className="dialog__button dialog__button--discard leave__discard"
           type="button"
           onClick={() => answerLeave(true)}
         >
           {i18n.t('leaveDiscard')}
         </button>
         <button
-          className="dialog__button dialog__button--primary"
+          className="dialog__button dialog__button--primary leave__back"
           type="button"
           onClick={() => answerLeave(false)}
         >

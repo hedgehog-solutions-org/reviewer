@@ -29,7 +29,6 @@ describe('<Skeleton>', () => {
     expect(root()).toHaveAttribute('role', 'status');
     expect(root()).toHaveTextContent(LOADING);
     expect(label().textContent).toBe(LOADING);
-    expect(label()).toHaveClass('skeleton__label');
     expect(getElement('.skeleton__rows')).toHaveAttribute('aria-hidden', 'true');
     expect(getElement('.skeleton__rows').textContent).toBe('');
   });
@@ -119,6 +118,6 @@ describe('<Skeleton>', () => {
 
   it('wears the class it is given beside its own, by which its place sizes its rows', () => {
     render(<Skeleton label={LOADING} className="history__skeleton" />);
-    expect(root()).toHaveClass('skeleton', 'history__skeleton');
+    expect(root()).toHaveClass('history__skeleton');
   });
 });

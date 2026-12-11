@@ -11,6 +11,7 @@ import { appState } from '../../../../support/app-state';
 import { allElements, getElement, queryElement } from '../../../../support/elements';
 import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
+import { tu } from '../../../../support/ukrainian-words';
 import { t } from '../../../../support/words';
 
 const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
@@ -59,7 +60,11 @@ describe('<SettingsDialog>', () => {
     const { user } = show();
     expect(queryElement('.dialog')).toBeNull();
     await user.click(gear());
-    expect(dialog()).toBeInTheDocument();
+    expect(dialog()).toHaveAccessibleName(t('settings'));
+    expect(gear()).toHaveAccessibleName(t('settings'));
+    expect(theme()).toHaveAccessibleName(t('theme'));
+    expect(language()).toHaveAccessibleName(t('settingsInterfaceLanguage'));
+    expect(closeButton()).toHaveAccessibleName(t('close'));
     expect(theme()).toHaveFocus();
     expect(theme()).toHaveValue(Theme.Dark);
 
@@ -79,6 +84,9 @@ describe('<SettingsDialog>', () => {
     await user.selectOptions(language(), Language.Ukrainian);
     await waitFor(() => expect(getElement('.dialog__title', dialog()).textContent).toBe(UKRAINIAN.settings));
     expect(closeButton().textContent).toBe(UKRAINIAN.close);
+    expect(dialog()).toHaveAccessibleName(tu('settings'));
+    expect(closeButton()).toHaveAccessibleName(tu('close'));
+    expect(language()).toHaveAccessibleName(tu('settingsInterfaceLanguage'));
     expect(document.documentElement.lang).toBe('uk');
     await waitFor(() => expect(saved(http)).toEqual([{ language: 'uk' }]));
   });

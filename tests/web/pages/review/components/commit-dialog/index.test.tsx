@@ -69,7 +69,7 @@ describe('<CommitDialog>', () => {
     it('once opened it is titled with the repository it pushes to and lists the parts and their changes, each ticked to go, the first row selected, and takes the focus', async () => {
       await mount();
       await openCommit();
-      expect(dialog()).toHaveClass('commit');
+      expect(dialog()).toHaveAccessibleName(t('commitTitle', { repository: REPOSITORY_NAME }));
       expect(getElement('.commit__title').textContent).toBe(t('commitTitle', { repository: REPOSITORY_NAME }));
       expect(list()).toHaveAttribute('aria-label', t('commitList'));
       expect(rows().map((each) => each.dataset.row)).toEqual([HEAD, FIRST, SECOND]);

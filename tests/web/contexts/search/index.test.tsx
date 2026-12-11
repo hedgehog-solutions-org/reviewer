@@ -475,6 +475,7 @@ describe('<SearchProvider>', () => {
       await reading('busy', 'true');
       await act(async () => pick.resolve(null));
       await reading('busy', 'false');
+      await act(async () => {});
       expect(asked(http, DOWNLOAD)).toBe(0);
     });
 

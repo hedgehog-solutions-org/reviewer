@@ -227,11 +227,15 @@ describe('<RepositoryBar>', () => {
       expect(hidden(log())).toBe(false);
       expect(hidden(publish())).toBe(true);
       expect(tipOf(pull())).toBe(PULL_TIP);
+      expect(pull()).toHaveAccessibleName(PULL_TIP);
       expect(tipOf(log())).toBe(t('logOpenTitle'));
+      expect(log()).toHaveAccessibleName(t('logOpenTitle'));
       expect(push()).toBeEnabled();
       expect(tipOf(push())).toBe(SEND_TIP);
+      expect(push()).toHaveAccessibleName(SEND_TIP);
       fireEvent.click(pull());
       await waitFor(() => expect(tipOf(pull())).toBe(t('pulling')));
+      expect(pull()).toHaveAccessibleName(t('pulling'));
       expect(pull()).toBeDisabled();
       expect(push()).toBeDisabled();
       expect(bar()).toHaveClass('repository-bar--busy');

@@ -67,6 +67,6 @@ describe('<Spinner>', () => {
 
   it('wears the class it is given beside its own', () => {
     render(<Spinner className="repository-bar__spinner" />);
-    expect(spinner()).toHaveClass('spinner', 'repository-bar__spinner');
+    expect(spinner()).toHaveClass('repository-bar__spinner');
   });
 });

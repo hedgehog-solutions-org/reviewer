@@ -98,6 +98,7 @@ describe('<HistoryDialog>', () => {
     await openR1();
     const title = getElement('.history__title');
     expect(title.textContent).toBe(t('historyOfRecord', { title: TITLE_R1 }));
+    expect(getElement('.dialog.history')).toHaveAccessibleName(t('historyOfRecord', { title: TITLE_R1 }));
     expect(getElement('.mark--uncertain', title).textContent).toBe(UNCERTAIN_WORD);
     await waitFor(() => expect(rows()).toHaveLength(2));
     expect(rows().map((row) => getElement('.history__who', row).textContent)).toEqual([NEWEST.by, OLDEST.by]);

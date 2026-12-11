@@ -30,6 +30,17 @@ const addButton = () => getElement('.details__add-author', dialog());
 const names = () => rows().map((_, index) => nameOf(index).value);
 
 describe('<DetailsDialog>', () => {
+  it('names each field of an author, the role, and the button that adds one, by its label', async () => {
+    await opened();
+    expect(nameOf(0)).toHaveAccessibleName(t('detailsLabelAuthorName'));
+    expect(emailOf(0)).toHaveAccessibleName(t('detailsLabelAuthorEmail'));
+    expect(getElement('.details__input--author-url', row(0))).toHaveAccessibleName(t('detailsLabelAuthorUrl'));
+    expect(getElement('.details__select', row(0))).toHaveAccessibleName(t('detailsLabelAuthorRole'));
+    expect(getElement(MOVE_UP, row(1))).toHaveAccessibleName(t('detailsAuthorUp'));
+    expect(getElement(REMOVE, row(0))).toHaveAccessibleName(t('detailsAuthorRemove'));
+    expect(addButton()).toHaveAccessibleName(t('detailsAuthorAdd'));
+  });
+
   it('adding an author adds an empty row, the focus on its name', async () => {
     const { user } = await opened();
     await user.click(addButton());

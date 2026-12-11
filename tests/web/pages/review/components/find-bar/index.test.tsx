@@ -17,6 +17,7 @@ import { payload } from '../../../../support/books';
 import rangeRects, { type Edges } from '../../../../support/range-rects';
 import { findProbeReading, probeReading } from '../../../../support/probe-reading';
 import { press } from '../../../../support/review-probe';
+import { tu } from '../../../../support/ukrainian-words';
 import { t } from '../../../../support/words';
 
 const NAME = 'fields.name';
@@ -83,6 +84,10 @@ describe('<FindBar>', () => {
     expect(queryElement('.find')).toBeNull();
     press('find');
     expect(field()).toHaveFocus();
+    expect(field()).toHaveAccessibleName(t('findPlaceholder'));
+    expect(previous()).toHaveAccessibleName(t('findPrev'));
+    expect(next()).toHaveAccessibleName(t('findNext'));
+    expect(closeButton()).toHaveAccessibleName(t('findClose'));
   });
 
   it('says which match of how many it is at, from the selected record on', async () => {
@@ -302,6 +307,7 @@ describe('<FindBar>', () => {
     press('speak uk');
     const uk = new Translator(Language.Ukrainian);
     await waitFor(() => expect(field()).toHaveAttribute('placeholder', uk.t('findPlaceholder')));
+    expect(field()).toHaveAccessibleName(tu('findPlaceholder'));
     expect(count().textContent).toBe(uk.t('findNone'));
   });
 });

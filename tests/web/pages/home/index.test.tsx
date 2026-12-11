@@ -88,6 +88,7 @@ describe('<HomePage>', () => {
       const forget = allElements('.recent__forget')[0]!;
 
       expect(tipOf(forget)).toBe(t('recentForget'));
+      expect(forget).toHaveAccessibleName(t('recentForget'));
       await user.click(forget);
       await waitFor(() => expect(http.calls).toHaveLength(1));
 
@@ -110,6 +111,7 @@ describe('<HomePage>', () => {
       });
 
       expect(openButton()).toBeEnabled();
+      expect(openButton()).toHaveAccessibleName(t('openFolder'));
       expect(tipOf(openButton())).toBeNull();
       expect(getElement('.welcome__drop-hint').textContent).toBe(t('dropHint'));
       await user.click(openButton());

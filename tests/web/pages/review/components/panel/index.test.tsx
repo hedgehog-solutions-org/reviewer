@@ -85,6 +85,7 @@ describe('<Panel>', () => {
         optionText('c', 'Marriages', 0, 0),
       ]);
 
+      expect(list()).toHaveAccessibleName(t('book'));
       expect(list().value).toBe('0');
       expect(options()[1]).toBeDisabled();
       expect(options()[0]).toBeEnabled();
@@ -148,8 +149,10 @@ describe('<Panel>', () => {
       expect(previous()).toBeEnabled();
       expect(next()).toBeEnabled();
       expect(tipOf(previous())).toBe(t('issuePrev'));
+      expect(previous()).toHaveAccessibleName(t('issuePrev'));
       expect(previous()).toHaveTextContent('▲');
       expect(tipOf(next())).toBe(t('issueNext'));
+      expect(next()).toHaveAccessibleName(t('issueNext'));
       expect(next()).toHaveTextContent('▼');
     });
 
@@ -166,6 +169,10 @@ describe('<Panel>', () => {
       expect(tipOf(getElement('.panel__button--guess'))).toBe(t('markGuessTitle', keys('G')));
       expect(tipOf(getElement('.panel__button--unreadable'))).toBe(t('markUnreadableTitle', keys('R')));
       expect(tipOf(dismiss())).toBe(t('dismissTitle', keys('D')));
+      expect(dismiss()).toHaveAccessibleName(t('dismissTitle', keys('D')));
+      expect(getElement('.panel__button--uncertain')).toHaveAccessibleName(t('markUncertainTitle', keys('U')));
+      expect(getElement('.panel__button--guess')).toHaveAccessibleName(t('markGuessTitle', keys('G')));
+      expect(getElement('.panel__button--unreadable')).toHaveAccessibleName(t('markUnreadableTitle', keys('R')));
       expect(dismiss()).toBeDisabled();
       expect(getElement('.panel__button--uncertain')).toBeDisabled();
       expect(getElement('.panel__button--guess')).toBeDisabled();

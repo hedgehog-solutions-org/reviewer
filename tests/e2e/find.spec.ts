@@ -54,6 +54,7 @@ test.describe('<FindBar>', () => {
     const before = await valueOf(page, 1).innerHTML();
     await page.keyboard.press('ControlOrMeta+f');
     await expect(field(page)).toBeFocused();
+    await expect(field(page)).toHaveAccessibleName(t('findPlaceholder'));
     await page.keyboard.type(SECOND_CHILD.toLowerCase());
     await expect(count(page)).toHaveText(t('findCount', { at: 1, count: 1 }));
     await expect.poll(() => drawn(page, 'find-current')).toEqual([SECOND_CHILD]);

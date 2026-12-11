@@ -36,6 +36,7 @@ describe('<LastLine>', () => {
     const { container } = draw('record', line());
     expect(getElement('.record__last').textContent).toBe(TEXT);
     expect(tipOf(getElement('.record__last'))).toBe(TITLE);
+    expect(getElement('.record__last')).toHaveAccessibleName(TEXT);
     expect(container.textContent).not.toContain('@');
     expect(allElements('button')).toHaveLength(1);
   });
