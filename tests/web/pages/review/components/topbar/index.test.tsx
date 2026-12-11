@@ -1,15 +1,21 @@
-import { fireEvent, screen, waitFor } from '@testing-library/preact';
+import { fireEvent, waitFor } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
 import { EditingProvider } from '@contexts/editing';
 import { SyncProvider } from '@contexts/sync';
 import Topbar from '@pages/review/components/topbar';
 import { appState, reviewingAppState } from '../../../../support/app-state';
 import { entry, payload } from '../../../../support/books';
+import { getElement } from '../../../../support/elements';
 import fakeHttp, { ok } from '../../../../support/fake-http';
+import { BOOK_A_OPEN } from '../../../../support/mount-review';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
 import tipOf from '../../../../support/tips';
+import { t } from '../../../../support/words';
+
+const FOLDER_PATH = '/books/1946';
+const FOLDER_NAME = '1946';
 
 const mount = () => {
   const http = fakeHttp({
@@ -31,50 +37,39 @@ const mount = () => {
     </ReviewProviders>
   );
 
-  return { http, ...renderApp(ui, { http, state: reviewingAppState({ folder: '/books/1946', name: '1946' }) }) };
+  const state = reviewingAppState({ folder: FOLDER_PATH, name: FOLDER_NAME });
+
+  return { http, ...renderApp(ui, { http, state }) };
 };
 
-const back = () => screen.getByRole('button', { name: '← Folders' });
+const back = () => getElement('.topbar__back');
 
-describe('the top bar', () => {
-  it('names the open folder, with its path as its tip', () => {
+describe('<Topbar>', () => {
+  it('names the open folder after the app\'s name, with its path as its tip', () => {
     mount();
-    expect(tipOf(screen.getByText('1946').closest('.topbar__folder'))).toBe('/books/1946');
-  });
+    const folder = getElement('.topbar__folder');
+    const dot = getElement('.topbar__dot');
 
-  it('sets the folder apart from the app\'s name by a dot, with a folder icon before its name', () => {
-    const { container } = mount();
-    const name = container.querySelector('.topbar__name');
-    const dot = container.querySelector('.topbar__dot');
-    const folder = container.querySelector('.topbar__folder');
-
-    expect(name?.nextElementSibling).toBe(dot);
+    expect(getElement('.topbar__name').nextElementSibling).toBe(dot);
     expect(dot).toHaveTextContent('·');
-    expect(dot?.nextElementSibling).toBe(folder);
-    expect(folder?.firstElementChild?.tagName).toBe('svg');
-    expect(folder).toHaveTextContent('1946');
+    expect(dot.nextElementSibling).toBe(folder);
+    expect(folder.firstElementChild?.tagName).toBe('svg');
+    expect(getElement('.topbar__folder-name', folder).textContent).toBe(FOLDER_NAME);
+    expect(tipOf(folder)).toBe(FOLDER_PATH);
   });
 
   it('holds the bar of the open book\'s repository', async () => {
-    const { container } = mount();
-    await waitFor(() => expect(container.querySelector('.topbar .repository-bar')).toBeVisible());
+    mount();
+    await waitFor(() => expect(getElement('.topbar .repository-bar')).toBeVisible());
   });
 
-  it('the back button takes the reviewer back to the folders', async () => {
+  it('the back button says where it goes, keeps the focus where it was and takes the reviewer back', async () => {
     const { http, user } = mount();
-    await screen.findByText('book: a at 0');
-    await user.click(back());
-    await waitFor(() => expect(http.calls.at(-1)?.path).toBe('/api/close'));
-  });
-
-  it('the back button says where it goes', () => {
-    mount();
-    expect(tipOf(back())).toBe('Back to the list of folders');
-  });
-
-  it('pressing the back button leaves the focus where it was', () => {
-    mount();
+    expect(tipOf(back())).toBe(t('backTitle'));
     expect(fireEvent.mouseDown(back())).toBe(false);
+    await waitFor(() => expect(getElement('.review-probe__book').textContent).toBe(BOOK_A_OPEN));
+    await user.click(back());
+    await waitFor(() => expect(http.calls.map((call) => call.path)).toContain('/api/close'));
   });
 
   it('the back button waits while an action holds the transcript', async () => {

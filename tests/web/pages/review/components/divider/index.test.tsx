@@ -10,6 +10,7 @@ import renderApp from '../../../../support/render-app';
 import flush from '../../../../support/flush';
 import tipOf from '../../../../support/tips';
 import { queryElement } from '../../../../support/elements';
+import { t } from '../../../../support/words';
 
 const PANES = { left: 0, width: 1000 };
 const SCAN_WIDTH = 400;
@@ -60,7 +61,7 @@ const saved = (http: { calls: readonly { method: string; body: unknown }[] }) =>
   http.calls.filter((call) => call.method === 'PUT').map((call) => call.body)
 );
 
-describe('the divider between the scan and the transcript', () => {
+describe('<Divider>', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
       if (this.classList.contains('panes')) {
@@ -84,12 +85,9 @@ describe('the divider between the scan and the transcript', () => {
     { button: 0, clientX, pointerId: 4 },
   );
 
-  it('says what dragging it does', () => {
-    expect(tipOf(mount().divider)).toContain('Drag to give the scan');
-  });
-
-  it('pressing it takes the pointer and does not move the caret in the transcript', () => {
+  it('says what dragging it does; pressing it takes the pointer and does not move the caret', () => {
     const { divider } = mount();
+    expect(tipOf(divider)).toBe(t('dividerTitle'));
     expect(grab(divider)).toBe(false);
     expect(Element.prototype.setPointerCapture).toHaveBeenCalledWith(4);
   });

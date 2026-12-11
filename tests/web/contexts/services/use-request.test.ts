@@ -13,7 +13,7 @@ const stateRequest = (route: Route) => {
   return renderHook(() => useRequest(() => app.get())).result;
 };
 
-describe('useRequest', () => {
+describe('useRequest()', () => {
   it('a request the server never answers gives no answer and is no longer loading', async () => {
     const request = stateRequest(new Error('offline'));
     expect(await request.current.run()).toBeNull();

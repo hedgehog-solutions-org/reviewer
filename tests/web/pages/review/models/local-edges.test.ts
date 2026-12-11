@@ -6,6 +6,7 @@ import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import LocalEdges, { LocalEdgeKind } from '@pages/review/models/local-edges';
 import { LOCAL, linked } from '../../../support/sync-views';
+import { t } from '../../../support/words';
 
 const en = new Translator();
 const uk = new Translator(Language.Ukrainian);
@@ -29,13 +30,13 @@ const HERE = {
   ] as Change[],
 };
 
-describe('local-edges', () => {
+describe('LocalEdges', () => {
   it('a record changed here has the changed edge, one added here the new edge, each with its meaning', () => {
     const view = edges(HERE);
-    expect(view.forRecord('r1')).toEqual({ kind: LocalEdgeKind.Changed, title: 'Changed here, not sent yet' });
-    expect(view.forRecord('n1')).toEqual({ kind: LocalEdgeKind.New, title: 'Added here, not sent yet' });
-    expect(edges(HERE, uk).forRecord('r1')?.title).toBe('Змінено тут, ще не надіслано');
-    expect(edges(HERE, uk).forRecord('n1')?.title).toBe('Додано тут, ще не надіслано');
+    expect(view.forRecord('r1')).toEqual({ kind: LocalEdgeKind.Changed, title: t('markChangedTitle') });
+    expect(view.forRecord('n1')).toEqual({ kind: LocalEdgeKind.New, title: t('markNewTitle') });
+    expect(edges(HERE, uk).forRecord('r1')?.title).toBe(uk.t('markChangedTitle'));
+    expect(edges(HERE, uk).forRecord('n1')?.title).toBe(uk.t('markNewTitle'));
     expect(view.forRecord('r2')).toBe(null);
   });
 
@@ -88,7 +89,7 @@ describe('local-edges', () => {
       ] as Change[],
     });
 
-    expect(view.forRecord('r1')).toEqual({ kind: LocalEdgeKind.Suggested, title: 'Your suggestion waits to be reviewed' });
+    expect(view.forRecord('r1')).toEqual({ kind: LocalEdgeKind.Suggested, title: t('markSuggestedTitle') });
     expect(view.forRecord('r2')?.kind).toBe(LocalEdgeKind.Changed);
     expect(view.forPart('births')?.kind).toBe(LocalEdgeKind.Suggested);
     expect(view.forDescription()?.kind).toBe(LocalEdgeKind.Suggested);
@@ -99,7 +100,7 @@ describe('local-edges', () => {
         kind: ChangeKind.Edit, record: 'r1', key: 'record:r1', state: ChangeState.Waiting,
       }],
     }, uk)
-      .forRecord('r1')?.title).toBe('Ваша пропозиція чекає на розгляд');
+      .forRecord('r1')?.title).toBe(uk.t('markSuggestedTitle'));
   });
 
   it('a waiting suggestion that is also held keeps the suggested edge', () => {

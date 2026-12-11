@@ -11,6 +11,9 @@ import { registers } from '../../support/registers';
 import { linked } from '../../support/sync-views';
 
 const { parts } = new BookDocument(registers());
+const PART_TITLE = 'Births';
+const REFUSAL = 'Refused.';
+const REPOSITORY_NAME = 'Example Repository';
 
 const choicesOf = (view = TWO_EDITS, loaded = true): CommitChoices => {
   const choices = new CommitChoices('a');
@@ -20,7 +23,7 @@ const choicesOf = (view = TWO_EDITS, loaded = true): CommitChoices => {
   return choices;
 };
 
-describe('what the commit dialog shows', () => {
+describe('commitSheet()', () => {
   it('the rows are the description, then each part’s head, its records and its status', () => {
     const sheet = commitSheet(choicesOf(withChanges([
       edited('r1'), statusChange('p1'), describedChange(), edited('r3'),
@@ -40,7 +43,7 @@ describe('what the commit dialog shows', () => {
     const choices = choicesOf();
     choices.tick('record:r1');
     const head = commitSheet(choices, false).rows[0];
-    expect(head).toMatchObject({ count: 2, partTick: PartTick.Some, partTitle: 'Births' });
+    expect(head).toMatchObject({ count: 2, partTick: PartTick.Some, partTitle: PART_TITLE });
   });
 
   it('a held change cannot be ticked', () => {
@@ -89,13 +92,13 @@ describe('what the commit dialog shows', () => {
 
   it('a refusal whose card is gone is said at the top', () => {
     const choices = choicesOf();
-    choices.cards.fail('edit:r9', 'Refused.');
-    expect(commitSheet(choices, false).orphans).toEqual([{ key: 'edit:r9', message: 'Refused.' }]);
+    choices.cards.fail('edit:r9', REFUSAL);
+    expect(commitSheet(choices, false).orphans).toEqual([{ key: 'edit:r9', message: REFUSAL }]);
   });
 
   it('the title names the repository last known while no view is there', () => {
     const choices = choicesOf();
     choices.see(null, parts);
-    expect(commitSheet(choices, false).repository).toBe('Example Repository');
+    expect(commitSheet(choices, false).repository).toBe(REPOSITORY_NAME);
   });
 });

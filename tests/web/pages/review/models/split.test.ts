@@ -3,7 +3,7 @@ import {
   HALF, MAX_SHARE, MIN_SHARE, shareAt, shareLanded, widthOf,
 } from '@pages/review/models/split';
 
-describe('the split between the scan and the transcript', () => {
+describe('split', () => {
   it('the scan gets at least a tenth and at most nine tenths of the width', () => {
     expect(MIN_SHARE).toBe(0.1);
     expect(MAX_SHARE).toBe(0.9);

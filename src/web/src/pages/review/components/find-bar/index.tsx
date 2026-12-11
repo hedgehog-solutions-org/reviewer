@@ -45,9 +45,15 @@ const FindBar = () => {
   const none = query !== '' && count === 0;
   const said = none ? i18n.t('findNone') : i18n.t('findCount', { at: position, count });
 
-  const button = (name: string, sign: string, press: () => void, disabled = false) => (
+  const button = (
+    kind: string,
+    name: string,
+    sign: string,
+    press: () => void,
+    disabled = false,
+  ) => (
     <button
-      className="find__button"
+      className={`find__button find__button--${kind}`}
       type="button"
       {...labelTip(i18n.t(name))}
       disabled={disabled}
@@ -75,9 +81,9 @@ const FindBar = () => {
         onKeyDown={onFieldKey}
       />
       <span className="find__count" role="status">{query === '' ? '' : said}</span>
-      {button('findPrev', '▲', () => step(Direction.Back), count === 0)}
-      {button('findNext', '▼', () => step(Direction.Forward), count === 0)}
-      {button('findClose', '✕', leave)}
+      {button('prev', 'findPrev', '▲', () => step(Direction.Back), count === 0)}
+      {button('next', 'findNext', '▼', () => step(Direction.Forward), count === 0)}
+      {button('close', 'findClose', '✕', leave)}
     </div>
   );
 };

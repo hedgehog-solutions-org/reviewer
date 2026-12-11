@@ -1,20 +1,22 @@
-import {
-  act, fireEvent, render, screen,
-} from '@testing-library/preact';
+import { act, fireEvent, render } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { NoticeProvider, useNotice } from '@contexts/notice';
 import Notice from '@pages/review/components/notice';
+import { getElement } from '../../../../support/elements';
+
+const SAVED = 'Saved.';
+const FAILED = 'Not saved.';
 
 const Shows = () => {
   const { show, hide } = useNotice();
 
   return (
     <div>
-      <button type="button" onClick={() => show('Saved.')}>saved</button>
-      <button type="button" onClick={() => show('Not saved.', true)}>failed</button>
-      <button type="button" onClick={() => hide()}>hide</button>
+      <button type="button" className="probe__saved" onClick={() => show(SAVED)}>saved</button>
+      <button type="button" className="probe__failed" onClick={() => show(FAILED, true)}>failed</button>
+      <button type="button" className="probe__hide" onClick={() => hide()}>hide</button>
     </div>
   );
 };
@@ -26,10 +28,10 @@ const mount = () => render(
   </NoticeProvider>,
 );
 
-const banner = (container: Element) => container.querySelector('.banner')!;
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const banner = () => getElement('.banner');
+const click = (selector: string) => fireEvent.click(getElement(selector));
 
-describe('the notice banner', () => {
+describe('<Notice>', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(31);
@@ -40,44 +42,35 @@ describe('the notice banner', () => {
     vi.restoreAllMocks();
   });
 
-  it('is closed while there is nothing to say', () => {
-    const { container } = mount();
-    expect(banner(container)).not.toHaveClass('banner--shown');
+  it('is closed while there is nothing to say, then opens across the top of the transcript, as tall as its text', () => {
+    mount();
+    expect(banner()).not.toHaveClass('banner--shown');
+    click('.probe__saved');
+    expect(banner()).toHaveClass('banner--shown');
+    expect(banner()).not.toHaveClass('banner--error');
+    expect(banner()).toHaveTextContent(SAVED);
+    expect(banner()).toHaveStyle({ height: '31px' });
   });
 
-  it('opens across the top of the transcript, as tall as its text', () => {
-    const { container } = mount();
-    click('saved');
-    expect(banner(container)).toHaveClass('banner--shown');
-    expect(banner(container)).not.toHaveClass('banner--error');
-    expect(banner(container)).toHaveTextContent('Saved.');
-    expect(banner(container)).toHaveStyle({ height: '31px' });
-  });
-
-  it('an error is shown as an error', () => {
-    const { container } = mount();
-    click('failed');
-    expect(banner(container)).toHaveClass('banner--error');
+  it('an error is shown as an error, and a notice after it is no longer shown as one', () => {
+    mount();
+    click('.probe__failed');
+    expect(banner()).toHaveClass('banner--error');
+    click('.probe__saved');
+    expect(banner()).not.toHaveClass('banner--error');
   });
 
   it('closes after six seconds, keeping its words and colour while it fades', async () => {
-    const { container } = mount();
-    click('failed');
+    mount();
+    click('.probe__failed');
 
     await act(() => {
       vi.advanceTimersByTime(6000);
     });
 
-    expect(banner(container)).not.toHaveClass('banner--shown');
-    expect(banner(container)).toHaveClass('banner--error');
-    expect(banner(container)).toHaveTextContent('Not saved.');
-    expect((banner(container) as HTMLElement).style.height).toBe('');
-  });
-
-  it('a notice after an error is no longer shown as an error', () => {
-    const { container } = mount();
-    click('failed');
-    click('saved');
-    expect(banner(container)).not.toHaveClass('banner--error');
+    expect(banner()).not.toHaveClass('banner--shown');
+    expect(banner()).toHaveClass('banner--error');
+    expect(banner()).toHaveTextContent(FAILED);
+    expect(banner().style.height).toBe('');
   });
 });

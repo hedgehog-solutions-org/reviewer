@@ -59,12 +59,12 @@ const CommentItem = ({
         : <CommentText comment={comment} />}
       <div className="discussion__actions" hidden={comment.removed}>
         {mayAnswer && (
-          <button className="discussion__action" type="button" disabled={busy} onClick={() => onReply(comment.id)}>
+          <button className="discussion__action discussion__action--reply" type="button" disabled={busy} onClick={() => onReply(comment.id)}>
             {i18n.t('discussionReply')}
           </button>
         )}
         {mayRemove && !confirming && (
-          <button className="discussion__action" type="button" disabled={busy} onClick={() => onConfirm(comment.id)}>
+          <button className="discussion__action discussion__action--remove" type="button" disabled={busy} onClick={() => onConfirm(comment.id)}>
             {i18n.t('discussionRemove')}
           </button>
         )}

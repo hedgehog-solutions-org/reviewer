@@ -91,7 +91,7 @@ const typed = (): Value => {
   return value;
 };
 
-describe('pending-edits', () => {
+describe('PendingEdits', () => {
   it('leaving a value for an action control does not save it: the action does', () => {
     expect(PendingEdits.savesOnLeaving(target(true))).toBe(false);
     expect(PendingEdits.savesOnLeaving(target(false))).toBe(true);

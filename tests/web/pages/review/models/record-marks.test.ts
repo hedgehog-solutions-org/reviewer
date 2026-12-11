@@ -12,8 +12,10 @@ import ChangeTones, { ChangeMark, ChangeTone } from '@models/commit/change-tones
 import LocalChangesModel from '@models/commit/local-changes-model';
 import RecordMarks from '@pages/review/models/record-marks';
 import { LOCAL, linked as linkedView } from '../../../support/sync-views';
+import { t } from '../../../support/words';
 
 const i18n = new Translator();
+const uk = new Translator(Language.Ukrainian);
 
 const linked = (more: Partial<SyncView> = {}): SyncView => linkedView({ revision: 4, ...more });
 
@@ -27,7 +29,7 @@ const conflict = (record: string): Conflict => ({
 
 const marks = (more: Partial<SyncView>): RecordMarks => new RecordMarks(linked(more), i18n);
 
-describe('record-marks', () => {
+describe('RecordMarks', () => {
   it('a record with no change, and every record of a local book or of no view, has no chip', () => {
     expect(marks({}).forRecord('r1')).toBe(null);
     expect(marks({ changes: [change('r2', ChangeState.Local)] }).forRecord('r1')).toBe(null);
@@ -82,16 +84,16 @@ describe('record-marks', () => {
     });
 
     expect(view.forRecord('o')?.kind).toBe(ChangeMark.Outdated);
-    expect(view.forRecord('o')?.title).toBe('Another change in the repository came first');
+    expect(view.forRecord('o')?.title).toBe(t('stateOutdatedTitle'));
     expect(view.forRecord('x')?.kind).toBe(ChangeMark.Rejected);
-    expect(view.forRecord('x')?.title).toBe('It was turned down: change it and push again, or undo it');
+    expect(view.forRecord('x')?.title).toBe(t('stateRejectedTitle'));
   });
 
   it("a rejected change has the moderator's note as its title", () => {
     const view = marks({ changes: [change('r1', ChangeState.Rejected, { note: 'The date is 1846, not 1848.' })] });
 
     expect(view.forRecord('r1')).toEqual({
-      kind: ChangeMark.Rejected, label: 'suggestion rejected', title: 'The date is 1846, not 1848.',
+      kind: ChangeMark.Rejected, label: t('markSuggestionRejected'), title: 'The date is 1846, not 1848.',
     });
   });
 
@@ -104,15 +106,15 @@ describe('record-marks', () => {
 
     const mark = view.forRecord('r1');
     expect(mark?.kind).toBe(ChangeMark.Held);
-    expect(mark?.label).toBe('held back');
-    expect(mark?.title).toBe('Not sent: only its author can move a record that is not reviewed; the order stays here');
+    expect(mark?.label).toBe(t('markHeld'));
+    expect(mark?.title).toBe(t('changeHeld', { reason: t('heldCannotMove') }));
 
     const rejected = marks({
       changes: [change('r1', ChangeState.Rejected, { note: 'no', heldCode: HeldCode.OtherAccount })],
     });
 
     expect(rejected.forRecord('r1')?.kind).toBe(ChangeMark.Held);
-    expect(rejected.forRecord('r1')?.title).toBe('Not sent: made under another account on this computer: sign in as that account to send it');
+    expect(rejected.forRecord('r1')?.title).toBe(t('changeHeld', { reason: t('heldOtherAccount') }));
   });
 
   it('a conflict takes precedence over every change of its record', () => {
@@ -122,7 +124,7 @@ describe('record-marks', () => {
     });
 
     expect(view.forRecord('r1')?.kind).toBe(ChangeMark.Conflict);
-    expect(view.forRecord('r1')?.title).toBe('Changed here and in the repository: choose which to keep');
+    expect(view.forRecord('r1')?.title).toBe(t('markConflictTitle'));
     expect(view.forRecord('r3')?.kind).toBe(ChangeMark.Conflict);
     expect(view.forRecord('r2')).toBe(null);
   });
@@ -183,7 +185,7 @@ describe('record-marks', () => {
     expect(view.forPart('births')).toBe(null);
     expect(view.forPart('deaths')).toBe(null);
     expect(view.forPart('marriages')?.title).toBe('not yet');
-    expect(view.forPart('marriages')?.label).toBe('suggestion rejected');
+    expect(view.forPart('marriages')?.label).toBe(t('markSuggestionRejected'));
     expect(view.forPart('other')).toBe(null);
     expect(view.forRecord('births')).toBe(null);
   });
@@ -242,18 +244,18 @@ describe('record-marks', () => {
     const view = marks(reviewed({ r1: waiting('Olena', false), r2: waiting('Olena', true) }));
 
     expect(view.forRecord('r1')).toEqual({
-      kind: ChangeMark.NotReviewed, label: 'not reviewed', title: 'Not reviewed yet; written by Olena',
+      kind: ChangeMark.NotReviewed, label: t('markNotReviewed'), title: t('notReviewedTitle', { name: 'Olena' }),
     });
 
     expect(view.forRecord('r2')).toBe(null);
 
-    const uk = new RecordMarks(
+    const ukrainian = new RecordMarks(
       linked(reviewed({ r1: waiting('Olena', false), r2: waiting('Olena', true) })),
-      new Translator(Language.Ukrainian),
+      uk,
     );
 
-    expect(uk.forRecord('r1')?.label).toBe('не перевірено');
-    expect(uk.forRecord('r2')).toBe(null);
+    expect(ukrainian.forRecord('r1')?.label).toBe(uk.t('markNotReviewed'));
+    expect(ukrainian.forRecord('r2')).toBe(null);
   });
 
   it('a stronger mark still shows on an own waiting record; a change here gives none', () => {
@@ -283,13 +285,12 @@ describe('record-marks', () => {
     expect(view.forRecord('accepted')).toBe(null);
 
     expect(view.forRecord('unknown')).toEqual({
-      kind: ChangeMark.NotKnown, label: 'review not known yet', title: 'Pull to bring the book up to date',
+      kind: ChangeMark.NotKnown, label: t('markNotKnown'), title: t('markNotKnownTitle'),
     });
 
     expect(ChangeTones.of(ChangeMark.NotKnown)).toBe(ChangeTone.Muted);
-    const ukrainian = new Translator(Language.Ukrainian);
-    const uk = new RecordMarks(linked(reviewed({ unknown: null })), ukrainian);
-    expect(uk.forRecord('unknown')?.label).toBe('перевірка ще невідома');
+    const ukrainian = new RecordMarks(linked(reviewed({ unknown: null })), uk);
+    expect(ukrainian.forRecord('unknown')?.label).toBe(uk.t('markNotKnown'));
     const changed = marks({ ...reviewed({ unknown: null }), changes: [change('unknown', ChangeState.Local)] });
     expect(changed.forRecord('unknown')?.kind).toBe(ChangeMark.NotKnown);
   });
@@ -300,19 +301,19 @@ describe('record-marks', () => {
     });
 
     expect(view.forRecord('r1')).toEqual({
-      kind: ChangeMark.Sent, label: 'sent', title: 'Sent, not confirmed yet: pull to confirm it',
+      kind: ChangeMark.Sent, label: t('markSent'), title: t('markSentTitle'),
     });
 
     expect(ChangeTones.of(ChangeMark.Sent)).toBe(ChangeTone.Muted);
     const sent = linked({ changes: [change('r1', ChangeState.Local, { heldCode: HeldCode.Awaiting })] });
-    const uk = new RecordMarks(sent, new Translator(Language.Ukrainian));
-    expect(uk.forRecord('r1')?.label).toBe('надіслано');
+    const ukrainian = new RecordMarks(sent, uk);
+    expect(ukrainian.forRecord('r1')?.label).toBe(uk.t('markSent'));
   });
 
   it('a change held without a code is held back all the same, with the plain reason', () => {
     const view = marks({ changes: [change('r1', ChangeState.Local, { held: 'some newer reason' })] });
     expect(view.forRecord('r1')?.kind).toBe(ChangeMark.Held);
-    expect(view.forRecord('r1')?.title).toBe('Not sent: it cannot be sent as it is');
+    expect(view.forRecord('r1')?.title).toBe(t('changeHeld', { reason: t('heldUnknown') }));
   });
 
   it("an own rejected record is rejected, the moderator's note its title and its note; another's is not shown", () => {
@@ -328,11 +329,11 @@ describe('record-marks', () => {
       silent: { state: Review.Rejected, author: 'Olena', own: true },
     }));
 
-    expect(view.forRecord('mine')).toEqual({ kind: ChangeMark.RecordRejected, label: 'rejected', title: note });
+    expect(view.forRecord('mine')).toEqual({ kind: ChangeMark.RecordRejected, label: t('markRecordRejected'), title: note });
     expect(view.noteOf('mine')).toBe(note);
     expect(view.forRecord('theirs')).toBe(null);
     expect(view.noteOf('theirs')).toBe(null);
-    expect(view.forRecord('silent')?.title).toBe('It was rejected: change it and push it again, or remove it');
+    expect(view.forRecord('silent')?.title).toBe(t('markRecordRejectedTitle'));
 
     const reworked = marks({
       ...reviewed({
@@ -351,7 +352,7 @@ describe('record-marks', () => {
     const view = marks(reviewed({ r1: { state: 'archived', author: null, own: false } }));
 
     expect(view.forRecord('r1')).toEqual({
-      kind: ChangeMark.Unknown, label: 'archived', title: 'In the repository: archived',
+      kind: ChangeMark.Unknown, label: 'archived', title: t('markUnknownTitle', { state: 'archived' }),
     });
 
     expect(ChangeTones.of(ChangeMark.Unknown)).toBe(ChangeTone.Muted);
@@ -399,7 +400,7 @@ describe('record-marks', () => {
     expect(view.forPart('births')).toBe(null);
     expect(view.forPart('deaths')?.kind).toBe(ChangeMark.NotReviewed);
     const theirs = marks(reviewed({}, { births: waiting('Bohdan', false) }));
-    expect(theirs.forPart('births')?.label).toBe('not reviewed');
+    expect(theirs.forPart('births')?.label).toBe(t('markNotReviewed'));
   });
 
   it('the chips of the review are quiet: not reviewed pending, rejected in the error tone', () => {
@@ -413,7 +414,7 @@ describe('record-marks', () => {
       changes: [change('r1', ChangeState.Rejected, { note: 'Ні.', heldCode: HeldCode.RejectedSuggestion })],
     });
 
-    expect(view.forRecord('r1')).toEqual({ kind: ChangeMark.Rejected, label: 'suggestion rejected', title: 'Ні.' });
+    expect(view.forRecord('r1')).toEqual({ kind: ChangeMark.Rejected, label: t('markSuggestionRejected'), title: 'Ні.' });
   });
 
   it('a rejected suggestion held for it wins over a change sent of the same record', () => {

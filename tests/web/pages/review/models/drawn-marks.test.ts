@@ -40,7 +40,7 @@ const changed = (
   return IDS.filter((id, n) => next.record(id) !== shown[n]);
 };
 
-describe('what is drawn on each card and heading', () => {
+describe('DrawnMarks', () => {
   it('a view that changes one record changes the marks of that one card only', () => {
     expect(changed(new DrawnMarks(), BEFORE, editedR7(BEFORE))).toEqual(['r7']);
   });

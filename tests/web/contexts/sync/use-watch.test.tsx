@@ -48,7 +48,7 @@ const comeBack = () => act(async () => {
   window.dispatchEvent(new Event('focus'));
 });
 
-describe('the watch on the open book\'s repository', () => {
+describe('useWatch()', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     ask = vi.fn(async () => {});

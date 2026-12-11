@@ -1,5 +1,5 @@
 import {
-  act, fireEvent, render, screen, waitFor,
+  act, fireEvent, render, waitFor,
 } from '@testing-library/preact';
 import { render as draw } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -18,26 +18,40 @@ import {
 import type { Publisher } from '@typings/sync-context';
 import { payload } from '../../support/books';
 import deferred from '../../support/deferred';
+import { findElement, getElement, queryElement } from '../../support/elements';
 import FakeHandle from '../../support/fake-handle';
 import { type Route, ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
+import { findProbeReading, probeReading } from '../../support/probe-reading';
 import { registers } from '../../support/registers';
 import { press } from '../../support/review-probe';
 import { LOCAL, linked } from '../../support/sync-views';
 import flush from '../../support/flush';
+import { t, tc } from '../../support/words';
 
-const NOT_RESPONDING = 'Reviewer is not responding';
+const NOT_RESPONDING = t('notRespondingShort');
+const SEPARATOR = ' · ';
+const LINKED = 'linked 2 in, 0 changes';
+const LINKED_UNCHECKED = 'linked - in, 0 changes';
+const SIGN_IN_REFUSAL = 'Sign in';
+const BUSY = 'The repository is busy';
+const STILL_LINKED = 'Still linked.';
+const UNREADABLE = 'Settings unreadable.';
+const GONE = 'It is gone';
+const REFUSAL = 'Refused';
+const SAVE_REFUSAL = 'Not allowed';
+const SAVE_REFUSAL_SAID = 'Not allowed.';
 const SYNC = 'GET /api/books/a/sync';
 const CHECK = 'POST /api/books/a/sync/check';
 const PULL = 'POST /api/books/a/pull';
 const PUSH = 'POST /api/books/a/push';
 const REPOSITORIES = 'GET /api/repositories';
 
-const LISTED: readonly Repository[] = [
-  {
-    address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null,
-  },
-];
+const EXAMPLE: Repository = {
+  address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null,
+};
+
+const LISTED: readonly Repository[] = [EXAMPLE];
 
 const refused = (code: string, error: string, more: object = {}): RawAnswer => ({
   status: 422, payload: { code, error, ...more },
@@ -153,17 +167,29 @@ const count = (http: { calls: readonly { method: string; path: string }[] }, cal
   asked(http).filter((each) => each === call).length
 );
 
+const EMAIL = 'o@example.org';
+const CODE = '123456';
+
 const SIGNING_IN = {
   'POST /api/repositories/code': ok({}),
   'POST /api/repositories/session': ok({ account: { id: 'a1', name: 'Olena', role: 'contributor' } }),
 };
 
 const signIn = async () => {
-  fireEvent.input(await screen.findByLabelText('E-mail address'), { target: { value: 'o@example.org' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-  fireEvent.input(await screen.findByLabelText('Code from the e-mail'), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.input(await findElement('.sign-in__input--email'), { target: { value: EMAIL } });
+  fireEvent.click(getElement('.sign-in__submit'));
+  fireEvent.input(await findElement('.sign-in__input--code'), { target: { value: CODE } });
+  fireEvent.click(getElement('.sign-in__submit'));
 };
+
+const counted = (n: number, key: string) => `${n} ${tc(n, key)}`;
+
+const PUSHED_1 = t('pushedSent', { changes: counted(1, 'change') });
+const PUSHED_2 = t('pushedSent', { changes: counted(2, 'change') });
+
+const findNoticeStarting = (words: string) => waitFor(() => {
+  expect(probeReading('notice')?.startsWith(words)).toBe(true);
+});
 
 const twice = (first: RawAnswer | Error, then: RawAnswer | Error) => {
   let turns = 0;
@@ -175,7 +201,7 @@ const twice = (first: RawAnswer | Error, then: RawAnswer | Error) => {
   };
 };
 
-describe('the sync context', () => {
+describe('<SyncProvider>', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     results.last = '-';
@@ -186,33 +212,33 @@ describe('the sync context', () => {
   describe('what the repository says about the open book', () => {
     it('opening a book shows what the app knows, then what the repository has that is new', async () => {
       const { http } = await mount();
-      expect(await screen.findByText('sync: linked 2 in, 0 changes')).toBeInTheDocument();
+      await findProbeReading('sync', LINKED);
       expect(asked(http)).toEqual(expect.arrayContaining([SYNC, REPOSITORIES, CHECK]));
     });
 
     it('the repositories listed are counted, for the bar to name one among several', async () => {
-      const other = { ...LISTED[0], address: 'https://b.org', builtIn: false };
+      const other = { ...EXAMPLE, address: 'https://b.org', builtIn: false };
       await mount({ [REPOSITORIES]: ok({ repositories: [...LISTED, other] }) });
-      expect(await screen.findByText('repositories: 2')).toBeInTheDocument();
+      await findProbeReading('repositories', '2');
     });
 
     it('opening a local book asks no repository what is new', async () => {
       const { http } = await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       await flush();
       expect(asked(http)).not.toContain(CHECK);
     });
 
     it('opening a book its repository removed asks the repository nothing', async () => {
       const { http } = await mount({ [SYNC]: ok(linked({ bookRemoved: { note: null } })) });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       await flush();
       expect(asked(http)).not.toContain(CHECK);
     });
 
     it('opening a link that only a signed-in pull can bring up to date asks the repository nothing', async () => {
       const { http } = await mount({ [SYNC]: ok(linked({ rebaseNeedsSignIn: true })) });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       await flush();
       expect(asked(http)).not.toContain(CHECK);
     });
@@ -220,27 +246,27 @@ describe('the sync context', () => {
     it('a view the server refuses shows nothing of a repository', async () => {
       await mount({ [SYNC]: refused('gone', 'No such book') });
       await flush();
-      expect(screen.getByText('sync: -')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe('-');
     });
 
     it('a check that fails changes nothing', async () => {
       await mount({ [CHECK]: new Error('down') });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       await flush();
-      expect(screen.getByText('sync: linked - in, 0 changes')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe(LINKED_UNCHECKED);
     });
 
     it('a check that could not reach the repository changes nothing', async () => {
       await mount({ [CHECK]: ok(linked({ incoming: 5, unreachable: true })) });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       await flush();
-      expect(screen.getByText('sync: linked - in, 0 changes')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe(LINKED_UNCHECKED);
     });
 
     it('a repository closed for a while is shown with the wait it gave', async () => {
       const payload503 = { code: RefusalCode.Unavailable, error: 'closed', details: { retryAfter: 150 } };
       await mount({ [CHECK]: { status: 503, payload: payload503 } });
-      expect(await screen.findByText('closed: yes 3')).toBeInTheDocument();
+      await findProbeReading('closed', 'yes 3');
     });
 
     it('a wait the repository asked for is kept while it lasts', async () => {
@@ -255,7 +281,7 @@ describe('the sync context', () => {
         [CHECK]: ok(linked()),
       });
 
-      expect(await screen.findByText('throttled: 4')).toBeInTheDocument();
+      await findProbeReading('throttled', '4');
     });
 
     it('a value written counts the changes again without asking the repository', async () => {
@@ -274,9 +300,9 @@ describe('the sync context', () => {
         'PUT /api/books/a/status': ok({ version: 'v2' }),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('p1 done');
-      expect(await screen.findByText('sync: linked - in, 1 changes')).toBeInTheDocument();
+      await findProbeReading('sync', 'linked - in, 1 changes');
       expect(count(http, CHECK)).toBe(1);
     });
 
@@ -298,11 +324,11 @@ describe('the sync context', () => {
         'PUT /api/books/a/status': ok({ version: 'v2' }),
       });
 
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('p1 done');
-      await screen.findByText('sync: linked - in, 1 changes');
+      await findProbeReading('sync', 'linked - in, 1 changes');
       await act(async () => late.resolve(ok(linked({ incoming: 3 }))));
-      expect(await screen.findByText('sync: linked 3 in, 1 changes')).toBeInTheDocument();
+      await findProbeReading('sync', 'linked 3 in, 1 changes');
     });
 
     it('a view that arrives for a book no longer open is dropped', async () => {
@@ -319,30 +345,30 @@ describe('the sync context', () => {
       });
 
       press('open b');
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       await act(async () => late.resolve(ok(linked({ incoming: 9 }))));
       await flush();
-      expect(screen.getByText('sync: local')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe('local');
     });
 
     it('opening another book draws no mark of the one before until its own view arrives', async () => {
       const own = deferred<RawAnswer>();
       await mount({ 'GET /api/books/b/sync': () => own.promise });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('open b');
-      await screen.findByText('book: b at 1');
-      expect(screen.getByText('sync: -')).toBeInTheDocument();
-      expect(screen.getByText('view alone: -')).toBeInTheDocument();
+      await findProbeReading('book', 'b at 1');
+      expect(probeReading('sync')).toBe('-');
+      expect(probeReading('view alone')).toBe('-');
       await act(async () => own.resolve(ok(LOCAL)));
-      expect(await screen.findByText('sync: local')).toBeInTheDocument();
+      await findProbeReading('sync', 'local');
     });
 
     it('the repository is not asked for a book whose view has not arrived', async () => {
       const own = deferred<RawAnswer>();
       const { http } = await mount({ 'GET /api/books/b/sync': () => own.promise });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       press('recheck');
       await flush();
       expect(count(http, 'POST /api/books/b/sync/check')).toBe(0);
@@ -361,48 +387,48 @@ describe('the sync context', () => {
         },
       });
 
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('recheck');
-      await screen.findByText('sync: linked 1 in, 0 changes');
+      await findProbeReading('sync', 'linked 1 in, 0 changes');
       await act(async () => late.resolve(ok(linked({ incoming: 7 }))));
       await flush();
-      expect(screen.getByText('sync: linked 1 in, 0 changes')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe('linked 1 in, 0 changes');
     });
 
     it('a value typed in a book of a repository counts as a change to push until it is saved', async () => {
       await mount({ 'PUT /api/books/a/status': ok({ version: 'v2' }) });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('typed');
-      expect(await screen.findByText('unsaved: yes')).toBeInTheDocument();
+      await findProbeReading('unsaved', 'yes');
       press('p1 done');
-      expect(await screen.findByText('unsaved: no')).toBeInTheDocument();
+      await findProbeReading('unsaved', 'no');
     });
 
     it('a value typed in a local book is not a change to push', async () => {
       await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       press('typed');
       await flush();
-      expect(screen.getByText('unsaved: no')).toBeInTheDocument();
+      expect(probeReading('unsaved')).toBe('no');
     });
 
     it('the network going away is shown, and coming back asks the repository at once', async () => {
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
 
       act(() => {
         window.dispatchEvent(new Event('offline'));
       });
 
-      expect(screen.getByText('offline: yes')).toBeInTheDocument();
+      expect(probeReading('offline')).toBe('yes');
       vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
 
       act(() => {
         window.dispatchEvent(new Event('online'));
       });
 
-      expect(screen.getByText('offline: no')).toBeInTheDocument();
+      expect(probeReading('offline')).toBe('no');
       await waitFor(() => expect(count(http, CHECK)).toBe(2));
     });
   });
@@ -410,7 +436,7 @@ describe('the sync context', () => {
   describe('a review page that has gone', () => {
     it('the network coming back the moment the page goes asks the repository nothing', async () => {
       const { http, container } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       await waitFor(() => expect(count(http, CHECK)).toBe(1));
       draw(null, container);
       window.dispatchEvent(new Event('online'));
@@ -426,17 +452,17 @@ describe('the sync context', () => {
   describe('a view taken from another part of the page', () => {
     it('a view answered elsewhere for the open book is shown at once', async () => {
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('take view for a');
-      expect(await screen.findByText('sync: linked 5 in, 0 changes')).toBeInTheDocument();
+      await findProbeReading('sync', 'linked 5 in, 0 changes');
     });
 
     it('a view answered elsewhere for a book no longer open is dropped', async () => {
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('take view for b');
       await flush();
-      expect(screen.getByText('sync: linked 2 in, 0 changes')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe(LINKED);
     });
 
     it('a check under way when a view is taken is not drawn over it', async () => {
@@ -451,25 +477,25 @@ describe('the sync context', () => {
         },
       });
 
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('recheck');
       press('take view for a');
-      await screen.findByText('sync: linked 5 in, 0 changes');
+      await findProbeReading('sync', 'linked 5 in, 0 changes');
       await act(async () => late.resolve(ok(linked({ incoming: 7 }))));
       await flush();
-      expect(screen.getByText('sync: linked 5 in, 0 changes')).toBeInTheDocument();
+      expect(probeReading('sync')).toBe('linked 5 in, 0 changes');
     });
   });
 
   describe('the view on its own', () => {
     it('the view is read on its own, as the repository says it', async () => {
       await mount();
-      expect(await screen.findByText('view alone: linked 2 in, 0 changes')).toBeInTheDocument();
+      await findProbeReading('view alone', LINKED);
     });
 
     it('where no repository is followed, no view is read', () => {
       render(<ViewProbe />);
-      expect(screen.getByText('view alone: -')).toBeInTheDocument();
+      expect(probeReading('view alone')).toBe('-');
     });
   });
 
@@ -479,7 +505,7 @@ describe('the sync context', () => {
     it('the open book\'s repository is asked by itself after a few minutes', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5 * 60_000);
@@ -492,9 +518,9 @@ describe('the sync context', () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const own = deferred<RawAnswer>();
       const { http } = await mount({ 'GET /api/books/b/sync': () => own.promise });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(15 * 60_000);
@@ -508,7 +534,7 @@ describe('the sync context', () => {
     it('the repository is left alone while a dialog is open', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       vi.spyOn(dialogStack, 'anyShown', 'get').mockReturnValue(true);
 
       await act(async () => {
@@ -526,11 +552,11 @@ describe('the sync context', () => {
         [PULL]: ok(linked({ pulled: { updated: 2, conflicts: 0, statusReset: [] } })),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText('notice: Pulled: 2 records updated')).toBeInTheDocument();
+      await findProbeReading('notice', t('pulled', { records: counted(2, 'record') }));
       expect(count(http, 'GET /api/books/a')).toBe(2);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a pull saves the values typed first', async () => {
@@ -541,47 +567,47 @@ describe('the sync context', () => {
         'PUT /api/books/a': ok({ version: 'v2' }),
       }, handle);
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      await screen.findByText('notice: Nothing new');
+      await findProbeReading('notice', t('pulledNothing'));
       expect(asked(http).indexOf('PUT /api/books/a')).toBeLessThan(asked(http).indexOf(PULL));
     });
 
     it('a pull holds the transcript until the book is read again', async () => {
       const late = deferred<RawAnswer>();
       await mount({ [PULL]: () => late.promise });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText('locked: yes')).toBeInTheDocument();
-      expect(screen.getByText('acting: pull (busy)')).toBeInTheDocument();
+      await findProbeReading('locked', 'yes');
+      expect(probeReading('acting')).toBe('pull (busy)');
       await act(async () => late.resolve(PULLED(1)));
-      expect(await screen.findByText('locked: no')).toBeInTheDocument();
-      expect(screen.getByText('acting: -')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      expect(probeReading('acting')).toBe('-');
     });
 
     it('a pull while the server does not answer unlocks the transcript', async () => {
       await mount({ [PULL]: new Error('down') });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText(`notice: ${NOT_RESPONDING} (error)`)).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('notice', `${NOT_RESPONDING} (error)`);
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a pull the repository refuses says why, unlocks the transcript and reads nothing again', async () => {
-      const { http } = await mount({ [PULL]: refused('behind', 'The repository is busy') });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      const { http } = await mount({ [PULL]: refused('behind', BUSY) });
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText('notice: Not pulled: The repository is busy (error)')).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('pullFailed', { reason: BUSY })} (error)`);
+      expect(probeReading('locked')).toBe('no');
       expect(count(http, 'GET /api/books/a')).toBe(1);
     });
 
     it('a pull refused while the repository is closed says so and shows it closed', async () => {
       await mount({ [PULL]: { status: 503, payload: { code: RefusalCode.Unavailable, error: 'closed' } } });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText('notice: Not pulled: the repository is closed for a while: try again later (nothing here is lost) (error)')).toBeInTheDocument();
-      expect(screen.getByText('closed: yes -')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('pullFailed', { reason: t('closedReason') })} (error)`);
+      expect(probeReading('closed')).toBe('yes -');
     });
 
     it('a bug during a pull unlocks the transcript and is reported', async () => {
@@ -593,21 +619,21 @@ describe('the sync context', () => {
         },
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      expect(await screen.findByText(`notice: ${NOT_RESPONDING} (error)`)).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('notice', `${NOT_RESPONDING} (error)`);
+      expect(probeReading('locked')).toBe('no');
       expect(error).toHaveBeenCalled();
     });
 
     it('a pull that needs a sign-in is not made again when the sign-in is turned down', async () => {
-      const { http } = await mount({ [PULL]: refused(RefusalCode.SignInNeeded, 'Sign in') });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      const { http } = await mount({ [PULL]: refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL) });
+      await findProbeReading('sync', LINKED);
       press('pull');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-      expect(await screen.findByText('locked: no')).toBeInTheDocument();
+      fireEvent.click(await findElement('.sign-in__cancel'));
+      await findProbeReading('locked', 'no');
       expect(count(http, PULL)).toBe(1);
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
     });
 
     it('a pull that needs a sign-in, answered after another book was opened, asks for no sign-in', async () => {
@@ -618,14 +644,14 @@ describe('the sync context', () => {
         'GET /api/books/b/sync': ok(LOCAL),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('open b');
-      await screen.findByText('book: b at 1');
-      await act(async () => late.resolve(refused(RefusalCode.SignInNeeded, 'Sign in')));
+      await findProbeReading('book', 'b at 1');
+      await act(async () => late.resolve(refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL)));
       await flush();
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('a push that needs a sign-in, answered after another book was opened, asks for no sign-in', async () => {
@@ -636,26 +662,26 @@ describe('the sync context', () => {
         'GET /api/books/b/sync': ok(LOCAL),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('open b');
-      await screen.findByText('book: b at 1');
-      await act(async () => late.resolve(refused(RefusalCode.SignInNeeded, 'Sign in')));
+      await findProbeReading('book', 'b at 1');
+      await act(async () => late.resolve(refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL)));
       await flush();
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('a pull that needs a sign-in pulls again once signed in, and says what it brought', async () => {
       const { http } = await mount({
-        [PULL]: twice(refused(RefusalCode.SignInNeeded, 'Sign in'), PULLED(2)),
+        [PULL]: twice(refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL), PULLED(2)),
         ...SIGNING_IN,
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
       await signIn();
-      expect(await screen.findByText('notice: Pulled: 2 records updated')).toBeInTheDocument();
+      await findProbeReading('notice', t('pulled', { records: counted(2, 'record') }));
       expect(count(http, PULL)).toBe(2);
     });
 
@@ -667,14 +693,14 @@ describe('the sync context', () => {
         'GET /api/books/b/sync': ok(LOCAL),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       await act(async () => late.resolve(PULLED(4)));
       await flush();
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
       expect(count(http, 'GET /api/books/a')).toBe(1);
     });
   });
@@ -689,9 +715,9 @@ describe('the sync context', () => {
         })),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      expect(await screen.findByText(/^notice: Pushed: 2 changes sent/)).toBeInTheDocument();
+      await findNoticeStarting(PUSHED_2);
       expect(count(http, 'GET /api/books/a')).toBe(2);
     });
 
@@ -704,9 +730,9 @@ describe('the sync context', () => {
         })),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      await screen.findByText(/^notice: Pushed: 1 change sent/);
+      await findNoticeStarting(PUSHED_1);
       expect(count(http, 'GET /api/books/a')).toBe(1);
     });
 
@@ -719,9 +745,9 @@ describe('the sync context', () => {
         })),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      await screen.findByText(/^notice: Pushed: 1 change sent/);
+      await findNoticeStarting(PUSHED_1);
       await waitFor(() => expect(count(http, 'GET /api/books/a')).toBe(2));
     });
 
@@ -733,23 +759,23 @@ describe('the sync context', () => {
       }));
 
       const { http } = await mount({
-        [PUSH]: twice(refused(RefusalCode.SignInNeeded, 'Sign in'), pushed),
+        [PUSH]: twice(refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL), pushed),
         ...SIGNING_IN,
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
       await signIn();
-      expect(await screen.findByText(/^notice: Pushed: 2 changes sent/)).toBeInTheDocument();
+      await findNoticeStarting(PUSHED_2);
       expect(count(http, PUSH)).toBe(2);
     });
 
     it('a push the server does not answer says it is not responding and unlocks', async () => {
       await mount({ [PUSH]: new Error('down') });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      expect(await screen.findByText(`notice: ${NOT_RESPONDING} (error)`)).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('notice', `${NOT_RESPONDING} (error)`);
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a push of chosen changes sends only those', async () => {
@@ -761,31 +787,36 @@ describe('the sync context', () => {
         })),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push r1');
-      await screen.findByText(/^notice: Pushed: 1 change sent/);
+      await findNoticeStarting(PUSHED_1);
       expect(http.calls.find((call) => `${call.method} ${call.path}` === PUSH)?.body).toEqual({ only: ['record:r1'] });
     });
 
     it('a push refused reads the book again and says why, after what the pull it made first brought', async () => {
       const { http } = await mount({
-        [PUSH]: refused('behind', 'Refused', { pulledFirst: { updated: 1, conflicts: 0, statusReset: [] } }),
+        [PUSH]: refused('behind', REFUSAL, { pulledFirst: { updated: 1, conflicts: 0, statusReset: [] } }),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      expect(await screen.findByText('notice: Pulled: 1 record updated · Not pushed: Refused (error)')).toBeInTheDocument();
+
+      await findProbeReading('notice', [
+        t('pulled', { records: counted(1, 'record') }),
+        `${t('pushFailed', { reason: REFUSAL })} (error)`,
+      ].join(SEPARATOR));
+
       expect(count(http, 'GET /api/books/a')).toBe(2);
     });
 
     it('a push whose sign-in is turned down reads the book again when it wrote it first', async () => {
       const { http } = await mount({
-        [PUSH]: refused(RefusalCode.SignInNeeded, 'Sign in', { reread: true }),
+        [PUSH]: refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL, { reread: true }),
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('push');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      fireEvent.click(await findElement('.sign-in__cancel'));
       await waitFor(() => expect(count(http, 'GET /api/books/a')).toBe(2));
       expect(count(http, PUSH)).toBe(1);
     });
@@ -794,41 +825,41 @@ describe('the sync context', () => {
   describe('Push pressed', () => {
     it('Push pressed while signed in asks for the push', async () => {
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('ask push');
-      expect(await screen.findByText('push asked: 1')).toBeInTheDocument();
+      await findProbeReading('push asked', '1');
     });
 
     it('Push pressed while signed out asks for the push only once signed in', async () => {
       await mount({ [SYNC]: SIGNED_OUT, [CHECK]: SIGNED_OUT });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('ask push');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      fireEvent.click(await findElement('.sign-in__cancel'));
       await flush();
-      expect(screen.getByText('push asked: 0')).toBeInTheDocument();
+      expect(probeReading('push asked')).toBe('0');
     });
 
     it('signing in first is not asked for a book that is signed in already', async () => {
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('sign in first');
       await waitFor(() => expect(results.last).toBe('true'));
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('signing in first is not asked for a book of no repository', async () => {
       await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       press('sign in first');
       await waitFor(() => expect(results.last).toBe('true'));
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('signing in first is turned down when the sign-in is', async () => {
       await mount({ [SYNC]: SIGNED_OUT, [CHECK]: SIGNED_OUT });
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('sign in first');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      fireEvent.click(await findElement('.sign-in__cancel'));
       await waitFor(() => expect(results.last).toBe('false'));
     });
   });
@@ -842,9 +873,9 @@ describe('the sync context', () => {
         'POST /api/books/a/sync/unlink': ok(LOCAL),
       });
 
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('keep local');
-      expect(await screen.findByText('notice: Kept as a local book: it can be published again')).toBeInTheDocument();
+      await findProbeReading('notice', t('keptLocal'));
       expect(count(http, 'GET /api/books')).toBe(2);
       expect(count(http, 'GET /api/books/a')).toBe(2);
     });
@@ -852,19 +883,19 @@ describe('the sync context', () => {
     it('keeping a book local that the server refuses says why and reads nothing again', async () => {
       const { http } = await mount({
         [SYNC]: REMOVED,
-        'POST /api/books/a/sync/unlink': { status: 422, payload: { error: 'Still linked.' } },
+        'POST /api/books/a/sync/unlink': { status: 422, payload: { error: STILL_LINKED } },
       });
 
-      await screen.findByText('sync: linked - in, 0 changes');
+      await findProbeReading('sync', LINKED_UNCHECKED);
       press('keep local');
-      expect(await screen.findByText('notice: Not kept as a local book: Still linked. (error)')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('keepLocalFailed', { reason: STILL_LINKED })} (error)`);
       expect(count(http, 'GET /api/books/a')).toBe(1);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a book still of its repository is not kept as a local one', async () => {
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('keep local');
       await flush();
       expect(asked(http)).not.toContain('POST /api/books/a/sync/unlink');
@@ -874,12 +905,12 @@ describe('the sync context', () => {
   describe('publishing', () => {
     it('publishing with nothing to ask asks nothing of the server', async () => {
       const { http } = await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       const before = http.calls.length;
       press('publish');
       await flush();
       expect(http.calls.length).toBe(before);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('publishing asks with the book and the repositories, then reads the list and the book again', async () => {
@@ -892,10 +923,10 @@ describe('the sync context', () => {
       };
 
       const { http } = await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       press('register publisher');
       press('publish');
-      expect(await screen.findByText('notice: Published to Example Repository')).toBeInTheDocument();
+      await findProbeReading('notice', t('published', { repository: EXAMPLE.name }));
       expect(seen).toEqual(['a 1']);
       expect(count(http, 'GET /api/books')).toBe(2);
       expect(count(http, 'GET /api/books/a')).toBe(2);
@@ -912,34 +943,37 @@ describe('the sync context', () => {
 
       const { http } = await mount({
         [SYNC]: ok(LOCAL),
-        [REPOSITORIES]: twice(ok({ repositories: LISTED }), { status: 500, payload: { error: 'Settings unreadable.' } }),
+        [REPOSITORIES]: twice(
+          ok({ repositories: LISTED }),
+          { status: 500, payload: { error: UNREADABLE } },
+        ),
       });
 
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       press('register publisher');
       press('publish');
-      expect(await screen.findByText('notice: Not published: Settings unreadable. (error)')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('publishFailed', { reason: UNREADABLE })} (error)`);
       expect(publishers).toBe(0);
       expect(count(http, 'GET /api/books/a')).toBe(1);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('publishing turned down reads nothing again', async () => {
       publisher.run = async () => null;
       const { http } = await mount({ [SYNC]: ok(LOCAL) });
-      await screen.findByText('sync: local');
+      await findProbeReading('sync', 'local');
       press('register publisher');
       press('publish');
       await waitFor(() => expect(count(http, REPOSITORIES)).toBe(2));
       await flush();
       expect(count(http, 'GET /api/books/a')).toBe(1);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a book of a repository is not published', async () => {
       publisher.run = vi.fn(async () => null);
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('register publisher');
       press('publish');
       await flush();
@@ -950,17 +984,17 @@ describe('the sync context', () => {
   describe('reading the book again', () => {
     it('the open book is read again at the selected record', async () => {
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('select r2');
       press('reread a');
       await waitFor(() => expect(results.last).toBe('true'));
       expect(count(http, 'GET /api/books/a')).toBe(2);
-      expect(screen.getByText('record: r2')).toBeInTheDocument();
+      expect(probeReading('record')).toBe('r2');
     });
 
     it('a book that is not the open one is not read again', async () => {
       const { http } = await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('reread b');
       await waitFor(() => expect(results.last).toBe('false'));
       expect(asked(http)).not.toContain('GET /api/books/b');
@@ -973,21 +1007,21 @@ describe('the sync context', () => {
         'GET /api/books/a': () => {
           reads += 1;
 
-          return reads === 1 ? ok(payload(registers())) : refused('gone', 'It is gone');
+          return reads === 1 ? ok(payload(registers())) : refused('gone', GONE);
         },
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('reread a');
       await waitFor(() => expect(results.last).toBe('false'));
-      expect(screen.getByText('notice: Cannot open a: It is gone (error)')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe(`${t('cannotOpen', { name: 'a', reason: GONE })} (error)`);
     });
   });
 
   describe('an action that reads the book again', () => {
     it('an action runs for the open book', async () => {
       await mount();
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('guarded change');
       await waitFor(() => expect(results.last).toBe('true'));
       expect(results.ran).toBe('a');
@@ -1006,33 +1040,33 @@ describe('the sync context', () => {
         },
       });
 
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('leave');
       await act(async () => late.resolve(PULLED(4)));
       await flush();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
+      expect(probeReading('notice')).toBe('-');
       expect(count(http, 'GET /api/books/a')).toBe(1);
     });
 
     it('an action does not run when a value typed cannot be saved, and says why', async () => {
       const handle = new FakeHandle(0, 'fields.father', 'Petro', 'Pavlo');
-      await mount({ 'PUT /api/books/a': refused('bad', 'Not allowed') }, handle);
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await mount({ 'PUT /api/books/a': refused('bad', SAVE_REFUSAL) }, handle);
+      await findProbeReading('sync', LINKED);
       press('guarded change');
       await waitFor(() => expect(results.last).toBe('false'));
-      expect(screen.getByText('notice: Not saved: Not allowed. (error)')).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe(`${t('notSaved', { reason: SAVE_REFUSAL_SAID })} (error)`);
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('one action runs at a time', async () => {
       const late = deferred<RawAnswer>();
       await mount({ [PULL]: () => late.promise });
-      await screen.findByText('sync: linked 2 in, 0 changes');
+      await findProbeReading('sync', LINKED);
       press('pull');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('guarded change');
       await waitFor(() => expect(results.last).toBe('false'));
       await act(async () => late.resolve(ok(linked())));

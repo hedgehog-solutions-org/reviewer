@@ -8,8 +8,11 @@ import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import RepositoryBarModel from '@pages/review/models/repository-bar-model';
 import { LOCAL, linked } from '../../../support/sync-views';
+import { t, tc } from '../../../support/words';
 
 const i18n = new Translator();
+const ukrainian = new Translator(Language.Ukrainian);
+const REMOVAL_NOTE = 'A duplicate of another book.';
 
 const change = (state: ChangeState, more: Partial<Change> = {}): Change => ({
   kind: ChangeKind.Edit, record: `r-${state}`, part: 'births', title: 'Іван', state, key: `record:r-${state}`, ...more,
@@ -18,7 +21,7 @@ const change = (state: ChangeState, more: Partial<Change> = {}): Change => ({
 const model = (view: SyncView, repositories = 1): RepositoryBarModel => (
   new RepositoryBarModel(view, repositories, i18n));
 
-describe('repository-bar-model', () => {
+describe('RepositoryBarModel', () => {
   it('a local book shows only Publish', () => {
     const bar = model(LOCAL);
     expect(bar.visible).toBe(true);
@@ -91,7 +94,7 @@ describe('repository-bar-model', () => {
   it('Push is enabled when the view says a push has something to do', () => {
     const bar = model(linked({ canPush: true, changes: [change(ChangeState.Local)] }));
     expect(bar.pushEnabled).toBe(true);
-    expect(bar.pushTitle).toBe('Send your changes to the repository');
+    expect(bar.pushTitle).toBe(t('pushTitle'));
   });
 
   it("Push's title says what it opens to, or why there is nothing to send now", () => {
@@ -102,20 +105,20 @@ describe('repository-bar-model', () => {
       changes: [change(ChangeState.Local, { heldCode: HeldCode.Conflict })],
     }));
 
-    expect(conflicts.pushTitle).toBe('Conflicts to settle before a push: open them');
+    expect(conflicts.pushTitle).toBe(t('pushConflicts'));
     const owed = model(linked({ needsPull: true, changes: [change(ChangeState.Local)] }));
-    expect(owed.pushTitle).toMatch(/Pull first/);
+    expect(owed.pushTitle).toBe(t('pushNeedsPull'));
 
     const held = model(linked({
       changes: [change(ChangeState.Local, { heldCode: HeldCode.CannotMove })],
     }));
 
-    expect(held.pushTitle).toMatch(/cannot be sent/);
+    expect(held.pushTitle).toBe(t('pushHeld'));
     const waiting = model(linked({ changes: [change(ChangeState.Waiting)] }));
-    expect(waiting.pushTitle).toBe('Nothing to send');
+    expect(waiting.pushTitle).toBe(t('pushNothing'));
     const rejected = model(linked({ rejected: [{ record: 'r', title: 'r', note: null }] }));
-    expect(rejected.pushTitle).toBe('Nothing to send now: open it to see what needs you');
-    expect(model(linked()).pushTitle).toBe('Nothing to send');
+    expect(rejected.pushTitle).toBe(t('pushSee'));
+    expect(model(linked()).pushTitle).toBe(t('pushNothing'));
   });
 
   it('Push opens the commit dialog whenever it has anything to show, conflicts and all', () => {
@@ -151,21 +154,20 @@ describe('repository-bar-model', () => {
       conflicts: [{
         record: 'r', part: null, title: 'r', mine: null, theirs: null,
       }],
-    }), 1, new Translator(Language.Ukrainian));
+    }), 1, ukrainian);
 
-    expect(uk.pushTitle).toBe('Є конфлікти, які треба розв’язати перед надсиланням: відкрийте їх');
+    expect(uk.pushTitle).toBe(ukrainian.t('pushConflicts'));
   });
 
   it('notices: a shadowed file, problems, a pull owed, an unfinished publication', () => {
     expect(model(LOCAL).notices).toEqual([]);
     const shadowed = model({ ...LOCAL, shadowed: 'k3f9x2m7qa.json' });
     expect(shadowed.showPublish).toBe(false);
-    expect(shadowed.notices.length).toBe(1);
-    expect(shadowed.notices[0] ?? '').toMatch(/k3f9x2m7qa\.json/);
+    expect(shadowed.notices).toEqual([t('noticeShadowed', { file: 'k3f9x2m7qa.json' })]);
     const problems = model(linked({ problems: ['one', 'two'] }));
-    expect(problems.notices[0] ?? '').toMatch(/2 problems/);
-    expect(model(linked({ needsPull: true })).notices[0] ?? '').toMatch(/pull/i);
-    expect(model(linked({ publishing: true })).notices[0] ?? '').toMatch(/pull to finish it/);
+    expect(problems.notices[0]).toBe(t('noticeProblems', { problems: `2 ${tc(2, 'problem')}` }));
+    expect(model(linked({ needsPull: true })).notices[0]).toBe(t('noticeNeedsPull'));
+    expect(model(linked({ publishing: true })).notices[0]).toBe(t('noticePublishing'));
   });
 
   it('a link this app cannot read offers nothing but its notice', () => {
@@ -175,15 +177,13 @@ describe('repository-bar-model', () => {
     expect(bar.pullEnabled).toBe(false);
     expect(bar.pushEnabled).toBe(false);
 
-    expect(bar.notices).toEqual([
-      'This book is linked to a repository, but the link was written by a newer version of Reviewer or is damaged. Update the app; do not publish this book again.',
-    ]);
+    expect(bar.notices).toEqual([t('noticeUnreadableLink')]);
   });
 
   it('an edit not saved yet makes Push possible: the push saves it first', () => {
     const editing = new RepositoryBarModel(linked(), 1, i18n, true);
     expect(editing.pushEnabled).toBe(true);
-    expect(editing.pushTitle).toBe('Send your changes to the repository');
+    expect(editing.pushTitle).toBe(t('pushTitle'));
     expect(new RepositoryBarModel(LOCAL, 1, i18n, true).pushEnabled).toBe(false);
 
     const conflicts = linked({
@@ -239,7 +239,7 @@ describe('repository-bar-model', () => {
     const bar = model(view());
     expect(bar.pushEnabled).toBe(true);
     expect(bar.pushReady).toBe(true);
-    expect(bar.pushTitle).toBe('Sign in, then send your changes to the repository');
+    expect(bar.pushTitle).toBe(t('pushSignInTitle'));
     expect(model(view({ changes: [change(ChangeState.Waiting)] })).pushEnabled).toBe(false);
     expect(model(view({ changes: [change(ChangeState.Waiting)] })).pushReady).toBe(false);
 
@@ -260,15 +260,15 @@ describe('repository-bar-model', () => {
 
   it('a book the repository removed says so with its note, and offers only Keep as a local book', () => {
     const bar = model(linked({
-      bookRemoved: { note: 'A duplicate of another book.' },
+      bookRemoved: { note: REMOVAL_NOTE },
       incoming: 3,
       changes: [change(ChangeState.Local)],
       canPush: false,
     }));
 
     expect(bar.removed).toBe(true);
-    expect(bar.removedNote).toBe('A duplicate of another book.');
-    expect(bar.notices).toEqual(['This book was removed from the repository: A duplicate of another book.']);
+    expect(bar.removedNote).toBe(REMOVAL_NOTE);
+    expect(bar.notices).toEqual([t('noticeRemovedNote', { note: REMOVAL_NOTE })]);
     expect(bar.pullEnabled).toBe(false);
     expect(bar.pushEnabled).toBe(false);
     expect(bar.showPull).toBe(false);
@@ -277,7 +277,7 @@ describe('repository-bar-model', () => {
     expect(bar.outgoing).toBe(null);
     expect(bar.offerKeepLocal).toBe(true);
     const silent = model(linked({ bookRemoved: { note: null } }));
-    expect(silent.notices).toEqual(['This book was removed from the repository.']);
+    expect(silent.notices).toEqual([t('noticeRemoved')]);
     expect(model(linked()).offerKeepLocal).toBe(false);
     expect(model(linked()).removed).toBe(false);
   });
@@ -293,14 +293,14 @@ describe('repository-bar-model', () => {
       problems: ['one'],
     }));
 
-    expect(out.notices).toEqual(['Sign in to bring this book up to date with the repository']);
+    expect(out.notices).toEqual([t('noticeRebaseSignIn')]);
     expect(out.offerSignIn).toBe(true);
     expect(out.pushEnabled).toBe(false);
     expect(out.showPush).toBe(false);
     expect(out.showPull).toBe(false);
     const signed = model(linked({ rebasing: true, progress: { records: 4, accepted: 0 } }));
     expect(signed.offerSignIn).toBe(false);
-    expect(signed.notices).toEqual(['Pull to bring this book up to date with the repository']);
+    expect(signed.notices).toEqual([t('noticeRebase')]);
     expect(signed.pullReady).toBe(true);
     expect(signed.showPull).toBe(true);
     expect(model(linked()).offerSignIn).toBe(false);
@@ -314,36 +314,46 @@ describe('repository-bar-model', () => {
       canPush: true,
     }));
 
-    expect(bar.notices).toEqual(['Try again in 3 minutes', 'The validator finds 1 problem in this book']);
+    expect(bar.notices).toEqual([
+      t('noticeTryAgain', { minutes: `3 ${tc(3, 'minute')}` }),
+      t('noticeProblems', { problems: `1 ${tc(1, 'problem')}` }),
+    ]);
+
     expect(bar.outgoing).toBe(1);
-    const uk = new Translator(Language.Ukrainian);
-    const one = new RepositoryBarModel(linked({ throttled: { minutes: 1 } }), 1, uk);
-    expect(one.notices).toEqual(['Спробуйте знову за 1 хвилину']);
-    const five = new RepositoryBarModel(linked({ throttled: { minutes: 5 } }), 1, uk);
-    expect(five.notices).toEqual(['Спробуйте знову за 5 хвилин']);
+    const one = new RepositoryBarModel(linked({ throttled: { minutes: 1 } }), 1, ukrainian);
+    expect(one.notices).toEqual([ukrainian.t('noticeTryAgain', { minutes: ukrainian.tn(1, 'minute') })]);
+    const five = new RepositoryBarModel(linked({ throttled: { minutes: 5 } }), 1, ukrainian);
+    expect(five.notices).toEqual([ukrainian.t('noticeTryAgain', { minutes: ukrainian.tn(5, 'minute') })]);
   });
 
   it('a repository closed for a while says so, like “too many requests”; nothing local is touched', () => {
     const view = linked({ changes: [change(ChangeState.Local)], canPush: true });
     const bar = new RepositoryBarModel(view, 1, i18n, false, true);
-    expect(bar.notices).toEqual(['The repository is closed for a while: try again later']);
+    expect(bar.notices).toEqual([t('noticeClosed')]);
     expect(bar.outgoing).toBe(1);
-    const uk = new RepositoryBarModel(view, 1, new Translator(Language.Ukrainian), false, true);
-    expect(uk.notices).toEqual(['Репозиторій тимчасово закрито: спробуйте пізніше']);
+    const uk = new RepositoryBarModel(view, 1, ukrainian, false, true);
+    expect(uk.notices).toEqual([ukrainian.t('noticeClosed')]);
   });
 
   it('closed for a while with a wait says how long; a long wait is said in hours', () => {
     const view = linked({ changes: [change(ChangeState.Local)], canPush: true });
-    expect(new RepositoryBarModel(view, 1, i18n, false, true, 10).notices).toEqual(['The repository is closed for a while: try again in 10 minutes']);
-    expect(new RepositoryBarModel(view, 1, i18n, false, true, 125).notices).toEqual(['The repository is closed for a while: try again in 3 hours']);
-    const uk = new Translator(Language.Ukrainian);
-    expect(new RepositoryBarModel(view, 1, uk, false, true, 10).notices).toEqual(['Репозиторій тимчасово закрито: спробуйте знову за 10 хвилин']);
-    expect(model(linked({ throttled: { minutes: 1440 } })).notices).toEqual(['Try again in 24 hours']);
-    expect(new RepositoryBarModel(linked({ throttled: { minutes: 90 } }), 1, uk).notices).toEqual(['Спробуйте знову за 2 години']);
+
+    const closedFor = (minutes: number, words = i18n) => (
+      new RepositoryBarModel(view, 1, words, false, true, minutes).notices);
+
+    expect(closedFor(10)).toEqual([t('noticeClosedFor', { wait: `10 ${tc(10, 'minute')}` })]);
+    expect(closedFor(125)).toEqual([t('noticeClosedFor', { wait: `3 ${tc(3, 'hour')}` })]);
+    expect(closedFor(10, ukrainian)).toEqual([ukrainian.t('noticeClosedFor', { wait: ukrainian.tn(10, 'minute') })]);
+
+    expect(model(linked({ throttled: { minutes: 1440 } })).notices)
+      .toEqual([t('noticeTryAgain', { minutes: `24 ${tc(24, 'hour')}` })]);
+
+    expect(new RepositoryBarModel(linked({ throttled: { minutes: 90 } }), 1, ukrainian).notices)
+      .toEqual([ukrainian.t('noticeTryAgain', { minutes: ukrainian.tn(2, 'hour') })]);
   });
 
   it('what was pushed and not confirmed yet: pull to confirm it', () => {
-    expect(model(linked({ needsPull: true })).notices).toEqual(['What was pushed is not confirmed yet: pull to confirm it']);
+    expect(model(linked({ needsPull: true })).notices).toEqual([t('noticeNeedsPull')]);
   });
 
   it('a held change without a code is not counted to send', () => {
@@ -382,12 +392,12 @@ describe('repository-bar-model', () => {
       needsPull: true, pullCutShort: true, changes: [change(ChangeState.Local)], canPush: true,
     }));
 
-    expect(bar.notices).toEqual(['A pull was cut short: pull again (a push pulls first)']);
+    expect(bar.notices).toEqual([t('noticePullCutShort')]);
     expect(bar.pushEnabled).toBe(true);
     expect(bar.pullReady).toBe(true);
     const cut = linked({ needsPull: true, pullCutShort: true });
-    const uk = new RepositoryBarModel(cut, 1, new Translator(Language.Ukrainian));
-    expect(uk.notices).toEqual(['Отримання перервалося: отримайте ще раз (надсилання спершу отримає)']);
+    const uk = new RepositoryBarModel(cut, 1, ukrainian);
+    expect(uk.notices).toEqual([ukrainian.t('noticePullCutShort')]);
   });
 
   it('offline, a book of a repository says so in place of the log, Pull and Push; a local book is as ever', () => {

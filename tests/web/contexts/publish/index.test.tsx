@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { useMemo, useState } from 'preact/hooks';
 import {
@@ -16,8 +14,10 @@ import SyncContext from '@contexts/sync/sync-context';
 import { PublishProvider, usePublish } from '@contexts/publish';
 import { details } from '../../support/book-details';
 import deferred from '../../support/deferred';
+import { findElement, getElement, queryElement } from '../../support/elements';
 import { type Route, ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
+import { findProbeReading, probeReading } from '../../support/probe-reading';
 import {
   ADOPT, DUPLICATES, FIRST, PUBLISH, PUBLISHED, SECOND, SIGN_IN, SIGN_IN_CODE, candidate,
   mountPublish, passDetails, refused, sent, startPublishing,
@@ -25,9 +25,20 @@ import {
 import { press } from '../../support/review-probe';
 import { LOCAL, linked } from '../../support/sync-views';
 import flush from '../../support/flush';
+import { t } from '../../support/words';
 
-const NOT_RESPONDING = 'Reviewer is not responding. Close the app and open it again.';
-const SIGN_IN_NEEDED = refused(RefusalCode.SignInNeeded, 'Sign in first.');
+const NOT_RESPONDING = t('notResponding');
+const SIGN_IN_REFUSAL = 'Sign in first.';
+const SIGN_IN_NEEDED = refused(RefusalCode.SignInNeeded, SIGN_IN_REFUSAL);
+const READ_ONLY = 'read-only';
+const READ_ONLY_SAID = 'Read-only.';
+const PUBLISHED_SAID = t('published', { repository: FIRST.name });
+const FIRST_LABEL = t('repositoryLabelBuiltIn', { name: FIRST.name });
+const GONE_ADDRESS = 'https://gone.example.org';
+const FILE = 'b.json';
+const PROBLEMS = ['no title', 'no year'];
+const EMAIL = 'o@example.org';
+const CODE = '123456';
 const ACCOUNT = ok({ account: { id: 'a1', name: 'Olena', role: 'contributor' } });
 const SIGNING_IN = { [SIGN_IN_CODE]: ok({}), [SIGN_IN]: ACCOUNT };
 const unknown = (more: object) => refused(RefusalCode.PublicationUnknown, 'Not known.', more);
@@ -79,14 +90,14 @@ const count = (http: { calls: readonly { method: string; path: string }[] }, cal
 
 const atStep = async (step: string) => {
   await passDetails();
-  await screen.findByText(`step: ${step}`);
+  await findProbeReading('step', step);
 };
 
 const signIn = async () => {
-  fireEvent.input(await screen.findByLabelText('E-mail address'), { target: { value: 'o@example.org' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Send code' }));
-  fireEvent.input(await screen.findByLabelText('Code from the e-mail'), { target: { value: '123456' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  fireEvent.input(await findElement('.sign-in__input--email'), { target: { value: EMAIL } });
+  fireEvent.click(getElement('.sign-in__submit'));
+  fireEvent.input(await findElement('.sign-in__input--code'), { target: { value: CODE } });
+  fireEvent.click(getElement('.sign-in__submit'));
 };
 
 const bug = (): RawAnswer => {
@@ -104,12 +115,12 @@ const twice = (first: RawAnswer | Error, then: RawAnswer | Error) => {
 };
 
 const ended = async () => {
-  await screen.findByText('locked: no');
-  expect(screen.getByText('step: -')).toBeInTheDocument();
-  expect(screen.getByText('notice: -')).toBeInTheDocument();
+  await findProbeReading('locked', 'no');
+  expect(probeReading('step')).toBe('-');
+  expect(probeReading('notice')).toBe('-');
 };
 
-describe('publishing a local book', () => {
+describe('<PublishProvider>', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -118,8 +129,8 @@ describe('publishing a local book', () => {
     it('publishing first opens the book’s details for publishing, and asks nothing of the repository before they are continued', async () => {
       const { http } = await mount();
       await startPublishing();
-      expect(screen.getByText('step: -')).toBeInTheDocument();
-      expect(screen.getByText('locked: yes')).toBeInTheDocument();
+      expect(probeReading('step')).toBe('-');
+      expect(probeReading('locked')).toBe('yes');
       expect(count(http, DUPLICATES())).toBe(0);
       expect(count(http, PUBLISH)).toBe(0);
     });
@@ -141,8 +152,8 @@ describe('publishing a local book', () => {
     it('with more than one repository it asks which, the first chosen', async () => {
       const { http } = await mount({}, [FIRST, SECOND]);
       await atStep('choose');
-      expect(screen.getByText('repositories: Example Repository, Other')).toBeInTheDocument();
-      expect(screen.getByText('chosen: 0')).toBeInTheDocument();
+      expect(probeReading('repositories')).toBe('Example Repository, Other');
+      expect(probeReading('chosen')).toBe('0');
       expect(count(http, DUPLICATES())).toBe(0);
     });
 
@@ -150,9 +161,9 @@ describe('publishing a local book', () => {
       const { http } = await mount({}, [FIRST, SECOND]);
       await atStep('choose');
       press('choose Other');
-      await screen.findByText('chosen: 1');
+      await findProbeReading('chosen', '1');
       press('go on');
-      await screen.findByText('step: confirm');
+      await findProbeReading('step', 'confirm');
       expect(count(http, DUPLICATES(SECOND))).toBe(1);
       expect(count(http, DUPLICATES(FIRST))).toBe(0);
     });
@@ -161,24 +172,24 @@ describe('publishing a local book', () => {
       const looked = deferred<RawAnswer>();
       await mount({ [DUPLICATES()]: () => looked.promise });
       await atStep('checking');
-      expect(screen.getByText('question: Looking for this archive file in Example Repository…')).toBeInTheDocument();
-      expect(screen.getByText('busy: yes')).toBeInTheDocument();
+      expect(probeReading('question')).toBe(t('publishChecking', { repository: FIRST.name }));
+      expect(probeReading('busy')).toBe('yes');
       await act(async () => looked.resolve(ok({ books: [] })));
-      expect(await screen.findByText('busy: no')).toBeInTheDocument();
+      await findProbeReading('busy', 'no');
     });
 
     it('no book of the same archive file there: it asks to confirm publishing to that repository', async () => {
       await mount();
       await atStep('confirm');
-      expect(screen.getByText(/^question: Publish this book to Example Repository\? Anyone/)).toBeInTheDocument();
-      expect(screen.getByText('books: -')).toBeInTheDocument();
+      expect(probeReading('question')).toBe(t('publishConfirm', { repository: FIRST.name }));
+      expect(probeReading('books')).toBe('-');
     });
 
     it('books of the same archive file there are shown, and publishing mine anyway is not forced', async () => {
       const { http } = await mount({ [DUPLICATES()]: ok({ books: [candidate('c1')] }) });
       await atStep('duplicates');
-      expect(screen.getByText(/^question: This repository already has a transcript/)).toBeInTheDocument();
-      expect(screen.getByText('books: c1')).toBeInTheDocument();
+      expect(probeReading('question')).toBe(t('publishDuplicates'));
+      expect(probeReading('books')).toBe('c1');
       press('go on');
 
       await waitFor(() => expect(sent(http, PUBLISH)).toEqual([
@@ -187,15 +198,15 @@ describe('publishing a local book', () => {
     });
 
     it('the look refused: it asks to confirm, saying why', async () => {
-      await mount({ [DUPLICATES()]: { status: 403, payload: { error: 'Read-only.' } } });
+      await mount({ [DUPLICATES()]: { status: 403, payload: { error: READ_ONLY_SAID } } });
       await atStep('confirm');
-      expect(screen.getByText('error: Read-only.')).toBeInTheDocument();
+      expect(probeReading('error')).toBe(READ_ONLY_SAID);
     });
 
     it('a duplicates lookup with no answer asks to confirm and says the app did not answer', async () => {
       await mount({ [DUPLICATES()]: new Error('down') });
       await atStep('confirm');
-      expect(screen.getByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
+      expect(probeReading('error')).toBe(NOT_RESPONDING);
     });
   });
 
@@ -214,9 +225,9 @@ describe('publishing a local book', () => {
       const { http } = await mount({ [PUBLISH]: PUBLISHED });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('notice: Published to Example Repository')).toBeInTheDocument();
-      expect(screen.getByText('step: -')).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('notice', PUBLISHED_SAID);
+      expect(probeReading('step')).toBe('-');
+      expect(probeReading('locked')).toBe('no');
       expect(count(http, 'GET /api/books')).toBe(2);
       expect(count(http, 'GET /api/books/a')).toBe(2);
     });
@@ -226,27 +237,27 @@ describe('publishing a local book', () => {
       await mount({ [PUBLISH]: () => answer.promise });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('busy: yes')).toBeInTheDocument();
+      await findProbeReading('busy', 'yes');
       await act(async () => answer.resolve(PUBLISHED));
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
     });
 
     it('a publish unanswered says the app is not responding, and the dialog stays', async () => {
       await mount({ [PUBLISH]: new Error('down') });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
-      expect(screen.getByText('step: confirm')).toBeInTheDocument();
-      expect(screen.getByText('locked: yes')).toBeInTheDocument();
+      await findProbeReading('error', NOT_RESPONDING);
+      expect(probeReading('step')).toBe('confirm');
+      expect(probeReading('locked')).toBe('yes');
     });
 
     it('a publish sent again after no answer is still not forced', async () => {
       const { http } = await mount({ [PUBLISH]: twice(new Error('down'), PUBLISHED) });
       await atStep('confirm');
       press('go on');
-      await screen.findByText(`error: ${NOT_RESPONDING}`);
+      await findProbeReading('error', NOT_RESPONDING);
       press('go on');
-      await screen.findByText('notice: Published to Example Repository');
+      await findProbeReading('notice', PUBLISHED_SAID);
 
       expect(sent(http, PUBLISH)).toEqual([
         { repository: FIRST.address, force: false }, { repository: FIRST.address, force: false },
@@ -254,26 +265,26 @@ describe('publishing a local book', () => {
     });
 
     it('a folder already holding the published book is said with its file', async () => {
-      await mount({ [PUBLISH]: refused(RefusalCode.AlreadyPublished, 'x', { file: 'b.json' }) });
+      await mount({ [PUBLISH]: refused(RefusalCode.AlreadyPublished, 'x', { file: FILE }) });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('error: This folder already holds the published book b.json.')).toBeInTheDocument();
+      await findProbeReading('error', t('publishAlready', { file: FILE }));
     });
 
     it('a book the validator refuses is said with its problems', async () => {
-      await mount({ [PUBLISH]: refused('invalid', 'x', { problems: ['no title', 'no year'] }) });
+      await mount({ [PUBLISH]: refused('invalid', 'x', { problems: PROBLEMS }) });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('error: The book does not pass the validator, so the repository would refuse it:')).toBeInTheDocument();
-      expect(screen.getByText('problems: no title | no year')).toBeInTheDocument();
+      await findProbeReading('error', t('publishProblems'));
+      expect(probeReading('problems')).toBe(PROBLEMS.join(' | '));
     });
 
     it('any other refusal is said in a sentence, and the dialog stays', async () => {
-      await mount({ [PUBLISH]: { status: 403, payload: { error: 'read-only' } } });
+      await mount({ [PUBLISH]: { status: 403, payload: { error: READ_ONLY } } });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('error: Read-only.')).toBeInTheDocument();
-      expect(screen.getByText('step: confirm')).toBeInTheDocument();
+      await findProbeReading('error', READ_ONLY_SAID);
+      expect(probeReading('step')).toBe('confirm');
     });
   });
 
@@ -283,25 +294,25 @@ describe('publishing a local book', () => {
       await atStep('confirm');
       press('go on');
       await signIn();
-      expect(await screen.findByText('notice: Published to Example Repository')).toBeInTheDocument();
+      await findProbeReading('notice', PUBLISHED_SAID);
 
       expect(sent(http, PUBLISH)).toEqual([
         { repository: FIRST.address, force: false }, { repository: FIRST.address, force: false },
       ]);
 
-      expect(sent(http, SIGN_IN_CODE)).toEqual([{ repository: FIRST.address, email: 'o@example.org' }]);
+      expect(sent(http, SIGN_IN_CODE)).toEqual([{ repository: FIRST.address, email: EMAIL }]);
     });
 
     it('a sign-in turned down sends nothing again, and the dialog stays', async () => {
       const { http } = await mount({ [PUBLISH]: SIGN_IN_NEEDED });
       await atStep('confirm');
       press('go on');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      fireEvent.click(await findElement('.sign-in__cancel'));
+      await waitFor(() => expect(queryElement('.dialog')).toBeNull());
       await flush();
       expect(count(http, PUBLISH)).toBe(1);
-      expect(screen.getByText('step: confirm')).toBeInTheDocument();
-      expect(screen.getByText('error: -')).toBeInTheDocument();
+      expect(probeReading('step')).toBe('confirm');
+      expect(probeReading('error')).toBe('-');
     });
 
     it('still refused for the sign-in after signing in: said, not asked again', async () => {
@@ -309,8 +320,8 @@ describe('publishing a local book', () => {
       await atStep('confirm');
       press('go on');
       await signIn();
-      expect(await screen.findByText('error: Sign in first.')).toBeInTheDocument();
-      expect(screen.queryByRole('dialog')).toBeNull();
+      await findProbeReading('error', SIGN_IN_REFUSAL);
+      expect(queryElement('.dialog')).toBeNull();
       expect(count(http, PUBLISH)).toBe(2);
     });
 
@@ -318,11 +329,11 @@ describe('publishing a local book', () => {
       const { http } = await mount({ [PUBLISH]: twice(SIGN_IN_NEEDED, PUBLISHED), ...SIGNING_IN });
       await atStep('confirm');
       press('go on');
-      await screen.findByLabelText('E-mail address');
+      await findElement('.sign-in__input--email');
       press('cancel publishing');
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
       await signIn();
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(queryElement('.dialog')).toBeNull());
       await flush();
       expect(count(http, PUBLISH)).toBe(1);
     });
@@ -333,27 +344,27 @@ describe('publishing a local book', () => {
       await mount({ [PUBLISH]: UNKNOWN });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
-      expect(screen.getByText('question: An earlier attempt to publish this book to Example Repository (built-in) may have reached it. Is one of these it?')).toBeInTheDocument();
-      expect(screen.getByText('books: c1 (adoptable)')).toBeInTheDocument();
-      expect(screen.getByText('again: None of these: publish again')).toBeInTheDocument();
+      await findProbeReading('step', 'unknown');
+      expect(probeReading('question')).toBe(t('publishUnknown', { repository: FIRST_LABEL }));
+      expect(probeReading('books')).toBe('c1 (adoptable)');
+      expect(probeReading('again')).toBe(t('publishAgain'));
     });
 
     it('no candidate of the earlier attempt: it says none was found', async () => {
       await mount({ [PUBLISH]: unknown({ address: FIRST.address, listed: true, books: [] }) });
       await atStep('confirm');
       press('go on');
-      expect(await screen.findByText('error: No book like it was found there.')).toBeInTheDocument();
-      expect(screen.getByText('books: - (adoptable)')).toBeInTheDocument();
+      await findProbeReading('error', t('publishNoneFound'));
+      expect(probeReading('books')).toBe('- (adoptable)');
     });
 
     it('None of these: publish again publishes to that repository, forced', async () => {
       const { http } = await mount({ [PUBLISH]: twice(UNKNOWN, PUBLISHED) });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('publish again');
-      await screen.findByText('notice: Published to Example Repository');
+      await findProbeReading('notice', PUBLISHED_SAID);
       expect(sent(http, PUBLISH)[1]).toEqual({ repository: FIRST.address, force: true });
     });
 
@@ -361,13 +372,13 @@ describe('publishing a local book', () => {
       const { http } = await mount({ [PUBLISH]: twice(UNKNOWN, PUBLISHED) }, [FIRST, SECOND]);
       await atStep('choose');
       press('choose Other');
-      await screen.findByText('chosen: 1');
+      await findProbeReading('chosen', '1');
       press('go on');
-      await screen.findByText('step: confirm');
+      await findProbeReading('step', 'confirm');
       press('go on');
-      await screen.findByText('again: None of these: publish again to Example Repository (built-in)');
+      await findProbeReading('again', t('publishAgainTo', { repository: FIRST_LABEL }));
       press('publish again');
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
 
       expect(sent(http, PUBLISH)).toEqual([
         { repository: SECOND.address, force: false }, { repository: FIRST.address, force: true },
@@ -378,41 +389,41 @@ describe('publishing a local book', () => {
       const { http } = await mount({ [PUBLISH]: UNKNOWN, [ADOPT]: ok(linked()) });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('adopt c1');
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
       expect(sent(http, ADOPT)).toEqual([{ repository: FIRST.address, book: 'c1' }]);
-      expect(screen.getByText('step: -')).toBeInTheDocument();
+      expect(probeReading('step')).toBe('-');
     });
 
     it('publishing again unanswered says the app is not responding, and the dialog stays', async () => {
       await mount({ [PUBLISH]: twice(UNKNOWN, new Error('down')) });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('publish again');
-      expect(await screen.findByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
-      expect(screen.getByText('step: unknown')).toBeInTheDocument();
+      await findProbeReading('error', NOT_RESPONDING);
+      expect(probeReading('step')).toBe('unknown');
     });
 
     it('a link unanswered says the app is not responding, and the dialog stays', async () => {
       await mount({ [PUBLISH]: UNKNOWN, [ADOPT]: new Error('down') });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('adopt c1');
-      expect(await screen.findByText(`error: ${NOT_RESPONDING}`)).toBeInTheDocument();
-      expect(screen.getByText('step: unknown')).toBeInTheDocument();
+      await findProbeReading('error', NOT_RESPONDING);
+      expect(probeReading('step')).toBe('unknown');
     });
 
     it('a candidate not the same as this book is said, and the dialog stays', async () => {
       await mount({ [PUBLISH]: UNKNOWN, [ADOPT]: refused(RefusalCode.NotTheSame, 'x') });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('adopt c1');
-      expect(await screen.findByText('error: That book is not the same as this one.')).toBeInTheDocument();
-      expect(screen.getByText('step: unknown')).toBeInTheDocument();
+      await findProbeReading('error', t('publishNotTheSame'));
+      expect(probeReading('step')).toBe('unknown');
     });
 
     it('linking that needs a sign-in asks it, then links again', async () => {
@@ -422,22 +433,22 @@ describe('publishing a local book', () => {
 
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('adopt c1');
       await signIn();
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
       expect(count(http, ADOPT)).toBe(2);
     });
 
     it('one to a repository no longer listed leaves only publishing anyway to the one chosen, forced', async () => {
-      const gone = unknown({ address: 'https://gone.example.org', listed: false });
+      const gone = unknown({ address: GONE_ADDRESS, listed: false });
       const { http } = await mount({ [PUBLISH]: twice(gone, PUBLISHED) });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown-unlisted');
-      expect(screen.getByText('question: An earlier attempt to publish this book to https://gone.example.org may have reached it. That repository is no longer in your list.')).toBeInTheDocument();
+      await findProbeReading('step', 'unknown-unlisted');
+      expect(probeReading('question')).toBe(t('publishUnknownUnlisted', { repository: GONE_ADDRESS }));
       press('go on');
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
       expect(sent(http, PUBLISH)[1]).toEqual({ repository: FIRST.address, force: true });
     });
   });
@@ -457,12 +468,12 @@ describe('publishing a local book', () => {
 
     it.each([
       ['asked about an earlier attempt', UNKNOWN, 'unknown'],
-      ['asked to publish anyway', unknown({ address: 'https://gone.example.org', listed: false }), 'unknown-unlisted'],
+      ['asked to publish anyway', unknown({ address: GONE_ADDRESS, listed: false }), 'unknown-unlisted'],
     ])('cancelling while %s sends nothing more, says nothing and releases the transcript', async (_, answer, step) => {
       const { http } = await mount({ [PUBLISH]: answer });
       await atStep('confirm');
       press('go on');
-      await screen.findByText(`step: ${step}`);
+      await findProbeReading('step', step);
       press('cancel publishing');
       await ended();
       expect(count(http, PUBLISH)).toBe(1);
@@ -473,12 +484,12 @@ describe('publishing a local book', () => {
       const { http } = await mount({ [PUBLISH]: () => answer.promise });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('busy: yes');
+      await findProbeReading('busy', 'yes');
       press('cancel publishing');
       await ended();
       await act(async () => answer.resolve(PUBLISHED));
       await flush();
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
       expect(count(http, 'GET /api/books/a')).toBe(1);
     });
 
@@ -490,7 +501,7 @@ describe('publishing a local book', () => {
       await ended();
       await act(async () => looked.resolve(ok({ books: [candidate('c1')] })));
       await flush();
-      expect(screen.getByText('step: -')).toBeInTheDocument();
+      expect(probeReading('step')).toBe('-');
     });
 
     it.each([
@@ -502,12 +513,12 @@ describe('publishing a local book', () => {
       await passDetails();
 
       if (goes) {
-        await screen.findByText('step: confirm');
+        await findProbeReading('step', 'confirm');
         press('go on');
       }
 
-      await screen.findByText('locked: no');
-      expect(screen.getByText('step: -')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      expect(probeReading('step')).toBe('-');
       expect(error).toHaveBeenCalled();
     });
 
@@ -516,10 +527,10 @@ describe('publishing a local book', () => {
       await mount({ [PUBLISH]: UNKNOWN, [ADOPT]: bug });
       await atStep('confirm');
       press('go on');
-      await screen.findByText('step: unknown');
+      await findProbeReading('step', 'unknown');
       press('adopt c1');
-      await screen.findByText('locked: no');
-      expect(screen.getByText('step: -')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      expect(probeReading('step')).toBe('-');
       expect(error).toHaveBeenCalled();
     });
   });
@@ -531,7 +542,7 @@ describe('publishing a local book', () => {
 
       return (
         <div>
-          {here && <PublishProvider><p>publisher here</p></PublishProvider>}
+          {here && <PublishProvider><p className="probe__publisher" /></PublishProvider>}
           <Act name="leave publishing" run={() => setHere(false)} />
           <Act name="start publishing" run={publish} />
         </div>
@@ -558,7 +569,7 @@ describe('publishing a local book', () => {
       const { http } = await mountReview(
         <SyncProvider>
           <DetailsProvider>
-            <Capturing><PublishProvider><p>publisher here</p></PublishProvider></Capturing>
+            <Capturing><PublishProvider><p className="probe__publisher" /></PublishProvider></Capturing>
           </DetailsProvider>
         </SyncProvider>,
         {
@@ -601,7 +612,7 @@ describe('publishing a local book', () => {
 
       await waitFor(() => expect(count(http, 'GET /api/books/a/sync')).toBe(1));
       press('leave publishing');
-      await waitFor(() => expect(screen.queryByText('publisher here')).toBeNull());
+      await waitFor(() => expect(queryElement('.probe__publisher')).toBeNull());
       const listed = count(http, 'GET /api/repositories');
       press('start publishing');
       await flush();

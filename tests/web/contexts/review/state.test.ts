@@ -18,7 +18,7 @@ const openAt = (record?: number | string, state: ReviewState = withList) => (
 
 const opens = (state: ReviewState) => [...state.openParts].sort();
 
-describe('the review state', () => {
+describe('ReviewState', () => {
   describe('the list of books', () => {
     it('the list is the books the server answers', () => {
       expect(withList.books).toEqual(books);

@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import { useRef, useState } from 'preact/hooks';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
@@ -16,7 +14,9 @@ import fakeHttp, { ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
 import tipOf from '../../../../support/tips';
-import { allElements } from '../../../../support/elements';
+import { allElements, getElement } from '../../../../support/elements';
+import { findProbeReading } from '../../../../support/probe-reading';
+import { t } from '../../../../support/words';
 
 const PANE = {
   left: 100, top: 50, width: 800, height: 400,
@@ -55,15 +55,14 @@ const mount = async () => {
     { http: fakeHttp(routes), state: reviewingAppState() },
   );
 
-  await screen.findByText('record: r1');
-  const { container } = result;
+  await findProbeReading('record', 'r1');
 
   return {
     ...result,
-    pane: container.querySelector<HTMLElement>('.scan')!,
-    image: container.querySelector<HTMLImageElement>('.scan__image')!,
-    empty: container.querySelector<HTMLElement>('.scan__empty')!,
-    bar: container.querySelector<HTMLElement>('.scan__bar')!,
+    pane: getElement('.scan'),
+    image: getElement<HTMLImageElement>('.scan__image'),
+    empty: getElement('.scan__empty'),
+    bar: getElement('.scan__bar'),
   };
 };
 
@@ -75,7 +74,7 @@ const loaded = (image: HTMLImageElement, width = 400, height = 200) => {
 
 const FIT = fit({ width: 400, height: 200 }, PANE);
 
-describe('the scan of the selected record', () => {
+describe('<Scan>', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       ...PANE, right: 900, bottom: 450, x: PANE.left, y: PANE.top, toJSON: () => ({}),
@@ -86,14 +85,11 @@ describe('the scan of the selected record', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('shows the first scan of the record, from the open book', async () => {
-    const { image } = await mount();
+  it('shows the first scan of the record, from the open book, in the width the divider gives it, and does not say there is none', async () => {
+    const { image, pane, empty } = await mount();
     expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
     expect(image).not.toHaveAttribute('hidden');
-  });
-
-  it('the scan\'s width is the share the divider gives it', async () => {
-    const { pane } = await mount();
+    expect(empty).toHaveAttribute('hidden');
     expect(pane).toHaveStyle({ width: '50%' });
   });
 
@@ -102,7 +98,7 @@ describe('the scan of the selected record', () => {
     press('select r2');
     expect(image).toHaveAttribute('src', '/scans/a/x.jpg');
     const second = allElements('.scan__page')[1]!;
-    expect(tipOf(second)).toBe('y.jpg (Alt+2, or Ctrl+← / Ctrl+→)');
+    expect(tipOf(second)).toBe(t('scanTitle', { id: 'y.jpg', n: 2 }));
     await user.click(second);
     expect(image).toHaveAttribute('src', '/scans/a/y.jpg');
   });
@@ -111,15 +107,10 @@ describe('the scan of the selected record', () => {
     const { image, empty, bar } = await mount();
     press('select r3');
     expect(empty).not.toHaveAttribute('hidden');
-    expect(empty).toHaveTextContent('No scan for this record');
+    expect(empty.textContent).toBe(t('noScan'));
     expect(image).toHaveAttribute('hidden');
     expect(image.getAttribute('src') ?? '').toBe('');
     expect(bar).toHaveAttribute('hidden');
-  });
-
-  it('a record with a scan does not say there is none', async () => {
-    const { empty } = await mount();
-    expect(empty).toHaveAttribute('hidden');
   });
 
   it('a scan that cannot be loaded is replaced by the same words', async () => {
@@ -171,10 +162,10 @@ describe('the scan of the selected record', () => {
   });
 
   it('the picture is not asked for again when something else of the review changes', async () => {
-    const { image, container } = await mount();
+    const { image } = await mount();
     loaded(image);
     press('select r1');
-    expect(container.querySelector('.scan__image')).toBe(image);
+    expect(getElement('.scan__image')).toBe(image);
     expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
     expect(image.style.transform).toBe(transformOf(FIT));
   });

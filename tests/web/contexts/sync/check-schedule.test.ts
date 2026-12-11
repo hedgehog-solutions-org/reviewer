@@ -25,7 +25,7 @@ const due = (
   moment, now, last, visible: more.visible ?? true, busy: more.busy ?? false,
 });
 
-describe('check-schedule', () => {
+describe('CheckSchedule', () => {
   it('the book is checked every 5 minutes, one named constant', () => {
     expect(CheckSchedule.INTERVAL).toBe(5 * MINUTE);
     expect(CheckSchedule.STALE_ON_RETURN).toBe(MINUTE);

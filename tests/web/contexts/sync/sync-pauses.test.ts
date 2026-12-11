@@ -5,7 +5,7 @@ import { linked } from '../../support/sync-views';
 
 const MINUTE = 60000;
 
-describe('sync-pauses', () => {
+describe('SyncPauses', () => {
   it('“too many requests” is kept for its minutes over later views, counting down', () => {
     let now = 1000000;
     const pauses = new SyncPauses(() => now);

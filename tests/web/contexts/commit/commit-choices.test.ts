@@ -11,6 +11,9 @@ import { linked } from '../../support/sync-views';
 
 const { parts } = new BookDocument(registers());
 
+const TITLE = 'Record r1';
+const NOTE = 'No';
+
 const seen = (view = TWO_EDITS): CommitChoices => {
   const choices = new CommitChoices('a');
   choices.see(view, parts);
@@ -18,7 +21,7 @@ const seen = (view = TWO_EDITS): CommitChoices => {
   return choices;
 };
 
-describe('the choices made in the commit dialog', () => {
+describe('CommitChoices', () => {
   it('the first row is selected when the changes are first shown', () => {
     expect(seen().selected).toBe('head:p1');
   });
@@ -82,7 +85,7 @@ describe('the choices made in the commit dialog', () => {
   });
 
   it('pointing at a rejected record unfolds the rejected records and focuses its card', () => {
-    const choices = seen(linked({ rejected: [{ record: 'r1', title: 'Record r1', note: 'No' }] }));
+    const choices = seen(linked({ rejected: [{ record: 'r1', title: TITLE, note: NOTE }] }));
     choices.reveal({ record: 'r1' });
     expect(choices.rejectedOpen).toBe(true);
     expect(choices.focus).toMatchObject({ target: CommitFocus.Card, key: 'rejected:r1' });

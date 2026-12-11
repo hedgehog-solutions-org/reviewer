@@ -5,6 +5,7 @@ import type { Part } from '@typings/book';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import DescriptionLines from '@pages/review/models/description-lines';
+import { t } from '../../../support/words';
 
 const part = (id: string, title: string): Part => ({
   id, title, status: PartStatus.Draft, fields: [{ key: 'child', label: { uk: 'Дитина', en: 'Child' } }], records: [],
@@ -12,6 +13,7 @@ const part = (id: string, title: string): Part => ({
 
 const PARTS: readonly Part[] = [part('deaths', 'Смерті'), part('births', 'Народження')];
 const en = new Translator();
+const uk = new Translator(Language.Ukrainian);
 
 describe('DescriptionLines', () => {
   it('the keys of the header that differ, labelled as the details form labels them', () => {
@@ -23,9 +25,9 @@ describe('DescriptionLines', () => {
     );
 
     expect(lines.rows.map((row) => [row.label, row.before, row.after])).toEqual([
-      ['Title', 'Книга', 'Метрична книга'],
-      ['Authors', 'Олена', 'Олена, Марія'],
-      ['To (year)', '1946', '—'],
+      [t('detailsLabelTitle'), 'Книга', 'Метрична книга'],
+      [t('detailsSectionAuthors'), 'Олена', 'Олена, Марія'],
+      [t('detailsLabelYearTo'), '1946', '—'],
     ]);
 
     expect(lines.words).toEqual([]);
@@ -52,13 +54,13 @@ describe('DescriptionLines', () => {
     );
 
     expect(lines.rows.map((row) => [row.label, row.before, row.after])).toEqual([
-      ['Народження · Title', 'Народженя', 'Народження'],
-      ['Народження · Place', '—', 'Домоткань'],
+      [`Народження · ${t('detailsLabelTitle')}`, 'Народженя', 'Народження'],
+      [`Народження · ${t('detailsLabelPlace')}`, '—', 'Домоткань'],
     ]);
 
     expect(lines.words).toEqual([
-      'Part “Смерті” added',
-      'Part “Шлюби” dropped',
+      t('descriptionPartAdded', { part: 'Смерті' }),
+      t('descriptionPartDropped', { part: 'Шлюби' }),
     ]);
   });
 
@@ -67,11 +69,11 @@ describe('DescriptionLines', () => {
       { partOrder: ['births', 'deaths'] },
       { partOrder: ['deaths', 'births'] },
       PARTS,
-      new Translator(Language.Ukrainian),
+      uk,
     );
 
     expect(lines.rows).toEqual([]);
-    expect(lines.words).toEqual(['Частини в іншому порядку: Смерті, Народження']);
+    expect(lines.words).toEqual([uk.t('descriptionPartsOrder', { parts: 'Смерті, Народження' })]);
   });
 
   it('a part’s fields are said by their labels; a value this version does not know, as text', () => {
@@ -107,7 +109,7 @@ describe('DescriptionLines', () => {
       en,
     );
 
-    expect(lines.words).toEqual(['Part “baptisms” added']);
+    expect(lines.words).toEqual([t('descriptionPartAdded', { part: 'baptisms' })]);
   });
 
   it('a header with nothing that differs says nothing', () => {

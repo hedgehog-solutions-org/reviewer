@@ -1,5 +1,5 @@
 import {
-  act, fireEvent, render, screen, waitFor,
+  act, fireEvent, render, waitFor,
 } from '@testing-library/preact';
 import { useEffect, useState } from 'preact/hooks';
 import {
@@ -16,13 +16,16 @@ import {
   TWO_EDITS, conflict, edited, statusChange, withChanges,
 } from '../../support/commit-views';
 import deferred from '../../support/deferred';
+import { findElement, queryElement } from '../../support/elements';
 import FakeHandle from '../../support/fake-handle';
 import { type Call, type Route, ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
 import { registers } from '../../support/registers';
+import { findProbeReading, probeReading } from '../../support/probe-reading';
 import { press } from '../../support/review-probe';
 import { linked } from '../../support/sync-views';
 import flush from '../../support/flush';
+import { t } from '../../support/words';
 
 const SYNC = 'GET /api/books/a/sync';
 const CHECK = 'POST /api/books/a/sync/check';
@@ -32,7 +35,11 @@ const RESOLVE = 'POST /api/books/a/sync/resolve';
 const SEND_AGAIN = 'POST /api/books/a/sync/send-again';
 const REMOVE = 'POST /api/books/a/sync/remove';
 const BOOK = 'GET /api/books/a';
-const NOT_RESPONDING = 'Reviewer is not responding';
+const REFUSAL = 'not this one';
+const REFUSAL_SAID = 'Not this one.';
+const NOT_RESPONDING_SAID = `${t('notRespondingShort')}.`;
+const R1_REFUSED = `edit:r1=${REFUSAL_SAID}`;
+const R1_NOT_RESPONDING = `edit:r1=${NOT_RESPONDING_SAID}`;
 
 const refused = (code: string, error: string): RawAnswer => ({
   status: 422, payload: { code, error },
@@ -161,11 +168,13 @@ const mount = (routes: Readonly<Record<string, Route>> = {}, handle?: FakeHandle
   })
 );
 
+const viewed = () => waitFor(() => expect(probeReading('view')).not.toBe('-'));
+
 const opened = async (routes: Readonly<Record<string, Route>> = {}, handle?: FakeHandle) => {
   const mounted = await mount(routes, handle);
-  await screen.findByText(/^view: \d/);
+  await viewed();
   press('open commit');
-  await screen.findByText('loaded: yes');
+  await findProbeReading('loaded', 'yes');
 
   return mounted;
 };
@@ -178,7 +187,7 @@ const asked = (http: Calls, call: string) => (
 
 const bodies = (http: Calls, call: string) => asked(http, call).map((each) => each.body);
 
-describe('the commit context', () => {
+describe('<CommitProvider>', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
@@ -186,19 +195,19 @@ describe('the commit context', () => {
   describe('opening', () => {
     it('Push pressed opens the dialog once signed in', async () => {
       await mount();
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('ask push');
-      expect(await screen.findByText('commit: open')).toBeInTheDocument();
+      await findProbeReading('commit', 'open');
     });
 
     it('Push pressed signs in first, and opens nothing when the sign-in is turned down', async () => {
       const signedOut = ok(linked({ signedIn: false, changes: TWO_EDITS.changes }));
       await mount({ [SYNC]: signedOut, [CHECK]: signedOut });
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('ask push');
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+      fireEvent.click(await findElement('.sign-in__cancel'));
       await flush();
-      expect(screen.getByText('commit: closed')).toBeInTheDocument();
+      expect(probeReading('commit')).toBe('closed');
     });
 
     it('opening reads the local changes afresh and says it is loading until they come', async () => {
@@ -213,14 +222,14 @@ describe('the commit context', () => {
         },
       });
 
-      await screen.findByText('view: 2 changes');
+      await findProbeReading('view', '2 changes');
       press('open commit');
-      expect(await screen.findByText('commit: open')).toBeInTheDocument();
-      expect(screen.getByText('loaded: no')).toBeInTheDocument();
-      expect(screen.getByText('push: 2 (disabled)')).toBeInTheDocument();
+      await findProbeReading('commit', 'open');
+      expect(probeReading('loaded')).toBe('no');
+      expect(probeReading('push')).toBe('2 (disabled)');
       await act(async () => late.resolve(ok(withChanges([edited('r1')]))));
-      expect(await screen.findByText('loaded: yes')).toBeInTheDocument();
-      expect(screen.getByText('rows: head:p1, record:r1')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('rows')).toBe('head:p1, record:r1');
       expect(asked(http, SYNC)).toHaveLength(2);
     });
 
@@ -235,52 +244,52 @@ describe('the commit context', () => {
         },
       });
 
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open commit');
-      expect(await screen.findByText('loaded: yes')).toBeInTheDocument();
-      expect(screen.getByText('rows: head:p1, record:r1, record:r2')).toBeInTheDocument();
-      expect(screen.getByText('push: 2')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('rows')).toBe('head:p1, record:r1, record:r2');
+      expect(probeReading('push')).toBe('2');
     });
 
     it('the list takes the focus when the dialog opens', async () => {
       await opened();
-      expect(screen.getByText('focus: home')).toBeInTheDocument();
+      expect(probeReading('focus')).toBe('home');
     });
 
     it('a value typed that cannot be saved keeps the dialog closed and says why', async () => {
       const handle = new FakeHandle(0, 'fields.father', 'Petro', 'Pavlo');
-      await mount({ 'PUT /api/books/a': refused('bad', 'Not allowed') }, handle);
-      await screen.findByText(/^view: \d/);
+      await mount({ 'PUT /api/books/a': refused('bad', REFUSAL) }, handle);
+      await viewed();
       press('open commit');
-      expect(await screen.findByText('notice: Not saved: Not allowed. (error)')).toBeInTheDocument();
-      expect(screen.getByText('commit: closed')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSaved', { reason: REFUSAL_SAID })} (error)`);
+      expect(probeReading('commit')).toBe('closed');
     });
 
     it('a chip opens the dialog at its change', async () => {
       await mount();
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open at r2');
-      expect(await screen.findByText('selected: record:r2')).toBeInTheDocument();
+      await findProbeReading('selected', 'record:r2');
     });
 
     it('a chip of a part opens the dialog at its status', async () => {
       await mount({ [SYNC]: ok(withChanges([edited('r1'), statusChange('p1')])) });
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open at p1');
-      expect(await screen.findByText('selected: part:p1')).toBeInTheDocument();
+      await findProbeReading('selected', 'part:p1');
     });
 
     it('the opener on its own opens the dialog at a change', async () => {
       await mount();
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open alone at r2');
-      expect(await screen.findByText('selected: record:r2')).toBeInTheDocument();
+      await findProbeReading('selected', 'record:r2');
     });
 
     it('with no commit dialog on the page the opener opens nothing and throws nothing', () => {
       render(<OpenerAlone />);
-      expect(() => fireEvent.click(screen.getByRole('button', { name: 'open alone at r2' }))).not.toThrow();
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(() => press('open alone at r2')).not.toThrow();
+      expect(queryElement('.dialog')).toBeNull();
     });
 
     it('the changes read for a dialog closed meanwhile are dropped', async () => {
@@ -295,21 +304,21 @@ describe('the commit context', () => {
         },
       });
 
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open commit');
-      await screen.findByText('commit: open');
+      await findProbeReading('commit', 'open');
       press('close commit');
       await act(async () => late.resolve(ok(withChanges([edited('r1')]))));
       await flush();
-      expect(screen.getByText('commit: closed')).toBeInTheDocument();
-      expect(screen.getByText('view: 2 changes')).toBeInTheDocument();
+      expect(probeReading('commit')).toBe('closed');
+      expect(probeReading('view')).toBe('2 changes');
     });
 
     it('opening another book closes the dialog', async () => {
       await opened({ 'GET /api/books/b/sync': ok(linked()) });
       press('open b');
-      await screen.findByText('book: b at 1');
-      expect(await screen.findByText('commit: closed')).toBeInTheDocument();
+      await findProbeReading('book', 'b at 1');
+      await findProbeReading('commit', 'closed');
     });
 
     it('a new view while the dialog is open keeps what was ticked and the row selected', async () => {
@@ -326,9 +335,9 @@ describe('the commit context', () => {
       press('tick row r1');
       press('select row r2');
       press('recheck');
-      await screen.findByText('rows: head:p1, record:r1, record:r2, head:p2, record:r3');
-      expect(screen.getByText('ticked: record:r2, record:r3')).toBeInTheDocument();
-      expect(screen.getByText('selected: record:r2')).toBeInTheDocument();
+      await findProbeReading('rows', 'head:p1, record:r1, record:r2, head:p2, record:r3');
+      expect(probeReading('ticked')).toBe('record:r2, record:r3');
+      expect(probeReading('selected')).toBe('record:r2');
     });
   });
 
@@ -337,7 +346,7 @@ describe('the commit context', () => {
       const { http } = await opened({ [PUSH]: ok(TWO_EDITS) });
       press('tick row r1');
       press('push ticked');
-      expect(await screen.findByText('commit: closed')).toBeInTheDocument();
+      await findProbeReading('commit', 'closed');
       await waitFor(() => expect(bodies(http, PUSH)).toEqual([{ only: ['record:r2'] }]));
     });
 
@@ -346,7 +355,7 @@ describe('the commit context', () => {
       press('tick part p1');
       press('push ticked');
       await flush();
-      expect(screen.getByText('commit: open')).toBeInTheDocument();
+      expect(probeReading('commit')).toBe('open');
       expect(asked(http, PUSH)).toHaveLength(0);
     });
   });
@@ -356,10 +365,10 @@ describe('the commit context', () => {
       const { http } = await opened({ [UNDO]: ok(withChanges([edited('r2')])) });
       press('select row r2');
       press('undo r1');
-      await screen.findByText('rows: head:p1, record:r2');
+      await findProbeReading('rows', 'head:p1, record:r2');
       expect(bodies(http, UNDO)).toEqual([{ record: 'r1' }]);
       await waitFor(() => expect(asked(http, BOOK)).toHaveLength(2));
-      expect(screen.getByText('record: r1')).toBeInTheDocument();
+      expect(probeReading('record')).toBe('r1');
     });
 
     it('undo saves the values typed first', async () => {
@@ -379,28 +388,28 @@ describe('the commit context', () => {
       const late = deferred<RawAnswer>();
       await opened({ [UNDO]: () => late.promise });
       press('undo r1');
-      expect(await screen.findByText('locked: yes')).toBeInTheDocument();
-      expect(screen.getByText('busy: yes')).toBeInTheDocument();
-      expect(screen.getByText('focus: home')).toBeInTheDocument();
+      await findProbeReading('locked', 'yes');
+      expect(probeReading('busy')).toBe('yes');
+      expect(probeReading('focus')).toBe('home');
       await act(async () => late.resolve(ok(TWO_EDITS)));
-      expect(await screen.findByText('locked: no')).toBeInTheDocument();
-      expect(await screen.findByText('busy: no')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      await findProbeReading('busy', 'no');
     });
 
     it('an undo refused says why on its card and reads the changes again', async () => {
-      const { http } = await opened({ [UNDO]: refused('bad', 'not this one') });
+      const { http } = await opened({ [UNDO]: refused('bad', REFUSAL) });
       press('undo r1');
-      expect(await screen.findByText('errors: edit:r1=Not this one.')).toBeInTheDocument();
+      await findProbeReading('errors', R1_REFUSED);
       await waitFor(() => expect(asked(http, SYNC).length).toBeGreaterThanOrEqual(3));
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an undo while the server does not answer says so on its card and releases the transcript', async () => {
       await opened({ [UNDO]: new Error('down') });
       press('undo r1');
-      expect(await screen.findByText(`errors: edit:r1=${NOT_RESPONDING}.`)).toBeInTheDocument();
-      expect(await screen.findByText('busy: no')).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('errors', R1_NOT_RESPONDING);
+      await findProbeReading('busy', 'no');
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('a bug during an undo releases the transcript and is reported', async () => {
@@ -414,86 +423,86 @@ describe('the commit context', () => {
 
       press('undo r1');
       await waitFor(() => expect(spy).toHaveBeenCalled());
-      expect(await screen.findByText('busy: no')).toBeInTheDocument();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('busy', 'no');
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an undo refused keeps its refusal once the card is drawn again', async () => {
-      await opened({ [UNDO]: refused('bad', 'not this one') });
+      await opened({ [UNDO]: refused('bad', REFUSAL) });
       press('undo r1');
-      await screen.findByText('errors: edit:r1=Not this one.');
+      await findProbeReading('errors', R1_REFUSED);
       press('select row r2');
-      expect(screen.getByText('errors: edit:r1=Not this one.')).toBeInTheDocument();
+      expect(probeReading('errors')).toBe(R1_REFUSED);
     });
 
     const refusedAfterClosing = async (routes: Readonly<Record<string, Route>> = {}) => {
       const late = deferred<RawAnswer>();
       const mounted = await opened({ [UNDO]: () => late.promise, ...routes });
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('close commit');
-      await act(async () => late.resolve(refused('bad', 'not this one')));
-      await screen.findByText('locked: no');
+      await act(async () => late.resolve(refused('bad', REFUSAL)));
+      await findProbeReading('locked', 'no');
 
       return mounted;
     };
 
     it('an undo refused after the dialog was closed is said at once', async () => {
       const { http } = await refusedAfterClosing();
-      expect(screen.getByText('notice: Not this one. (error)')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe(`${REFUSAL_SAID} (error)`);
       expect(asked(http, UNDO)).toHaveLength(1);
     });
 
     it('an undo refused after the dialog was closed is on its card when it is opened again', async () => {
       await refusedAfterClosing();
       press('open commit');
-      await screen.findByText('loaded: yes');
-      expect(screen.getByText('errors: edit:r1=Not this one.')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('errors')).toBe(R1_REFUSED);
       press('close commit');
       press('open commit');
-      await screen.findByText('loaded: yes');
-      expect(screen.getByText('errors: -')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('errors')).toBe('-');
     });
 
     it('a refusal answered after the dialog was reopened shows on its card', async () => {
       const late = deferred<RawAnswer>();
       await opened({ [UNDO]: () => late.promise });
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('close commit');
-      await screen.findByText('commit: closed');
+      await findProbeReading('commit', 'closed');
       press('open commit');
-      await screen.findByText('loaded: yes');
-      await act(async () => late.resolve(refused('bad', 'not this one')));
-      await screen.findByText('locked: no');
-      expect(screen.getByText('errors: edit:r1=Not this one.')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      await act(async () => late.resolve(refused('bad', REFUSAL)));
+      await findProbeReading('locked', 'no');
+      expect(probeReading('errors')).toBe(R1_REFUSED);
       press('close commit');
       press('open commit');
-      await screen.findByText('loaded: yes');
-      expect(screen.getByText('errors: -')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('errors')).toBe('-');
     });
 
     it('an undo unanswered after the dialog was closed is said at once and kept for its card', async () => {
       const late = deferred<RawAnswer>();
       await opened({ [UNDO]: () => late.promise });
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('close commit');
       await act(async () => late.resolve(ok('not a view')));
-      await screen.findByText('locked: no');
-      expect(screen.getByText(/^notice: Reviewer is not responding/)).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      expect(probeReading('notice')).toBe(`${NOT_RESPONDING_SAID} (error)`);
       press('open commit');
-      await screen.findByText('loaded: yes');
-      expect(screen.getByText(/^errors: edit:r1=Reviewer is not responding/)).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('errors')).toBe(R1_NOT_RESPONDING);
     });
 
     it('an undo refused after the dialog was closed is not shown for another book', async () => {
       await refusedAfterClosing({ 'GET /api/books/b/sync': ok(TWO_EDITS) });
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       press('open commit');
-      await screen.findByText('loaded: yes');
-      expect(screen.getByText('errors: -')).toBeInTheDocument();
+      await findProbeReading('loaded', 'yes');
+      expect(probeReading('errors')).toBe('-');
     });
 
     it('an undo under way when the page is left releases the transcript', async () => {
@@ -509,15 +518,15 @@ describe('the commit context', () => {
         },
       });
 
-      await screen.findByText(/^view: \d/);
+      await viewed();
       press('open commit');
-      await screen.findByText('loaded: yes');
+      await findProbeReading('loaded', 'yes');
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('leave');
       await act(async () => late.resolve(ok(TWO_EDITS)));
       await flush();
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an undo answered after another book was opened applies nothing to it', async () => {
@@ -528,12 +537,12 @@ describe('the commit context', () => {
       });
 
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       await act(async () => late.resolve(ok(withChanges([edited('r2')]))));
-      await waitFor(() => expect(screen.getByText('locked: no')).toBeInTheDocument());
-      expect(screen.getByText('book: b at 1')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
+      expect(probeReading('book')).toBe('b at 1');
       expect(asked(http, BOOK)).toHaveLength(1);
     });
 
@@ -542,9 +551,9 @@ describe('the commit context', () => {
       const { http } = await opened({ [UNDO]: () => late.promise });
       press('undo r1');
       press('undo r2');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       await act(async () => late.resolve(ok(TWO_EDITS)));
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
       expect(bodies(http, UNDO)).toEqual([{ record: 'r1' }]);
     });
   });
@@ -568,8 +577,8 @@ describe('the commit context', () => {
     it('Send again asks first on the card, then sends it again', async () => {
       const { http } = await opened({ [SYNC]: ok(SUGGESTION), [SEND_AGAIN]: ok(SUGGESTION) });
       press('ask send again');
-      expect(await screen.findByText('asking: edit:r1')).toBeInTheDocument();
-      expect(screen.getByText('focus: action edit:r1 confirm-send-again')).toBeInTheDocument();
+      await findProbeReading('asking', 'edit:r1');
+      expect(probeReading('focus')).toBe('action edit:r1 confirm-send-again');
       press('send again');
       await waitFor(() => expect(bodies(http, SEND_AGAIN)).toEqual([{ record: 'r1' }]));
     });
@@ -578,8 +587,8 @@ describe('the commit context', () => {
       const { http } = await opened({ [SYNC]: ok(SUGGESTION) });
       press('ask send again');
       press('cancel send again');
-      expect(await screen.findByText('asking: -')).toBeInTheDocument();
-      expect(screen.getByText('focus: action edit:r1 send-again')).toBeInTheDocument();
+      await findProbeReading('asking', '-');
+      expect(probeReading('focus')).toBe('action edit:r1 send-again');
       expect(asked(http, SEND_AGAIN)).toHaveLength(0);
     });
 
@@ -595,8 +604,8 @@ describe('the commit context', () => {
     it('Remove asks first on the card, then takes the record out', async () => {
       const { http } = await opened({ [SYNC]: ok(REJECTED), [REMOVE]: ok(linked()) });
       press('ask remove');
-      expect(await screen.findByText('asking: rejected:r1')).toBeInTheDocument();
-      expect(screen.getByText('focus: action rejected:r1 confirm-remove')).toBeInTheDocument();
+      await findProbeReading('asking', 'rejected:r1');
+      expect(probeReading('focus')).toBe('action rejected:r1 confirm-remove');
       press('remove');
       await waitFor(() => expect(bodies(http, REMOVE)).toEqual([{ record: 'r1' }]));
     });
@@ -605,7 +614,7 @@ describe('the commit context', () => {
       await opened({ [SYNC]: ok(REJECTED) });
       press('ask remove');
       press('cancel remove');
-      expect(await screen.findByText('focus: action rejected:r1 remove')).toBeInTheDocument();
+      await findProbeReading('focus', 'action rejected:r1 remove');
     });
   });
 
@@ -613,36 +622,36 @@ describe('the commit context', () => {
     it('showing a change closes the dialog and shows its record in the transcript', async () => {
       await opened();
       press('show r2');
-      expect(await screen.findByText('commit: closed')).toBeInTheDocument();
-      expect(screen.getByText('record: r2')).toBeInTheDocument();
-      expect(screen.getByText(/^revealed: 1#/)).toBeInTheDocument();
-      expect(screen.getByText('in book: 1 - show')).toBeInTheDocument();
+      await findProbeReading('commit', 'closed');
+      expect(probeReading('record')).toBe('r2');
+      expect(probeReading('revealed')).toMatch(/^1#/);
+      expect(probeReading('in book')).toBe('1 - show');
     });
 
     it('showing a status closes the dialog and opens its part', async () => {
       await opened({ [SYNC]: ok(withChanges([edited('r1'), statusChange('p2')])) });
       press('show p2 status');
-      expect(await screen.findByText('commit: closed')).toBeInTheDocument();
-      expect(screen.getByText(/^open: .*p2/)).toBeInTheDocument();
-      expect(screen.getByText('in book: - p2 show')).toBeInTheDocument();
+      await findProbeReading('commit', 'closed');
+      expect(probeReading('open')).toMatch(/p2/);
+      expect(probeReading('in book')).toBe('- p2 show');
     });
 
     it('editing a rejected record shows it and asks for its first value', async () => {
       await opened({ [SYNC]: ok(REJECTED) });
       press('edit rejected');
-      expect(await screen.findByText('in book: 0 - edit')).toBeInTheDocument();
-      expect(screen.getByText('commit: closed')).toBeInTheDocument();
+      await findProbeReading('in book', '0 - edit');
+      expect(probeReading('commit')).toBe('closed');
     });
 
     it('nothing is shown in the transcript while it is held', async () => {
       const late = deferred<RawAnswer>();
       await opened({ [UNDO]: () => late.promise });
       press('undo r1');
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('show r2');
-      expect(screen.getByText('commit: open')).toBeInTheDocument();
+      expect(probeReading('commit')).toBe('open');
       await act(async () => late.resolve(ok(TWO_EDITS)));
-      await screen.findByText('locked: no');
+      await findProbeReading('locked', 'no');
     });
   });
 
@@ -650,18 +659,18 @@ describe('the commit context', () => {
     it('Edit details opens the details form over the dialog', async () => {
       await opened();
       press('edit details');
-      expect(await screen.findByText('details: open')).toBeInTheDocument();
-      expect(screen.getByText('commit: open')).toBeInTheDocument();
-      expect(screen.getByText('busy: yes')).toBeInTheDocument();
+      await findProbeReading('details', 'open');
+      expect(probeReading('commit')).toBe('open');
+      expect(probeReading('busy')).toBe('yes');
     });
   });
 
   describe('the rejected records', () => {
     it('the rejected records are folded until unfolded', async () => {
       await opened({ [SYNC]: ok(REJECTED) });
-      expect(screen.getByText('rejected open: no')).toBeInTheDocument();
+      expect(probeReading('rejected open')).toBe('no');
       press('fold rejected');
-      expect(await screen.findByText('rejected open: yes')).toBeInTheDocument();
+      await findProbeReading('rejected open', 'yes');
     });
   });
 });

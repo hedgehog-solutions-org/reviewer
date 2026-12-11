@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/preact';
+import { waitFor } from '@testing-library/preact';
 import { useEffect, useState } from 'preact/hooks';
 import {
   afterEach, describe, expect, it, vi,
@@ -11,7 +11,7 @@ import {
 import { useEditing } from '@contexts/editing';
 import { SyncProvider } from '@contexts/sync';
 import {
-  DetailsOutcome, DetailsProvider, DetailsPurpose, fieldSlot, partSlot, useDetails,
+  DetailsOutcome, DetailsProvider, DetailsPurpose, authorSlot, fieldSlot, partSlot, useDetails,
 } from '@contexts/details';
 import { payload } from '../../support/books';
 import { details, onDisk } from '../../support/book-details';
@@ -19,14 +19,25 @@ import deferred from '../../support/deferred';
 import FakeHandle from '../../support/fake-handle';
 import { type Route, ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
+import { findProbeReading, probeReading } from '../../support/probe-reading';
 import { registers } from '../../support/registers';
 import { press } from '../../support/review-probe';
 import { LOCAL } from '../../support/sync-views';
 import flush from '../../support/flush';
+import { t } from '../../support/words';
 
 const READ = 'GET /api/books/a/details';
 const SAVE = 'PUT /api/books/a/details';
 const BOOK = 'GET /api/books/a';
+const TITLE = details().header.title;
+const NEW_TITLE = 'Нова';
+const DISK_TITLE = 'Інша';
+const NEW_PART_TITLE = 'Хрещення';
+const UNREADABLE = 'no such book';
+const BOOK_PROBLEM = 'record r9: name missing';
+const DISK_FULL = 'disk full';
+const REFUSAL = 'Not allowed';
+const REFUSAL_SAID = 'Not allowed.';
 const results: { outcome: string } = { outcome: '-' };
 
 const Act = ({ name, run }: { name: string; run: () => unknown }) => (
@@ -75,13 +86,13 @@ const DetailsProbe = ({ handle }: { handle?: FakeHandle | undefined }) => {
       <Act name="open" run={() => opening(DetailsPurpose.Edit)} />
       <Act name="open publishing" run={() => opening(DetailsPurpose.Publishing)} />
       <Act name="edit" run={() => flow.edit()} />
-      <Act name="title Нова" run={() => flow.setField(DetailsField.Title, 'Нова')} />
+      <Act name="title Нова" run={() => flow.setField(DetailsField.Title, NEW_TITLE)} />
       <Act name="title empty" run={() => flow.setField(DetailsField.Title, '')} />
       <Act name="place empty" run={() => flow.setField(DetailsField.Place, '')} />
       <Act name="year from abc" run={() => flow.setField(DetailsField.YearFrom, 'abc')} />
       <Act name="file 165" run={() => flow.setField(DetailsField.File, '165')} />
       <Act name="first author nameless" run={() => flow.setAuthor(0, AuthorKey.Name, '')} />
-      <Act name="births title" run={() => flow.setPart('births', PartDetail.Title, 'Хрещення')} />
+      <Act name="births title" run={() => flow.setPart('births', PartDetail.Title, NEW_PART_TITLE)} />
       <Act name="remove first author" run={() => flow.removeAuthor(0)} />
       <Act name="save" run={() => flow.save()} />
       <Act name="reload" run={() => flow.reload()} />
@@ -125,92 +136,86 @@ const sent = (http: { calls: readonly { method: string; path: string; body: unkn
   http.calls.filter((call) => `${call.method} ${call.path}` === SAVE).map((call) => call.body)
 );
 
+const NOT_RESPONDING = t('notResponding');
+
 const refused = (status: number, more: object): RawAnswer => ({ status, payload: more });
 
 const opened = async (routes: Readonly<Record<string, Route>> = {}, name = 'open') => {
   const mounted = await mount(routes);
   press(name);
-  await screen.findByText('form: open');
+  await findProbeReading('form', 'open');
 
   return mounted;
 };
 
-const problemsShown = () => JSON.parse(
-  screen.getByText(/^problems: /).textContent?.slice('problems: '.length) ?? '{}',
-) as Record<string, string[]>;
+const problemsShown = () => JSON.parse(probeReading('problems') ?? '{}') as Record<string, string[]>;
 
-const notesShown = () => JSON.parse(
-  screen.getByText(/^notes: /).textContent?.slice('notes: '.length) ?? '{}',
-) as Record<string, string>;
+const notesShown = () => JSON.parse(probeReading('notes') ?? '{}') as Record<string, string>;
 
-describe('the book-details context', () => {
+describe('<DetailsProvider>', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     results.outcome = '-';
   });
 
   describe('opening the form', () => {
-    it('shows the book\'s details as the server reads them', async () => {
-      const { http } = await opened();
-      expect(asked(http)).toContain(READ);
-      expect(screen.getByText('title: Тестова книга')).toBeInTheDocument();
-    });
-
     it('says Loading while the details are being read', async () => {
       const late = deferred<RawAnswer>();
       await mount({ [READ]: () => late.promise });
       press('open');
-      expect(await screen.findByText('form: loading')).toBeInTheDocument();
+      await findProbeReading('form', 'loading');
       late.resolve(ok(details()));
-      expect(await screen.findByText('form: open')).toBeInTheDocument();
+      await findProbeReading('form', 'open');
     });
 
-    it('puts the focus on the title once the details are read', async () => {
-      await opened();
-      expect(screen.getByText('focus: title')).toBeInTheDocument();
+    it('shows the book\'s details as the server reads them, with the focus on the title', async () => {
+      const { http } = await opened();
+      expect(asked(http)).toContain(READ);
+      expect(probeReading('title')).toBe(TITLE);
+      expect(probeReading('focus')).toBe('title');
     });
 
     it('says why the details could not be read', async () => {
-      await opened({ [READ]: refused(404, { error: 'no such book' }) });
-      expect(screen.getByText('message: The book’s details could not be read: no such book')).toBeInTheDocument();
+      await opened({ [READ]: refused(404, { error: UNREADABLE }) });
+      expect(probeReading('message')).toBe(t('detailsCannotRead', { reason: UNREADABLE }));
     });
 
     it('says the app is not responding when the details are not answered', async () => {
       await opened({ [READ]: new Error('down') });
-      expect(screen.getByText(/^message: Reviewer is not responding/)).toBeInTheDocument();
+      expect(probeReading('message')).toBe(NOT_RESPONDING);
     });
 
     it('says, as a notice, what the validator finds in the book already', async () => {
-      await opened({ [READ]: ok(details({ problems: ['record r9: name missing'] })) });
-      expect(screen.getByText('message: The validator finds these in the book already; they do not stop a save: record r9: name missing (notice)')).toBeInTheDocument();
+      await opened({ [READ]: ok(details({ problems: [BOOK_PROBLEM] })) });
+      expect(probeReading('message')).toBe(`${t('detailsBookProblems', { problems: BOOK_PROBLEM })} (notice)`);
     });
 
     it('is opened once: a second opening while it is open is cancelled at once', async () => {
       await opened();
       press('open');
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Cancelled));
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      expect(probeReading('form')).toBe('open');
     });
 
     it('a form opened right after one closed keeps its session', async () => {
       await opened();
       press('cancel and open again');
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Cancelled));
-      await screen.findByText('form: open');
+      await findProbeReading('form', 'open');
       press('title Нова');
-      expect(await screen.findByText('title: Нова')).toBeInTheDocument();
+      await findProbeReading('title', NEW_TITLE);
     });
 
     it('drops details read for a form already closed', async () => {
       const late = deferred<RawAnswer>();
       await mount({ [READ]: () => late.promise });
       press('open');
-      await screen.findByText('form: loading');
+      await findProbeReading('form', 'loading');
       press('cancel');
-      await screen.findByText('form: closed');
+      await findProbeReading('form', 'closed');
       late.resolve(ok(details()));
       await flush();
-      expect(screen.getByText('form: closed')).toBeInTheDocument();
+      expect(probeReading('form')).toBe('closed');
     });
   });
 
@@ -218,7 +223,10 @@ describe('the book-details context', () => {
     it('says a problem beside its field once that field is typed into', async () => {
       await opened();
       press('title empty');
-      expect(await screen.findByText('problems: {"field:title":["Required"]}')).toBeInTheDocument();
+
+      await waitFor(() => expect(problemsShown()).toEqual({
+        [fieldSlot(DetailsField.Title)]: [t('detailsRequired')],
+      }));
     });
 
     it('says no problem of a field not typed into until Save is pressed', async () => {
@@ -226,15 +234,15 @@ describe('the book-details context', () => {
       press('title Нова');
       expect(problemsShown()).toEqual({});
       press('save');
-      await waitFor(() => expect(problemsShown()).toEqual({ [fieldSlot(DetailsField.Place)]: ['Required'] }));
+      await waitFor(() => expect(problemsShown()).toEqual({ [fieldSlot(DetailsField.Place)]: [t('detailsRequired')] }));
     });
 
     it('sends nothing while the form knows of a problem, and says what to correct', async () => {
       const { http } = await opened();
       press('place empty');
       press('save');
-      expect(await screen.findByText('message: Not saved: correct what is marked.')).toBeInTheDocument();
-      expect(screen.getByText('focus: problem')).toBeInTheDocument();
+      await findProbeReading('message', t('detailsFix'));
+      expect(probeReading('focus')).toBe('problem');
       expect(sent(http)).toEqual([]);
     });
 
@@ -242,7 +250,7 @@ describe('the book-details context', () => {
       const { http } = await opened();
       press('year from abc');
       press('save');
-      await waitFor(() => expect(problemsShown()[fieldSlot(DetailsField.YearFrom)]).toEqual(['A year, as a whole number']));
+      await waitFor(() => expect(problemsShown()[fieldSlot(DetailsField.YearFrom)]).toEqual([t('detailsWholeYear')]));
       expect(sent(http)).toEqual([]);
     });
   });
@@ -255,7 +263,7 @@ describe('the book-details context', () => {
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Saved));
       const [body] = sent(http) as DetailsChange[];
       expect(body?.version).toBe('v1');
-      expect(body?.header.title).toBe('Нова');
+      expect(body?.header.title).toBe(NEW_TITLE);
     });
 
     it('the book is read again after a save', async () => {
@@ -298,11 +306,11 @@ describe('the book-details context', () => {
       await opened({ [SAVE]: () => late.promise });
       press('title Нова');
       press('save');
-      expect(await screen.findByText('saving: yes')).toBeInTheDocument();
+      await findProbeReading('saving', 'yes');
       press('title empty');
       press('cancel');
-      expect(screen.getByText('title: Нова')).toBeInTheDocument();
-      expect(screen.getByText('asking: no')).toBeInTheDocument();
+      expect(probeReading('title')).toBe(NEW_TITLE);
+      expect(probeReading('asking')).toBe('no');
       late.resolve(ok({ version: 'v2' }));
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Saved));
     });
@@ -311,9 +319,9 @@ describe('the book-details context', () => {
       await opened({ [SAVE]: new Error('down') });
       press('title Нова');
       press('save');
-      expect(await screen.findByText(/^message: Reviewer is not responding/)).toBeInTheDocument();
-      expect(screen.getByText('saving: no')).toBeInTheDocument();
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      await findProbeReading('message', NOT_RESPONDING);
+      expect(probeReading('saving')).toBe('no');
+      expect(probeReading('form')).toBe('open');
     });
 
     it('a bug while saving leaves the form usable', async () => {
@@ -328,14 +336,14 @@ describe('the book-details context', () => {
       press('title Нова');
       press('save');
       await waitFor(() => expect(error).toHaveBeenCalled());
-      expect(screen.getByText('saving: no')).toBeInTheDocument();
+      expect(probeReading('saving')).toBe('no');
     });
 
     it('says a refusal of another kind at the top, as not saved, with why', async () => {
-      await opened({ [SAVE]: refused(422, { error: 'disk full' }) });
+      await opened({ [SAVE]: refused(422, { error: DISK_FULL }) });
       press('title Нова');
       press('save');
-      expect(await screen.findByText('message: Not saved: disk full')).toBeInTheDocument();
+      await findProbeReading('message', t('notSaved', { reason: DISK_FULL }));
     });
 
     it('says each line the validator refuses beside what it names, the rest at the top', async () => {
@@ -347,21 +355,21 @@ describe('the book-details context', () => {
 
       press('title Нова');
       press('save');
-      expect(await screen.findByText('message: Not saved: the book would not pass the validator.')).toBeInTheDocument();
+      await findProbeReading('message', t('detailsInvalid'));
 
       expect(problemsShown()).toEqual({
         [fieldSlot(DetailsField.Title)]: ['title: too short'],
         [partSlot('births')]: ['part \'births\': odd'],
       });
 
-      expect(screen.getByText('top: something else')).toBeInTheDocument();
+      expect(probeReading('top')).toBe('something else');
     });
 
     it('takes away what the refusal said of a field once it is typed into', async () => {
       await opened({ [SAVE]: refused(422, { error: 'invalid', problems: ['title: too short'] }) });
       press('title Нова');
       press('save');
-      await screen.findByText('message: Not saved: the book would not pass the validator.');
+      await findProbeReading('message', t('detailsInvalid'));
       press('births title');
       expect(problemsShown()).toEqual({ [fieldSlot(DetailsField.Title)]: ['title: too short'] });
       press('title Нова');
@@ -376,9 +384,9 @@ describe('the book-details context', () => {
       const { http } = await opened({ [SAVE]: conflict });
       press('title Нова');
       press('save');
-      expect(await screen.findByText(/^message: Not saved: the file was changed on disk/)).toBeInTheDocument();
-      expect(screen.getByText('outdated: yes')).toBeInTheDocument();
-      expect(screen.getByText('focus: reload')).toBeInTheDocument();
+      await findProbeReading('message', t('detailsChangedOnDisk'));
+      expect(probeReading('outdated')).toBe('yes');
+      expect(probeReading('focus')).toBe('reload');
       press('save');
       await flush();
       expect(sent(http)).toHaveLength(1);
@@ -388,7 +396,7 @@ describe('the book-details context', () => {
       const { http } = await opened({ [SAVE]: conflict });
       press('title Нова');
       press('save');
-      await screen.findByText('outdated: yes');
+      await findProbeReading('outdated', 'yes');
       press('cancel');
       press('discard');
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Cancelled));
@@ -403,18 +411,18 @@ describe('the book-details context', () => {
         [READ]: () => {
           reads += 1;
 
-          return ok(reads === 1 ? details() : onDisk({ title: 'Інша', place: 'Кам’янка' }));
+          return ok(reads === 1 ? details() : onDisk({ title: DISK_TITLE, place: 'Кам’янка' }));
         },
       });
 
       press('title Нова');
       press('save');
-      await screen.findByText('outdated: yes');
+      await findProbeReading('outdated', 'yes');
       press('reload');
-      expect(await screen.findByText('message: Reloaded: what you typed is kept on top of what the file has now. Check what is marked, then save. (notice)')).toBeInTheDocument();
-      expect(screen.getByText('title: Нова')).toBeInTheDocument();
-      expect(screen.getByText('outdated: no')).toBeInTheDocument();
-      expect(notesShown()).toEqual({ [fieldSlot(DetailsField.Title)]: 'Changed on disk too: the file has “Інша”' });
+      await findProbeReading('message', `${t('detailsReloaded')} (notice)`);
+      expect(probeReading('title')).toBe(NEW_TITLE);
+      expect(probeReading('outdated')).toBe('no');
+      expect(notesShown()).toEqual({ [fieldSlot(DetailsField.Title)]: t('detailsChangedOnDiskToo', { value: DISK_TITLE }) });
     });
 
     it('Reload says when the authors changed on disk too, and keeps them as typed', async () => {
@@ -434,9 +442,9 @@ describe('the book-details context', () => {
 
       press('remove first author');
       press('save');
-      await screen.findByText('outdated: yes');
+      await findProbeReading('outdated', 'yes');
       press('reload');
-      expect(await screen.findByText(/^top: .*The authors were changed on disk too/)).toBeInTheDocument();
+      await waitFor(() => expect(probeReading('top')).toContain(t('detailsAuthorsKept')));
     });
 
     it('Reload says which parts typed into are no longer in the file', async () => {
@@ -454,9 +462,9 @@ describe('the book-details context', () => {
 
       press('births title');
       press('save');
-      await screen.findByText('outdated: yes');
+      await findProbeReading('outdated', 'yes');
       press('reload');
-      expect(await screen.findByText('top: No longer in the file, so what you typed for them is not kept: Хрещення')).toBeInTheDocument();
+      await findProbeReading('top', t('detailsPartsLost', { parts: NEW_PART_TITLE }));
     });
   });
 
@@ -472,37 +480,37 @@ describe('the book-details context', () => {
       await opened();
       press('title Нова');
       press('cancel');
-      expect(await screen.findByText('asking: yes')).toBeInTheDocument();
-      expect(screen.getByText('focus: keep')).toBeInTheDocument();
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      await findProbeReading('asking', 'yes');
+      expect(probeReading('focus')).toBe('keep');
+      expect(probeReading('form')).toBe('open');
     });
 
     it('asked again whether to leave, it keeps editing with the focus back where it was', async () => {
       await opened();
       press('title Нова');
       press('cancel');
-      await screen.findByText('asking: yes');
+      await findProbeReading('asking', 'yes');
       press('cancel');
-      expect(await screen.findByText('asking: no')).toBeInTheDocument();
-      expect(screen.getByText('focus: back')).toBeInTheDocument();
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      await findProbeReading('asking', 'no');
+      expect(probeReading('focus')).toBe('back');
+      expect(probeReading('form')).toBe('open');
     });
 
     it('told to keep editing, it keeps editing', async () => {
       await opened();
       press('title Нова');
       press('cancel');
-      await screen.findByText('asking: yes');
+      await findProbeReading('asking', 'yes');
       press('keep editing');
-      expect(await screen.findByText('asking: no')).toBeInTheDocument();
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      await findProbeReading('asking', 'no');
+      expect(probeReading('form')).toBe('open');
     });
 
     it('discards the changes when told to, as cancelled', async () => {
       const { http } = await opened();
       press('title Нова');
       press('cancel');
-      await screen.findByText('asking: yes');
+      await findProbeReading('asking', 'yes');
       press('discard');
       await waitFor(() => expect(results.outcome).toBe(DetailsOutcome.Cancelled));
       expect(sent(http)).toEqual([]);
@@ -528,7 +536,7 @@ describe('the book-details context', () => {
       const { http } = await opened();
       press('save');
       await flush();
-      expect(screen.getByText('form: open')).toBeInTheDocument();
+      expect(probeReading('form')).toBe('open');
       expect(sent(http)).toEqual([]);
     });
   });
@@ -537,11 +545,15 @@ describe('the book-details context', () => {
     it('removing an author forgets what was said of the authors by place', async () => {
       await opened();
       press('first author nameless');
-      expect(await screen.findByText('problems: {"author:0:name":["The author’s name is needed"]}')).toBeInTheDocument();
+
+      await waitFor(() => expect(problemsShown()).toEqual({
+        [authorSlot(0, AuthorKey.Name)]: [t('detailsAuthorName')],
+      }));
+
       press('remove first author');
-      expect(await screen.findByText('authors: Bohdan')).toBeInTheDocument();
+      await findProbeReading('authors', 'Bohdan');
       expect(problemsShown()).toEqual({});
-      expect(screen.getByText('focus: add-author')).toBeInTheDocument();
+      expect(probeReading('focus')).toBe('add-author');
     });
   });
 
@@ -550,19 +562,19 @@ describe('the book-details context', () => {
       const handle = new FakeHandle(0, 'fields.father', 'Petro', 'Pavlo');
       const { http } = await mount({ 'PUT /api/books/a': ok({ version: 'v2' }) }, handle);
       press('edit');
-      await screen.findByText('form: open');
-      expect(screen.getByText('held: yes')).toBeInTheDocument();
+      await findProbeReading('form', 'open');
+      expect(probeReading('held')).toBe('yes');
       expect(asked(http).indexOf('PUT /api/books/a')).toBeLessThan(asked(http).indexOf(READ));
       press('cancel');
-      expect(await screen.findByText('held: no')).toBeInTheDocument();
+      await findProbeReading('held', 'no');
     });
 
     it('opens no form when the value being edited cannot be saved', async () => {
       const handle = new FakeHandle(0, 'fields.father', 'Petro', 'Pavlo');
-      const { http } = await mount({ 'PUT /api/books/a': refused(422, { error: 'Not allowed' }) }, handle);
+      const { http } = await mount({ 'PUT /api/books/a': refused(422, { error: REFUSAL }) }, handle);
       press('edit');
-      await screen.findByText(/^notice: Not saved: Not allowed/);
-      expect(screen.getByText('form: closed')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSaved', { reason: REFUSAL_SAID })} (error)`);
+      expect(probeReading('form')).toBe('closed');
       expect(asked(http)).not.toContain(READ);
     });
   });

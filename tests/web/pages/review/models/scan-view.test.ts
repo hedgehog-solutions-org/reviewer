@@ -5,7 +5,7 @@ import {
 
 const image = { width: 400, height: 200 };
 
-describe('the view of a scan', () => {
+describe('scanView', () => {
   it('fitting puts the whole scan in the pane, as large as the pane allows', () => {
     const view = fit(image, { width: 800, height: 800 });
     expect(view.scale).toBe(2);

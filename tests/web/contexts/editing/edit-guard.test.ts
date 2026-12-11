@@ -17,7 +17,7 @@ class FakeLock {
 
 const saved = (result: SaveResult) => (): Promise<SaveResult> => Promise.resolve(result);
 
-describe('edit-guard', () => {
+describe('EditGuard', () => {
   it('an action runs once the value being edited is saved, the transcript held meanwhile', async () => {
     const lock = new FakeLock();
     const steps: string[] = [];

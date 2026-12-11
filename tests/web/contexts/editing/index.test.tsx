@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/preact';
+import { act, waitFor } from '@testing-library/preact';
 import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
@@ -16,9 +16,14 @@ import { ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
 import { press } from '../../support/review-probe';
 import flush from '../../support/flush';
+import { findProbeReading, probeReading } from '../../support/probe-reading';
+import { t } from '../../support/words';
 
 const NAME = 'fields.name';
-const REFUSED: RawAnswer = { status: 422, payload: { error: 'No permission.' } };
+const NO_PERMISSION = 'No permission.';
+// WHY: the review probe adds this to the notice line of an error.
+const ERROR = ' (error)';
+const REFUSED: RawAnswer = { status: 422, payload: { error: NO_PERMISSION } };
 const CONFLICT: RawAnswer = { status: 409, payload: { error: 'Changed on disk.' } };
 
 const saves = (http: FakeHttp) => http.calls
@@ -61,7 +66,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('editing values', () => {
+describe('<EditingProvider>', () => {
   describe('saving', () => {
     it('values are saved one at a time, in the order they were left', async () => {
       const first = deferred<RawAnswer>();
@@ -211,8 +216,8 @@ describe('editing values', () => {
         await editing().save(one);
       });
 
-      expect(screen.getByText('version: v2')).toBeInTheDocument();
-      expect(screen.getByText('name r1: Ivan Petrenko')).toBeInTheDocument();
+      expect(probeReading('version')).toBe('v2');
+      expect(probeReading('name r1')).toBe('Ivan Petrenko');
       expect(one.saved).toBe('Ivan Petrenko');
     });
 
@@ -236,17 +241,17 @@ describe('editing values', () => {
         result = await editing().flush();
       });
 
-      expect(result).toEqual({ ok: false, reason: 'No permission.' });
+      expect(result).toEqual({ ok: false, reason: NO_PERMISSION });
       expect(one.typed).toBe('Ivan Petrenko');
       expect(one.focusedAtEnd).toBe(1);
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
     });
 
     it('a value left and refused says why and puts back what is saved', async () => {
       const one = typed();
       const { editing } = await mount([one], { 'PUT /api/books/a': REFUSED });
       act(() => editing().left(one, null));
-      expect(await screen.findByText('notice: Not saved: No permission. (error)')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSaved', { reason: NO_PERMISSION })}${ERROR}`);
       expect(one.typed).toBe('__Ivan__ Petrenko');
     });
 
@@ -258,7 +263,7 @@ describe('editing values', () => {
       await waitFor(() => expect(saves(http)).toHaveLength(1));
       one.typed = 'Ivan Petro';
       await act(async () => answer.resolve(REFUSED));
-      expect(await screen.findByText('notice: Not saved: No permission. (error)')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSaved', { reason: NO_PERMISSION })}${ERROR}`);
       expect(one.typed).toBe('Ivan Petro');
       expect(one.saved).toBe('Ivan');
     });
@@ -301,9 +306,7 @@ describe('editing values', () => {
       const { editing } = await mount([one], { 'PUT /api/books/a': new Error('offline') });
       act(() => editing().left(one, null));
 
-      expect(await screen.findByText(
-        'notice: Not saved: Reviewer is not responding. Edit the value again. (error)',
-      )).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSavedRetry')}${ERROR}`);
     });
 
     it('a value left that the file changed under says so and reads the book again', async () => {
@@ -311,9 +314,7 @@ describe('editing values', () => {
       const { http, editing } = await mount([one], { 'PUT /api/books/a': CONFLICT });
       act(() => editing().left(one, null));
 
-      expect(await screen.findByText(
-        'notice: File changed on disk — reloaded. Your last edit was not saved. (error)',
-      )).toBeInTheDocument();
+      await findProbeReading('notice', `${t('conflictEdit')}${ERROR}`);
 
       await waitFor(() => expect(http.calls.filter((call) => call.path === '/api/books/a'
         && call.method === 'GET')).toHaveLength(2));
@@ -325,10 +326,10 @@ describe('editing values', () => {
       const { editing } = await mount([one], { 'PUT /api/books/a': () => late.promise });
       act(() => editing().left(one, null));
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       await act(async () => late.resolve(REFUSED));
       await flush();
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
       expect(one.reverts).toBe(0);
     });
 
@@ -338,11 +339,11 @@ describe('editing values', () => {
       const { editing } = await mount([one], { 'PUT /api/books/a': () => late.promise });
       act(() => editing().left(one, null));
       press('reopen');
-      await screen.findByText(/landed: placed#2/);
+      await waitFor(() => expect(probeReading('landed')).toMatch(/placed#2/));
       await act(async () => late.resolve(ok({ version: 'v2' })));
       await flush();
       expect(one.saved).toBe('Ivan Petrenko');
-      expect(screen.getByText('version: v2')).toBeInTheDocument();
+      expect(probeReading('version')).toBe('v2');
     });
 
     it('a save taken after another book was opened is not marked saved there', async () => {
@@ -351,11 +352,11 @@ describe('editing values', () => {
       const { editing } = await mount([one], { 'PUT /api/books/a': () => late.promise });
       act(() => editing().left(one, null));
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       await act(async () => late.resolve(ok({ version: 'v2' })));
       await flush();
       expect(one.saved).toBe('__Ivan__ Petrenko');
-      expect(screen.getByText('version: v1')).toBeInTheDocument();
+      expect(probeReading('version')).toBe('v1');
     });
   });
 
@@ -405,7 +406,7 @@ describe('editing values', () => {
         editing().guarded(() => action.promise).catch(() => {});
       });
 
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       editing().register(one);
       act(() => editing().focusArrived(element('panel')));
       await flush();
@@ -432,7 +433,7 @@ describe('editing values', () => {
         running = editing().guarded(() => action.promise);
       });
 
-      expect(await screen.findByText('locked: yes')).toBeInTheDocument();
+      await findProbeReading('locked', 'yes');
       expect(editing().locked).toBe(true);
 
       await act(async () => {
@@ -440,7 +441,7 @@ describe('editing values', () => {
         await running;
       });
 
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an action that reads the book again saves every pending value first, and does not run when one is refused', async () => {
@@ -454,10 +455,10 @@ describe('editing values', () => {
         result = await editing().guarded(action);
       });
 
-      expect(result).toEqual({ outcome: GuardOutcome.Refused, reason: 'No permission.' });
+      expect(result).toEqual({ outcome: GuardOutcome.Refused, reason: NO_PERMISSION });
       expect(action).not.toHaveBeenCalled();
       expect(saves(http)).toHaveLength(1);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an action runs once every pending value is saved', async () => {
@@ -485,8 +486,8 @@ describe('editing values', () => {
         result = await editing().guarded(async () => {});
       });
 
-      expect(result).toEqual({ outcome: GuardOutcome.Refused, reason: 'Reviewer is not responding.' });
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(result).toEqual({ outcome: GuardOutcome.Refused, reason: `${t('notRespondingShort')}.` });
+      expect(probeReading('locked')).toBe('no');
       expect(one.typed).toBe('Ivan Petrenko');
     });
 
@@ -500,7 +501,7 @@ describe('editing values', () => {
       });
 
       expect(result).toEqual({
-        outcome: GuardOutcome.Refused, reason: 'The file was changed on disk by another program.',
+        outcome: GuardOutcome.Refused, reason: t('conflictReason'),
       });
 
       expect(http.calls.filter((call) => call.method === 'GET' && call.path === '/api/books/a'))
@@ -520,7 +521,7 @@ describe('editing values', () => {
       });
 
       expect(failure).toEqual(new Error('bug'));
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('an action under way keeps the transcript held across a re-render of the provider', async () => {
@@ -532,10 +533,10 @@ describe('editing values', () => {
         running = editing().guarded(() => action.promise);
       });
 
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('speak uk');
       await flush();
-      expect(screen.getByText('locked: yes')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('yes');
       let second;
 
       await act(async () => {
@@ -549,7 +550,7 @@ describe('editing values', () => {
         await running;
       });
 
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(probeReading('locked')).toBe('no');
     });
 
     it('the transcript is let go when editing ends while an action runs', async () => {
@@ -560,9 +561,9 @@ describe('editing values', () => {
         editing().guarded(() => action.promise).catch(() => {});
       });
 
-      await screen.findByText('locked: yes');
+      await findProbeReading('locked', 'yes');
       press('end editing');
-      expect(await screen.findByText('locked: no')).toBeInTheDocument();
+      await findProbeReading('locked', 'no');
       await act(async () => action.resolve(undefined));
     });
   });
@@ -572,7 +573,7 @@ describe('editing values', () => {
       const one = typed();
       const { http } = await mount([one], { 'PUT /api/books/a': REFUSED });
       press('choose b');
-      expect(await screen.findByText('question: No permission.')).toBeInTheDocument();
+      await findProbeReading('question', NO_PERMISSION);
       expect(http.calls.map((call) => call.path)).not.toContain('/api/books/b');
     });
 
@@ -580,10 +581,10 @@ describe('editing values', () => {
       const one = typed();
       const { editing } = await mount([one], { 'PUT /api/books/a': REFUSED });
       press('choose b');
-      await screen.findByText('question: No permission.');
+      await findProbeReading('question', NO_PERMISSION);
       act(() => editing().answerLeave(false));
       await flush();
-      expect(screen.getByText('book: a at 0')).toBeInTheDocument();
+      expect(probeReading('book')).toBe('a at 0');
       expect(one.focusedAtEnd).toBe(1);
       expect(one.typed).toBe('Ivan Petrenko');
     });
@@ -592,9 +593,9 @@ describe('editing values', () => {
       const one = typed();
       const { editing } = await mount([one], { 'PUT /api/books/a': REFUSED });
       press('choose b');
-      await screen.findByText('question: No permission.');
+      await findProbeReading('question', NO_PERMISSION);
       act(() => editing().answerLeave(true));
-      expect(await screen.findByText('book: b at 1')).toBeInTheDocument();
+      await findProbeReading('book', 'b at 1');
       expect(one.typed).toBe('__Ivan__ Petrenko');
     });
 
@@ -602,7 +603,7 @@ describe('editing values', () => {
       const one = typed();
       const { http } = await mount([one]);
       press('choose b');
-      expect(await screen.findByText('book: b at 1')).toBeInTheDocument();
+      await findProbeReading('book', 'b at 1');
       expect(saves(http)).toHaveLength(1);
     });
 
@@ -614,7 +615,7 @@ describe('editing values', () => {
       });
 
       press('back');
-      expect(await screen.findByText('question: No permission.')).toBeInTheDocument();
+      await findProbeReading('question', NO_PERMISSION);
       expect(http.calls.map((call) => call.path)).not.toContain('/api/close');
     });
 
@@ -623,7 +624,7 @@ describe('editing values', () => {
       const other = typed(1, 'Olena', 'Olena K');
       const { http, editing } = await mount([one], { 'PUT /api/books/a': REFUSED });
       press('choose b');
-      await screen.findByText('question: No permission.');
+      await findProbeReading('question', NO_PERMISSION);
       act(() => editing().left(other, null));
       await flush();
       expect(saves(http)).toHaveLength(1);
@@ -634,10 +635,10 @@ describe('editing values', () => {
       const one = typed();
       await mount([one], { 'PUT /api/books/a': REFUSED });
       press('choose b');
-      await screen.findByText('question: No permission.');
+      await findProbeReading('question', NO_PERMISSION);
       press('end editing');
       await flush();
-      expect(screen.getByText('book: a at 0')).toBeInTheDocument();
+      expect(probeReading('book')).toBe('a at 0');
     });
   });
 
@@ -661,7 +662,7 @@ describe('editing values', () => {
       const { editing } = await mount([typed()], { 'PUT /api/books/a': REFUSED });
       expect(editing().leaving()).toBe(false);
       press('choose b');
-      await screen.findByText('question: No permission.');
+      await findProbeReading('question', NO_PERMISSION);
       expect(editing().leaving()).toBe(true);
       act(() => editing().answerLeave(false));
       await flush();
@@ -723,7 +724,7 @@ describe('editing values', () => {
       const one = typed();
       const { http, editing } = await mount([one], { 'PUT /api/books/a/status': ok({ version: 'v3' }) });
       act(() => editing().setStatus('p1', PartStatus.Done));
-      expect(await screen.findByText('version: v3')).toBeInTheDocument();
+      await findProbeReading('version', 'v3');
       const writes = http.calls.filter((call) => call.method === 'PUT').map((call) => call.path);
       expect(writes).toEqual(['/api/books/a', '/api/books/a/status']);
       expect(http.calls.at(-1)?.body).toEqual({ version: 'v2', part: 'p1', status: 'done' });
@@ -733,8 +734,8 @@ describe('editing values', () => {
       const one = typed();
       const { http, editing } = await mount([one], { 'PUT /api/books/a': REFUSED });
       act(() => editing().setStatus('p1', PartStatus.Done));
-      expect(await screen.findByText('notice: Not saved: No permission. (error)')).toBeInTheDocument();
-      expect(screen.getByText('redrawn: 1')).toBeInTheDocument();
+      await findProbeReading('notice', `${t('notSaved', { reason: NO_PERMISSION })}${ERROR}`);
+      expect(probeReading('redrawn')).toBe('1');
       expect(http.calls.map((call) => call.path)).not.toContain('/api/books/a/status');
     });
   });

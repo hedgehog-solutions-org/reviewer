@@ -1,68 +1,73 @@
-import {
-  act, fireEvent, render, screen,
-} from '@testing-library/preact';
+import { act, fireEvent, render } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import { NoticeProvider, useNotice } from '@contexts/notice';
+import { getElement } from '../../support/elements';
+
+const SAVED = 'Saved.';
+const NOT_SAVED = 'Not saved.';
+const NONE = '-';
+const SIX_SECONDS = 6000;
 
 const Probe = () => {
   const { notice, show, hide } = useNotice();
 
   return (
     <div>
-      <p>{`notice: ${notice?.message ?? '-'}`}</p>
-      <p>{`error: ${notice?.isError ? 'yes' : 'no'}`}</p>
-      <button type="button" onClick={() => show('Saved.')}>saved</button>
-      <button type="button" onClick={() => show('Not saved.', true)}>failed</button>
-      <button type="button" onClick={() => hide()}>hide</button>
+      <p className="probe__notice" data-error={notice?.isError ? 'yes' : 'no'}>{notice?.message ?? NONE}</p>
+      <button type="button" className="probe__saved" onClick={() => show(SAVED)}>saved</button>
+      <button type="button" className="probe__failed" onClick={() => show(NOT_SAVED, true)}>failed</button>
+      <button type="button" className="probe__hide" onClick={() => hide()}>hide</button>
     </div>
   );
 };
 
 const mount = () => render(<NoticeProvider><Probe /></NoticeProvider>);
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+const click = (name: string) => fireEvent.click(getElement(`.probe__${name}`));
+const noticeText = () => getElement('.probe__notice').textContent;
+const isError = () => getElement('.probe__notice').getAttribute('data-error');
 
 const wait = (ms: number) => act(() => {
   vi.advanceTimersByTime(ms);
 });
 
-describe('the notice', () => {
+describe('<NoticeProvider>', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
   it('there is no notice until one is shown', () => {
     mount();
-    expect(screen.getByText('notice: -')).toBeInTheDocument();
+    expect(noticeText()).toBe(NONE);
   });
 
   it('a notice says its message, and is not an error unless said so', () => {
     mount();
     click('saved');
-    expect(screen.getByText('notice: Saved.')).toBeInTheDocument();
-    expect(screen.getByText('error: no')).toBeInTheDocument();
+    expect(noticeText()).toBe(SAVED);
+    expect(isError()).toBe('no');
   });
 
   it('an error notice says it is an error', () => {
     mount();
     click('failed');
-    expect(screen.getByText('error: yes')).toBeInTheDocument();
+    expect(isError()).toBe('yes');
   });
 
   it('a notice is gone after six seconds', async () => {
     mount();
     click('saved');
-    await wait(5999);
-    expect(screen.getByText('notice: Saved.')).toBeInTheDocument();
+    await wait(SIX_SECONDS - 1);
+    expect(noticeText()).toBe(SAVED);
     await wait(1);
-    expect(screen.getByText('notice: -')).toBeInTheDocument();
+    expect(noticeText()).toBe(NONE);
   });
 
   it('an error notice is gone after the same six seconds', async () => {
     mount();
     click('failed');
-    await wait(6000);
-    expect(screen.getByText('notice: -')).toBeInTheDocument();
+    await wait(SIX_SECONDS);
+    expect(noticeText()).toBe(NONE);
   });
 
   it('a new notice takes the place of the last one and has its own six seconds', async () => {
@@ -70,17 +75,17 @@ describe('the notice', () => {
     click('saved');
     await wait(4000);
     click('failed');
-    expect(screen.getByText('notice: Not saved.')).toBeInTheDocument();
-    await wait(5999);
-    expect(screen.getByText('notice: Not saved.')).toBeInTheDocument();
+    expect(noticeText()).toBe(NOT_SAVED);
+    await wait(SIX_SECONDS - 1);
+    expect(noticeText()).toBe(NOT_SAVED);
     await wait(1);
-    expect(screen.getByText('notice: -')).toBeInTheDocument();
+    expect(noticeText()).toBe(NONE);
   });
 
   it('hiding takes the notice away at once', () => {
     mount();
     click('saved');
     click('hide');
-    expect(screen.getByText('notice: -')).toBeInTheDocument();
+    expect(noticeText()).toBe(NONE);
   });
 });

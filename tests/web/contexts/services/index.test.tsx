@@ -7,7 +7,7 @@ import { ServicesProvider, useServices } from '@contexts/services';
 import { appState } from '../../support/app-state';
 import fakeHttp, { ok } from '../../support/fake-http';
 
-describe('ServicesProvider', () => {
+describe('<ServicesProvider>', () => {
   it('every service asks the server through the one http client given', async () => {
     const http = fakeHttp({ 'GET /api/state': ok(appState()), 'GET /api/repositories': ok({ repositories: [] }) });
 
