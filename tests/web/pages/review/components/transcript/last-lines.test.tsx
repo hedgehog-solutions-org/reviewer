@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/preact';
+import { fireEvent, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -8,10 +8,13 @@ import type { LastLine } from '@typings/history';
 import HistoryDialog from '@pages/review/components/history-dialog';
 import Transcript from '@pages/review/components/transcript';
 import { type Call, ok } from '../../../../support/fake-http';
+import { findElement, getElement, queryElement } from '../../../../support/elements';
 import mountReview from '../../../../support/mount-review';
+import { findProbeReading } from '../../../../support/probe-reading';
 import { press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
 import flush from '../../../../support/flush';
+import { t } from '../../../../support/words';
 
 const cards = vi.hoisted(() => [] as number[]);
 
@@ -36,8 +39,9 @@ const VIEW = linked({
 
 const HISTORY = { entries: [LINE] };
 
-const part = (id: string) => document.querySelector<HTMLElement>(`.part[data-part="${id}"]`)!;
-const card = (index: number) => document.querySelector<HTMLElement>(`.record[data-record="${index}"]`)!;
+const part = (id: string) => getElement(`.part[data-part="${id}"]`);
+const card = (index: number) => getElement(`.record[data-record="${index}"]`);
+const historyTitle = () => getElement('.history__title', getElement('.dialog.history'));
 
 const asked = (http: { calls: readonly Call[] }, path: string) => http.calls
   .filter((each) => each.path === path).length;
@@ -62,8 +66,8 @@ const mount = async () => {
     },
   );
 
-  fireEvent.click(part('p1').querySelector('.part__head')!);
-  await waitFor(() => expect(card(0).querySelector('.record__written')).toBeVisible());
+  fireEvent.click(getElement('.part__head', part('p1')));
+  await waitFor(() => expect(getElement('.record__written', card(0))).toBeVisible());
 
   return mounted;
 };
@@ -75,67 +79,68 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('the last lines of the transcript', () => {
-  it('a record\'s last line opens its record\'s history', async () => {
-    const { http } = await mount();
-    fireEvent.click(card(0).querySelector('.record__last')!);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.querySelector('.history__title')).toHaveTextContent('History of record 1 · Ivan Petrenko');
-    expect(asked(http, '/api/books/a/records/r1/history')).toBe(1);
+describe('<Transcript>', () => {
+  describe('the last lines of the transcript', () => {
+    it('a record\'s last line opens its record\'s history', async () => {
+      const { http } = await mount();
+      fireEvent.click(getElement('.record__last', card(0)));
+      await findElement('.dialog.history');
+      expect(historyTitle().textContent).toBe(t('historyOfRecord', { title: '1 · Ivan Petrenko' }));
+      expect(asked(http, '/api/books/a/records/r1/history')).toBe(1);
+    });
+
+    it('a part\'s last line opens the history of its status', async () => {
+      const { http } = await mount();
+      fireEvent.click(getElement('.part__last', part('p1')));
+      await findElement('.dialog.history');
+      expect(historyTitle().textContent).toBe(t('historyOfStatus', { part: 'Births' }));
+      expect(asked(http, '/api/books/a/parts/p1/history')).toBe(1);
+      fireEvent.click(getElement('.history__close'));
+    });
+
+    it('a part\'s last line does not fold or unfold its part', async () => {
+      await mount();
+      fireEvent.click(getElement('.part__last', part('p1')));
+      await findElement('.dialog.history');
+      expect(getElement('.part__head', part('p1'))).toHaveAttribute('aria-expanded', 'true');
+      fireEvent.click(getElement('.history__close'));
+    });
+
+    it('a press on a line leaves the focus in the value being edited', async () => {
+      await mount();
+      expect(fireEvent.mouseDown(getElement('.record__last', card(0)))).toBe(false);
+    });
+
+    it('the line of another record selects it and opens its history, which stays open', async () => {
+      await mount();
+      const line = getElement('.record__last', card(1));
+      fireEvent.mouseDown(line);
+      await findProbeReading('record', 'r2');
+      fireEvent.click(line);
+      await findElement('.dialog.history');
+      await flush();
+
+      expect(historyTitle().textContent).toBe(t('historyOfRecord', { title: '2 · Olena Koval' }));
+    });
+
+    it('opening a history draws no record card again', async () => {
+      await mount();
+      await flush();
+      cards.length = 0;
+      fireEvent.click(getElement('.record__last', card(0)));
+      await findElement('.dialog.history');
+      await waitFor(() => expect(queryElement('.history__entry')).not.toBeNull());
+      expect(cards).toEqual([]);
+    });
   });
 
-  it('a part\'s last line opens the history of its status', async () => {
-    const { http } = await mount();
-    fireEvent.click(part('p1').querySelector('.part__last')!);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog.querySelector('.history__title')).toHaveTextContent('History of the status of «Births»');
-    expect(asked(http, '/api/books/a/parts/p1/history')).toBe(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  });
-
-  it('a part\'s last line does not fold or unfold its part', async () => {
-    await mount();
-    fireEvent.click(part('p1').querySelector('.part__last')!);
-    await screen.findByRole('dialog');
-    expect(part('p1').querySelector('.part__head')).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  });
-
-  it('a press on a line leaves the focus in the value being edited', async () => {
-    await mount();
-    expect(fireEvent.mouseDown(card(0).querySelector('.record__last')!)).toBe(false);
-  });
-
-  it('the line of another record selects it and opens its history, which stays open', async () => {
-    await mount();
-    const line = card(1).querySelector('.record__last')!;
-    fireEvent.mouseDown(line);
-    await screen.findByText('record: r2');
-    fireEvent.click(line);
-    await screen.findByRole('dialog');
-    await flush();
-
-    expect(screen.getByRole('dialog').querySelector('.history__title'))
-      .toHaveTextContent('History of record 2 · Olena Koval');
-  });
-
-  it('opening a history draws no record card again', async () => {
-    await mount();
-    await flush();
-    cards.length = 0;
-    fireEvent.click(card(0).querySelector('.record__last')!);
-    await screen.findByRole('dialog');
-    await waitFor(() => expect(document.querySelector('.history__entry')).not.toBeNull());
-    expect(cards).toEqual([]);
-  });
-});
-
-describe('the selection and the history', () => {
-  it('another record selected closes the history', async () => {
-    await mount();
-    fireEvent.click(card(0).querySelector('.record__last')!);
-    await screen.findByRole('dialog');
-    press('select r2');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  describe('the selection and the history', () => {
+    it('another record selected closes the history', async () => {
+      await mount();
+      fireEvent.click(getElement('.record__last', card(0)));
+      await findElement('.dialog.history');
+      press('select r2');
+      await waitFor(() => expect(queryElement('.dialog')).toBeNull());
+    });
   });
 });

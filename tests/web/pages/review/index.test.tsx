@@ -1,6 +1,4 @@
-import {
-  fireEvent, screen, waitFor, within,
-} from '@testing-library/preact';
+import { fireEvent, waitFor } from '@testing-library/preact';
 import {
   describe, expect, it, vi,
 } from 'vitest';
@@ -9,30 +7,52 @@ import ReviewPage from '@pages/review';
 import { reviewingAppState } from '../../support/app-state';
 import { details } from '../../support/book-details';
 import { entry, payload } from '../../support/books';
+import { findElement, getElement, queryElement } from '../../support/elements';
 import fakeHttp, { ok } from '../../support/fake-http';
 import { DUPLICATES, FIRST, NONE_THERE } from '../../support/mount-publish';
 import { registers } from '../../support/registers';
 import renderApp from '../../support/render-app';
 import tipOf from '../../support/tips';
+import { t, tc } from '../../support/words';
 import { TWO_EDITS, edited, withChanges } from '../../support/commit-views';
 import { LOCAL, linked } from '../../support/sync-views';
 
 const REJECTED_R2 = withChanges([edited('r1'), edited('r2', { state: ChangeState.Rejected })]);
 
-const NO_BOOKS = 'No transcript could be opened. Each book\'s folder needs a valid transcript (t.json).';
+const books = () => getElement<HTMLSelectElement>('.panel__books');
 
-describe('the review page', () => {
+// WHY: a bar button the view has not shown yet is in the page, hidden.
+const shown = (selector: string) => waitFor(() => {
+  const found = getElement(selector);
+  expect(found).toBeVisible();
+
+  return found;
+});
+
+const openedBook = () => waitFor(() => expect(books()).toHaveValue('0'));
+
+const openPart = () => fireEvent.click(getElement('.part[data-part="p1"] .part__head'));
+
+const typedInto = () => {
+  const value = getElement('.value[data-record="0"][data-key="fields.name"]');
+  value.focus();
+  value.replaceChildren('Ivan');
+};
+
+const noDialog = () => waitFor(() => expect(queryElement('.dialog')).toBeNull());
+
+describe('<ReviewPage>', () => {
   it('a folder with no usable book says so', async () => {
     const http = fakeHttp({ 'GET /api/books': ok([entry('a', { error: true })]) });
     renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    expect(await screen.findByText(NO_BOOKS)).toHaveClass('transcript__empty');
+    expect((await findElement('.transcript__empty')).textContent).toBe(t('noBooks'));
   });
 
   it('a folder with a usable book does not say there is none', async () => {
     const http = fakeHttp({ 'GET /api/books': ok([entry('a')]), 'GET /api/books/a': ok(payload()) });
     renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
-    expect(screen.queryByText(NO_BOOKS)).not.toBeInTheDocument();
+    await openedBook();
+    expect(queryElement('.transcript__empty')).toBeNull();
   });
 
   it('a value left with a refused save asks before another book is chosen in the list', async () => {
@@ -43,18 +63,16 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
-    fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
-    const value = container.querySelector<HTMLElement>('.value[data-key="fields.name"]')!;
-    value.focus();
-    value.replaceChildren('Ivan');
-    fireEvent.change(screen.getByRole('combobox', { name: 'Book' }), { target: { value: '1' } });
-
-    expect(await screen.findByRole('dialog', { name: 'This edit could not be saved' }))
-      .toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Go back' }));
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
+    await openedBook();
+    openPart();
+    typedInto();
+    fireEvent.change(books(), { target: { value: '1' } });
+    const dialog = await findElement('.dialog--leave');
+    expect(getElement('.dialog__title', dialog).textContent).toBe(t('leaveTitle'));
+    fireEvent.click(getElement('.dialog__button--primary', dialog));
+    await noDialog();
+    expect(books()).toHaveValue('0');
   });
 
   it('Publish on a local book checks its details first, then asks where to publish it', async () => {
@@ -69,14 +87,16 @@ describe('the review page', () => {
 
     Element.prototype.scrollIntoView = vi.fn();
     renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-    await screen.findByRole('dialog', { name: 'Check the book’s details before publishing' });
-    const go = await screen.findByRole('button', { name: 'Continue' });
+    fireEvent.click(await shown('.repository-bar__button--publish'));
+    const checking = await findElement('.dialog.details');
+    expect(getElement('.dialog__title', checking).textContent).toBe(t('detailsPublishingTitle'));
+    const go = await findElement('.details__save');
     await waitFor(() => expect(go).toBeEnabled());
     fireEvent.click(go);
-    expect(await screen.findByRole('dialog', { name: 'Publish this book' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const publishing = await findElement('.dialog.publish');
+    expect(getElement('.dialog__title', publishing).textContent).toBe(t('publishDialogTitle'));
+    fireEvent.click(getElement('.publish__cancel'));
+    await noDialog();
   });
 
   it('the push shortcut (⌘K, Ctrl+K here) asks for the push and opens the commit dialog with the changes to send', async () => {
@@ -90,13 +110,14 @@ describe('the review page', () => {
 
     Element.prototype.scrollIntoView = vi.fn();
     renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await screen.findByRole('button', { name: /^Send your changes/ });
+    await shown('.repository-bar__button--push');
     fireEvent.keyDown(document.body, { code: 'KeyK', key: 'k', ctrlKey: true });
-    const dialog = await screen.findByRole('dialog', { name: 'Push to Example Repository' });
-    const push = await within(dialog).findByRole('button', { name: 'Push 2 changes' });
+    const dialog = await findElement('.dialog.commit');
+    const push = await findElement('.commit__push', dialog);
+    expect(push.textContent).toBe(tc(2, 'commitPush', { n: '2' }));
     await waitFor(() => expect(push).toBeEnabled());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(getElement('.commit__cancel', dialog));
+    await noDialog();
   });
 
   it('a chip of the transcript opens the commit dialog at its change', async () => {
@@ -109,25 +130,15 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await screen.findByRole('button', { name: /^Send your changes/ });
-    fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
-
-    const chip = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('.record[data-record="1"] .record__sync');
-      expect(found).toBeVisible();
-
-      return found!;
-    });
-
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
+    await shown('.repository-bar__button--push');
+    openPart();
+    const chip = await shown('.record[data-record="1"] .record__sync');
     fireEvent.click(chip);
-    const dialog = await screen.findByRole('dialog', { name: 'Push to Example Repository' });
-
-    await waitFor(() => expect(within(dialog).getByRole('option', { name: /Record r2/ }))
-      .toHaveAttribute('aria-selected', 'true'));
-
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const dialog = await findElement('.dialog.commit');
+    await waitFor(() => expect(getElement('.commit__row--selected', dialog)).toHaveAttribute('data-row', 'record:r2'));
+    fireEvent.click(getElement('.commit__cancel', dialog));
+    await noDialog();
   });
 
   it('a record\'s last line opens its history', async () => {
@@ -144,22 +155,14 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await screen.findByRole('button', { name: 'History of changes' });
-    fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
-
-    const line = await waitFor(() => {
-      const found = container.querySelector<HTMLElement>('.record[data-record="1"] .record__last');
-      expect(found).toBeVisible();
-
-      return found!;
-    });
-
-    fireEvent.click(line);
-    const dialog = await screen.findByRole('dialog', { name: 'History of record 2 · Olena Koval' });
-    await waitFor(() => expect(dialog.querySelector('.history__entry')).not.toBeNull());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
+    await shown('.repository-bar__button--log');
+    openPart();
+    fireEvent.click(await shown('.record[data-record="1"] .record__last'));
+    const dialog = await findElement('.dialog.history');
+    await waitFor(() => expect(queryElement('.history__entry', dialog)).not.toBeNull());
+    fireEvent.click(getElement('.history__close', dialog));
+    await noDialog();
   });
 
   it('the bar\'s log button opens the book\'s log', async () => {
@@ -174,11 +177,12 @@ describe('the review page', () => {
 
     Element.prototype.scrollIntoView = vi.fn();
     renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    fireEvent.click(await screen.findByRole('button', { name: 'History of changes' }));
-    const dialog = await screen.findByRole('dialog', { name: 'History of changes · Births 1946' });
-    await within(dialog).findByText('Nothing has been done in this book yet.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(await shown('.repository-bar__button--log'));
+    const dialog = await findElement('.dialog.book-log');
+    expect(getElement('.dialog__title', dialog).textContent).toBe(t('logTitle', { book: 'Births 1946' }));
+    await waitFor(() => expect(getElement('.book-log__message', dialog).textContent).toBe(t('logEmpty')));
+    fireEvent.click(getElement('.book-log__close', dialog));
+    await noDialog();
   });
 
   it('the review page wires the page going away to editing', async () => {
@@ -187,54 +191,33 @@ describe('the review page', () => {
     });
 
     Element.prototype.scrollIntoView = vi.fn();
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Book' })).toHaveValue('0'));
-    fireEvent.click(container.querySelector('.part[data-part="p1"] .part__head')!);
-    const value = container.querySelector<HTMLElement>('.value[data-key="fields.name"]')!;
-    value.focus();
-    value.replaceChildren('Ivan');
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
+    await openedBook();
+    openPart();
+    typedInto();
     fireEvent(window, new Event('pagehide'));
     expect(http.calls.at(-1)).toMatchObject({ method: 'PUT', path: '/api/books/a', keepalive: true });
   });
 
-  it('shows the top bar, then the scan beside the panel, the notice and the transcript', () => {
+  it('the scan sits beside the panel at the share the folder remembers, and dragging the divider widens it', () => {
     const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    const page = container.querySelector('.review')!;
+    renderApp(<ReviewPage />, { http, state: reviewingAppState({ split: 0.3 }) });
+    const page = getElement('.review');
 
     expect([...page.children].map((child) => child.className))
       .toEqual(['review__topbar topbar', 'review__panes panes']);
 
-    const panes = page.querySelector('.panes')!;
+    const panes = getElement('.panes', page);
 
     expect([...panes.children].map((child) => child.className))
       .toEqual(['panes__scan scan', 'panes__divider', 'panes__text']);
 
-    expect([...panes.querySelector('.panes__text')!.children].map((child) => child.className))
+    expect([...getElement('.panes__text', panes).children].map((child) => child.className))
       .toEqual(['panel', 'banner', 'panes__body']);
-  });
 
-  it('the divider says what dragging it does', () => {
-    const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-
-    expect(tipOf(container.querySelector('.panes__divider'))).toBe(
-      'Drag to give the scan or the transcript more room. Double click: half and half',
-    );
-  });
-
-  it('the scan is given the share of the width the folder remembers', () => {
-    const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const state = reviewingAppState({ split: 0.3 });
-    const { container } = renderApp(<ReviewPage />, { http, state });
-    expect(container.querySelector('.panes__scan')).toHaveStyle({ width: '30%' });
-  });
-
-  it('dragging the divider gives the scan more width and marks the panes as being resized', () => {
-    const http = fakeHttp({ 'GET /api/books': ok([]) });
-    const state = reviewingAppState({ split: 0.3 });
-    const { container } = renderApp(<ReviewPage />, { http, state });
-    const divider = container.querySelector('.panes__divider')!;
+    const divider = getElement('.panes__divider');
+    expect(tipOf(divider)).toBe(t('dividerTitle'));
+    expect(getElement('.panes__scan')).toHaveStyle({ width: '30%' });
     Element.prototype.setPointerCapture = vi.fn();
 
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -250,9 +233,9 @@ describe('the review page', () => {
     });
 
     fireEvent.pointerDown(divider, { button: 0, clientX: 0, pointerId: 1 });
-    expect(container.querySelector('.panes')).toHaveClass('panes--resizing');
+    expect(panes).toHaveClass('panes--resizing');
     fireEvent.pointerMove(divider, { clientX: 600, pointerId: 1 });
-    expect(container.querySelector('.panes__scan')).toHaveStyle({ width: '60%' });
+    expect(getElement('.panes__scan')).toHaveStyle({ width: '60%' });
     vi.restoreAllMocks();
   });
 });

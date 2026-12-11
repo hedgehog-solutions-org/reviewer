@@ -1,34 +1,48 @@
-import {
-  act, screen, waitFor, within,
-} from '@testing-library/preact';
+import { act, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
+import { DetailsField } from '@models/details/details-model';
 import DetailsDialog from '@pages/review/components/details-dialog';
 import { details, onDisk } from '../../../../support/book-details';
 import deferred from '../../../../support/deferred';
+import { fieldOf, inputOf } from '../../../../support/details-fields';
+import { getElement, queryElement } from '../../../../support/elements';
 import { ok } from '../../../../support/fake-http';
 import mountDetails, {
   type DetailsMount, READ, SAVE, dialog, sent,
 } from '../../../../support/mount-details';
 import { linked } from '../../../../support/sync-views';
+import { t } from '../../../../support/words';
+
+const BOOK = details();
+const ON_DISK_TITLE = 'Інша';
+const TYPED_TITLE = 'Нова';
+const SECOND_PROBLEM = 'something else';
+const NAMED_PROBLEM = 'place: too odd';
+const SCAN_PROBLEM = 'scanSource: bad';
+const PART_FIELD_LABEL = 'Ім’я';
+const SCAN_SOURCE_NAME = 'FS';
+const WRITER = 'Ivan P.';
 
 const mount = (options: DetailsMount = {}) => mountDetails(<DetailsDialog />, options);
-const field = (name: string) => within(dialog()).getAllByRole('textbox', { name })[0] as HTMLElement;
-const button = (name: string) => within(dialog()).getByRole('button', { name });
+const inDialog = (selector: string) => getElement(selector, dialog());
+const save = () => inDialog('.details__save');
+const title = () => inputOf(DetailsField.Title);
+const file = () => inputOf(DetailsField.File);
 
 const opened = async (options: DetailsMount = {}) => {
   const mounted = await mount(options);
-  await waitFor(() => expect(field('Title')).toHaveFocus());
+  await waitFor(() => expect(title()).toHaveFocus());
 
   return mounted;
 };
 
 const conflict: RawAnswer = { status: 409, payload: { error: 'book file changed on disk' } };
 
-describe('the book-details form', () => {
+describe('<DetailsDialog>', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
   });
@@ -38,84 +52,92 @@ describe('the book-details form', () => {
   });
 
   describe('opening', () => {
-    it('shows the book\'s details, the focus on its title', async () => {
+    it('shows the book\'s details, the focus on its title, and the keys the form never writes as text', async () => {
       await opened();
-      expect(screen.getByRole('dialog', { name: 'Book details' })).toBeInTheDocument();
-      expect(field('Title')).toHaveValue('Тестова книга');
-      expect(field('Fonds')).toHaveValue('Р-6508');
-      expect(field('Languages (the main one first)')).toHaveValue('uk, ru');
+      const { readOnly } = BOOK;
+      expect(getElement('.details__title', dialog()).textContent).toBe(t('detailsTitle'));
+      expect(title()).toHaveValue(BOOK.header.title);
+      expect(inputOf(DetailsField.Fonds)).toHaveValue(BOOK.header.archive?.fonds);
+      expect(inputOf(DetailsField.Language)).toHaveValue(BOOK.header.language?.join(', '));
+
+      expect(getElement('.details__about', dialog()).textContent).toBe([
+        t('detailsAboutId', { value: String(readOnly.id) }),
+        t('detailsAboutSpec', { value: String(readOnly.spec) }),
+        t('detailsAboutCreated', { value: String(readOnly.createdAt) }),
+        t('detailsAboutUpdated', { value: String(readOnly.updatedAt) }),
+      ].join(' · '));
     });
 
     it('says Loading over the shape of its fields, and shows no field, while the details are being read', async () => {
       const late = deferred<RawAnswer>();
       await mount({ routes: { [READ]: () => late.promise } });
-      expect(within(dialog()).getByRole('status')).toHaveTextContent('Loading…');
-      expect(within(dialog()).getByRole('status')).toHaveClass('skeleton', 'details__skeleton');
-      expect(within(dialog()).getByRole('status').closest('[aria-busy="true"]')).toBeNull();
-      expect(within(dialog()).queryByRole('textbox')).toBeNull();
-      expect(button('Save')).toBeDisabled();
+      const skeleton = getElement('.details__skeleton', dialog());
+      await waitFor(() => expect(getElement('.skeleton__label', skeleton).textContent).toBe(t('detailsLoading')));
+      expect(skeleton).toHaveAttribute('role', 'status');
+      expect(skeleton.closest('[aria-busy="true"]')).toBeNull();
+      expect(queryElement('.details__input', dialog())).toBeNull();
+      expect(save()).toBeDisabled();
       late.resolve(ok(details()));
-      await waitFor(() => expect(field('Title')).toHaveFocus());
-      expect(within(dialog()).queryByRole('status')).toBeNull();
-    });
-
-    it('shows the keys the form never writes as text', async () => {
-      await opened();
-      expect(within(dialog()).getByText('id b1 · spec 1.0 · created 2026-11-20 · updated 2026-11-21')).toBeInTheDocument();
+      await waitFor(() => expect(title()).toHaveFocus());
+      expect(queryElement('.skeleton', dialog())).toBeNull();
     });
 
     it('says before publishing that the details are checked, with Continue offered at once', async () => {
       await opened({ opener: 'publish' });
-      expect(screen.getByRole('dialog', { name: 'Check the book’s details before publishing' })).toBeInTheDocument();
-      expect(button('Continue')).toBeEnabled();
+      expect(getElement('.details__title', dialog()).textContent).toBe(t('detailsPublishingTitle'));
+      expect(save().textContent).toBe(t('detailsContinue'));
+      expect(save()).toBeEnabled();
     });
 
     it('offers Save once something is changed', async () => {
       const { user } = await opened();
-      expect(button('Save')).toBeDisabled();
-      await user.type(field('File'), '5');
-      expect(button('Save')).toBeEnabled();
+      expect(save().textContent).toBe(t('detailsSave'));
+      expect(save()).toBeDisabled();
+      await user.type(file(), '5');
+      expect(save()).toBeEnabled();
     });
   });
 
   describe('what the form says of the values', () => {
     it('says a problem beside the field typed into, which is marked so', async () => {
       const { user } = await opened();
-      await user.clear(field('Title'));
-      const title = field('Title').closest('.details__field');
-      expect(title).toHaveClass('details__field--invalid');
-      expect(within(title as HTMLElement).getByRole('alert')).toHaveTextContent('Required');
-      expect(field('Title')).toHaveAttribute('aria-invalid', 'true');
+      await user.clear(title());
+      const field = fieldOf(DetailsField.Title);
+      expect(field).toHaveClass('details__field--invalid');
+      expect(getElement('.details__problem', field).textContent).toBe(t('detailsRequired'));
+      expect(getElement('.details__problem', field)).toHaveAttribute('role', 'alert');
+      expect(title()).toHaveAttribute('aria-invalid', 'true');
     });
 
     it('a year that is not a whole number cannot be saved', async () => {
       const { user, http } = await opened();
-      await user.clear(field('From (year)'));
-      await user.type(field('From (year)'), 'abc');
-      await user.click(field('File'));
-      await user.click(button('Save'));
-      expect(within(dialog()).getByText('Not saved: correct what is marked.')).toBeVisible();
-      expect(field('From (year)')).toHaveFocus();
+      await user.clear(inputOf(DetailsField.YearFrom));
+      await user.type(inputOf(DetailsField.YearFrom), 'abc');
+      await user.click(file());
+      await user.click(save());
+      expect(getElement('.details__message', dialog()).textContent).toBe(t('detailsFix'));
+      expect(getElement('.details__message', dialog())).toBeVisible();
+      expect(inputOf(DetailsField.YearFrom)).toHaveFocus();
       expect(sent(http)).toEqual([]);
     });
 
     it('Enter in a field saves the details', async () => {
       const { user, http } = await opened({ routes: { [SAVE]: ok({ version: 'v2' }) } });
-      await user.type(field('File'), '5{Enter}');
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await user.type(file(), '5{Enter}');
+      await waitFor(() => expect(queryElement('.dialog.details')).toBeNull());
       expect(sent(http)).toHaveLength(1);
     });
 
     it('says a refusal of the validator beside what it names, the rest at the top', async () => {
-      const refusal = { error: 'invalid', problems: ['place: too odd', 'something else'] };
+      const refusal = { error: 'invalid', problems: [NAMED_PROBLEM, SECOND_PROBLEM] };
       const { user } = await opened({ routes: { [SAVE]: { status: 422, payload: refusal } } });
-      await user.type(field('File'), '5');
-      await user.click(button('Save'));
-      await within(dialog()).findByText('Not saved: the book would not pass the validator.');
-      const place = field('Place').closest('.details__field') as HTMLElement;
-      expect(within(place).getByRole('alert')).toHaveTextContent('place: too odd');
-      expect(dialog().querySelector('.details__problems')).toHaveTextContent('something else');
-      expect(field('Place')).toHaveFocus();
+      await user.type(file(), '5');
+      await user.click(save());
+      await waitFor(() => expect(getElement('.details__message', dialog()).textContent).toBe(t('detailsInvalid')));
+      const place = fieldOf(DetailsField.Place);
+      expect(getElement('.details__problem', place).textContent).toBe(NAMED_PROBLEM);
+      expect(getElement('.details__top-problem', dialog()).textContent).toBe(SECOND_PROBLEM);
+      expect(inputOf(DetailsField.Place)).toHaveFocus();
     });
   });
 
@@ -123,16 +145,16 @@ describe('the book-details form', () => {
     it('nothing can be typed or cancelled while the details are being saved', async () => {
       const late = deferred<RawAnswer>();
       const { user } = await opened({ routes: { [SAVE]: () => late.promise } });
-      await user.type(field('File'), '5');
-      await user.click(button('Save'));
-      const saving = await within(dialog()).findByRole('button', { name: 'Saving…' });
-      expect(saving).toBeDisabled();
-      expect(saving.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
-      expect(button('Cancel')).toBeDisabled();
-      expect(dialog().querySelector('.details__body')).toHaveAttribute('inert');
-      expect(button('Add an author')).toBeDisabled();
+      await user.type(file(), '5');
+      await user.click(save());
+      await waitFor(() => expect(save().textContent).toBe(t('detailsSaving')));
+      expect(save()).toBeDisabled();
+      expect(getElement('.spinner', save())).toHaveAttribute('aria-hidden', 'true');
+      expect(inDialog('.details__cancel')).toBeDisabled();
+      expect(inDialog('.details__body')).toHaveAttribute('inert');
+      expect(inDialog('.details__add-author')).toBeDisabled();
       late.resolve(ok({ version: 'v2' }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(queryElement('.dialog.details')).toBeNull());
     });
 
     it('a file changed on disk offers Reload, focused, which keeps what was typed', async () => {
@@ -144,22 +166,23 @@ describe('the book-details form', () => {
           [READ]: () => {
             reads += 1;
 
-            return ok(reads === 1 ? details() : onDisk({ title: 'Інша' }));
+            return ok(reads === 1 ? details() : onDisk({ title: ON_DISK_TITLE }));
           },
         },
       });
 
-      await user.clear(field('Title'));
-      await user.type(field('Title'), 'Нова');
-      await user.click(button('Save'));
-      await waitFor(() => expect(button('Reload')).toHaveFocus());
-      expect(button('Save')).toBeDisabled();
-      await user.click(button('Reload'));
-      await waitFor(() => expect(field('Title')).toHaveFocus());
-      expect(field('Title')).toHaveValue('Нова');
-      const title = field('Title').closest('.details__field') as HTMLElement;
-      expect(within(title).getByText('Changed on disk too: the file has “Інша”')).toBeVisible();
-      expect(dialog().querySelector('.details__top')).toHaveClass('details__top--notice');
+      await user.clear(title());
+      await user.type(title(), TYPED_TITLE);
+      await user.click(save());
+      await waitFor(() => expect(inDialog('.details__reload')).toHaveFocus());
+      expect(save()).toBeDisabled();
+      await user.click(inDialog('.details__reload'));
+      await waitFor(() => expect(title()).toHaveFocus());
+      expect(title()).toHaveValue(TYPED_TITLE);
+      const note = getElement('.details__note', fieldOf(DetailsField.Title));
+      expect(note.textContent).toBe(t('detailsChangedOnDiskToo', { value: ON_DISK_TITLE }));
+      expect(note).toBeVisible();
+      expect(inDialog('.details__top')).toHaveClass('details__top--notice');
       expect(http.calls.filter((call) => `${call.method} ${call.path}` === READ)).toHaveLength(2);
     });
   });
@@ -168,74 +191,71 @@ describe('the book-details form', () => {
     it('Escape closes the form at once when nothing was changed', async () => {
       const { user } = await opened();
       await user.keyboard('{Escape}');
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog.details')).toBeNull();
     });
 
     it('Escape with changes asks to discard them, and Escape again keeps editing where it was', async () => {
       const { user } = await opened();
-      await user.type(field('File'), '5');
+      await user.type(file(), '5');
       await user.keyboard('{Escape}');
-      expect(within(dialog()).getByText('Discard the changes?')).toBeVisible();
-      expect(button('Keep editing')).toHaveFocus();
-      expect(within(dialog()).queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(getElement('.details__discard-question', dialog()).textContent).toBe(t('detailsDiscardQuestion'));
+      expect(getElement('.details__discard', dialog())).toBeVisible();
+      expect(inDialog('.details__keep')).toHaveFocus();
+      expect(save()).not.toBeVisible();
       await user.keyboard('{Escape}');
-      expect(within(dialog()).getByText('Discard the changes?')).not.toBeVisible();
-      expect(field('File')).toHaveFocus();
+      expect(getElement('.details__discard', dialog())).not.toBeVisible();
+      expect(file()).toHaveFocus();
     });
 
-    it('Cancel with changes asks too, and Discard closes the form unsaved', async () => {
+    it('Cancel with changes asks too, Keep editing goes back to the form, and Discard closes the form unsaved', async () => {
       const { user, http } = await opened();
-      await user.type(field('File'), '5');
-      await user.click(button('Cancel'));
-      await user.click(button('Discard'));
-      expect(screen.queryByRole('dialog')).toBeNull();
+      await user.type(file(), '5');
+      await user.click(inDialog('.details__cancel'));
+      expect(getElement('.details__discard', dialog())).toBeVisible();
+      await user.click(inDialog('.details__keep'));
+      expect(getElement('.details__discard', dialog())).not.toBeVisible();
+      expect(save()).toBeVisible();
+      await user.click(inDialog('.details__cancel'));
+      await user.click(inDialog('.details__discard-button'));
+      expect(queryElement('.dialog.details')).toBeNull();
       expect(sent(http)).toEqual([]);
     });
 
     it('leaving the page with changes closes the form without asking, as cancelled', async () => {
       const { user, http } = await opened();
-      await user.type(field('File'), '5');
+      await user.type(file(), '5');
       act(() => dialogStack.cancelAll());
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog.details')).toBeNull();
       expect(sent(http)).toEqual([]);
-    });
-
-    it('Keep editing goes back to the form', async () => {
-      const { user } = await opened();
-      await user.type(field('File'), '5');
-      await user.click(button('Cancel'));
-      await user.click(button('Keep editing'));
-      expect(within(dialog()).getByText('Discard the changes?')).not.toBeVisible();
-      expect(button('Save')).toBeVisible();
     });
   });
 
   describe('the parts and the scan source', () => {
     it('a part\'s place shows the book\'s place when it has none', async () => {
       await opened();
-      const births = dialog().querySelector('[data-part="births"]') as HTMLElement;
-      expect(within(births).getByRole('textbox', { name: 'Place' })).toHaveAttribute('placeholder', 'Домоткань');
-      expect(within(births).getByText('Fields: Ім’я')).toBeInTheDocument();
+      const births = getElement('[data-part="births"]', dialog());
+      expect(getElement('.details__input--part-place', births)).toHaveAttribute('placeholder', BOOK.header.place);
+      expect(getElement('.details__part-fields', births).textContent).toBe(t('detailsPartFields', { fields: PART_FIELD_LABEL }));
     });
 
     it('keeps the scan source under More, open when the book has one', async () => {
       await opened({
-        read: details({ header: { ...details().header, scanSource: { name: 'FS' } } }),
+        read: details({ header: { ...details().header, scanSource: { name: SCAN_SOURCE_NAME } } }),
       });
 
-      const more = dialog().querySelector('.details__more') as HTMLElement;
+      const more = getElement('.details__more', dialog());
       expect(more).toHaveAttribute('open');
-      expect(within(more).getByRole('textbox', { name: 'Name' })).toHaveValue('FS');
+      expect(inputOf('scanSource.name', more)).toHaveValue(SCAN_SOURCE_NAME);
     });
 
     it('opens More to show what was refused there', async () => {
-      const refusal = { error: 'invalid', problems: ['scanSource: bad'] };
+      const refusal = { error: 'invalid', problems: [SCAN_PROBLEM] };
       const { user } = await opened({ routes: { [SAVE]: { status: 422, payload: refusal } } });
-      expect(dialog().querySelector('.details__more')).not.toHaveAttribute('open');
-      await user.type(field('File'), '5');
-      await user.click(button('Save'));
-      await within(dialog()).findByText('scanSource: bad');
-      expect(dialog().querySelector('.details__more')).toHaveAttribute('open');
+      expect(getElement('.details__more', dialog())).not.toHaveAttribute('open');
+      await user.type(file(), '5');
+      await user.click(save());
+      await waitFor(() => expect(getElement('.details__more > .details__problem', dialog()).textContent).toBe(SCAN_PROBLEM));
+      expect(getElement('.details__more', dialog())).toHaveAttribute('open');
     });
   });
 
@@ -245,7 +265,7 @@ describe('the book-details form', () => {
         records: {},
         parts: {},
         description: {
-          at: '2026-11-27T10:00:00Z', action: 'changed', by: 'Ivan P.', email: 'ivan@example.org',
+          at: '2026-11-27T10:00:00Z', action: 'changed', by: WRITER, email: 'ivan@example.org',
         },
       },
       changedHere: { records: [], parts: [], description: true },
@@ -253,15 +273,15 @@ describe('the book-details form', () => {
 
     it('is shown under the title of a book of a repository, in the colour of a change made here', async () => {
       await opened({ view });
-      const line = dialog().querySelector('.details__written') as HTMLElement;
+      const line = getElement('.details__written', dialog());
       expect(line).toBeVisible();
       expect(line).toHaveClass('details__written--changed');
-      expect(within(line).getByText(/Ivan P\./)).toBeInTheDocument();
+      expect(getElement('.details__last', line).textContent).toContain(WRITER);
     });
 
     it('is not shown before publishing', async () => {
       await opened({ view, opener: 'publish' });
-      expect(dialog().querySelector('.details__written')).not.toBeVisible();
+      expect(getElement('.details__written', dialog())).not.toBeVisible();
     });
   });
 });

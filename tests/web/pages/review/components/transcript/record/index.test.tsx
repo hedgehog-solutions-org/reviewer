@@ -1,21 +1,23 @@
-import {
-  act, fireEvent, screen, waitFor, within,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
+import en from '@i18n/en';
 import ReviewPage from '@pages/review';
 import Transcript from '@pages/review/components/transcript';
 import { reviewingAppState } from '../../../../../support/app-state';
 import deferred from '../../../../../support/deferred';
+import { allElements, getElement, queryElement } from '../../../../../support/elements';
 import { entry, payload } from '../../../../../support/books';
 import fakeHttp, { ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
+import { findProbeReading, probeReading } from '../../../../../support/probe-reading';
 import { registers } from '../../../../../support/registers';
 import renderApp from '../../../../../support/render-app';
 import { press } from '../../../../../support/review-probe';
 import tipOf from '../../../../../support/tips';
+import { t } from '../../../../../support/words';
 
 const heads = vi.hoisted(() => [] as number[]);
 
@@ -31,22 +33,24 @@ vi.mock('@pages/review/components/transcript/record/record-head', async (origina
   };
 });
 
-const unfold = (container: Element, part: string) => {
-  fireEvent.click(container.querySelector(`.part[data-part="${part}"] .part__head`)!);
+const NUMERO = '№';
+const DATE = '2 Jan';
+const NAME_LABEL = 'Name';
+const FATHER_LABEL = 'Father';
+const REFUSED = 'Disk full.';
+
+const unfold = (part: string) => {
+  fireEvent.click(getElement(`.part[data-part="${part}"] .part__head`));
 };
 
-const card = (container: Element, index: number) => (
-  container.querySelector<HTMLElement>(`.record[data-record="${index}"]`)!
-);
+const card = (index: number) => getElement(`.record[data-record="${index}"]`);
 
-const tick = (container: Element, index: number) => (
-  within(card(container, index)).getByRole<HTMLInputElement>('checkbox')
-);
+const tick = (index: number) => getElement<HTMLInputElement>('.record__tick', card(index));
 
 const unfolded = async () => {
   const mounted = await mountReview(<Transcript />);
-  unfold(mounted.container, 'p1');
-  unfold(mounted.container, 'p2');
+  unfold('p1');
+  unfold('p2');
 
   return mounted;
 };
@@ -59,109 +63,93 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('a record card', () => {
-  it('its head shows its number and date as values, then its type', async () => {
-    const { container } = await unfolded();
-    const head = card(container, 0).querySelector('.record__head')!;
-    expect(head).toHaveTextContent('№ 1 · 2 Jan · birth');
-    expect(head.querySelector('.value[data-key="no"]')).toHaveTextContent('1');
-    expect(head.querySelector('.value[data-key="date"]')).toHaveTextContent('2 Jan');
-  });
-
-  it('an empty number or date shows what it is for', async () => {
-    const { container } = await unfolded();
-    const date = card(container, 1).querySelector('.value[data-key="date"]');
+describe('<Record>', () => {
+  it('its head shows its number and date as values, then its type; an empty value shows what it is for, and the type other shows none', async () => {
+    await unfolded();
+    const head = getElement('.record__head', card(0));
+    expect(head.textContent).toBe(`${NUMERO} 1 · ${DATE} · ${en.types.birth}`);
+    expect(getElement('.value[data-key="no"]', head).textContent).toBe('1');
+    expect(getElement('.value[data-key="date"]', head).textContent).toBe(DATE);
+    const date = getElement('.value[data-key="date"]', card(1));
     expect(date).toBeEmptyDOMElement();
-    expect(date).toHaveAttribute('data-placeholder', 'date');
-    expect(card(container, 1).querySelector('.value[data-key="no"]')).toHaveAttribute('data-placeholder', 'no');
+    expect(date).toHaveAttribute('data-placeholder', t('date'));
+    expect(getElement('.value[data-key="no"]', card(1))).toHaveAttribute('data-placeholder', t('no'));
+    expect(getElement('.record__head', card(1)).textContent).toBe(`${NUMERO} 2 · `);
   });
 
-  it('a record of the type other shows no type', async () => {
-    const { container } = await unfolded();
-    expect(card(container, 1).querySelector('.record__head')!.textContent).toBe('№ 2 · ');
-  });
-
-  it('the first field is the main line, named only by its placeholder', async () => {
-    const { container } = await unfolded();
-    const [main] = card(container, 0).querySelectorAll('.record__line');
+  it('the first field is the main line, named only by its placeholder; the others are lines labelled with their names, an empty one showing a dash', async () => {
+    await unfolded();
+    const [main] = allElements('.record__line', card(0));
     expect(main).toHaveClass('record__line--main');
-    expect(main!.querySelector('.record__label')).toBeNull();
-    expect(main!.querySelector('.value')).toHaveAttribute('data-key', 'fields.name');
-    expect(main!.querySelector('.value')).toHaveAttribute('data-placeholder', 'Name');
-  });
-
-  it('the other fields are lines labelled with their names, an empty one showing a dash', async () => {
-    const { container } = await unfolded();
-    const [, other] = card(container, 1).querySelectorAll('.record__line');
+    expect(queryElement('.record__label', main)).toBeNull();
+    expect(getElement('.value', main)).toHaveAttribute('data-key', 'fields.name');
+    expect(getElement('.value', main)).toHaveAttribute('data-placeholder', NAME_LABEL);
+    const [, other] = allElements('.record__line', card(1));
     expect(other).not.toHaveClass('record__line--main');
-    expect(other!.querySelector('.record__label')).toHaveTextContent('Father:');
-    expect(other!.querySelector('.value')).toHaveAttribute('data-placeholder', '—');
-    expect(other!.querySelector('.value')).toBeEmptyDOMElement();
+    expect(getElement('.record__label', other).textContent).toBe(`${FATHER_LABEL}: `);
+    expect(getElement('.value', other)).toHaveAttribute('data-placeholder', '—');
+    expect(getElement('.value', other)).toBeEmptyDOMElement();
   });
 
   it('a done record is ticked and greyed', async () => {
-    const { container } = await mountReview(<Transcript />, { done: ['r2'] });
-    unfold(container, 'p1');
-    expect(tick(container, 1)).toBeChecked();
-    expect(card(container, 1)).toHaveClass('record--done');
-    expect(tick(container, 0)).not.toBeChecked();
-    expect(card(container, 0)).not.toHaveClass('record--done');
+    await mountReview(<Transcript />, { done: ['r2'] });
+    unfold('p1');
+    expect(tick(1)).toBeChecked();
+    expect(card(1)).toHaveClass('record--done');
+    expect(tick(0)).not.toBeChecked();
+    expect(card(0)).not.toHaveClass('record--done');
   });
 
-  it('the tick says what ticking it means', async () => {
-    const { container } = await unfolded();
-    const label = card(container, 0).querySelector('.record__done');
-    expect(label).toHaveTextContent('Done');
-    expect(tipOf(label)).toBe('This record is checked against the scan');
-  });
-
-  it('ticking a record sends it as done, and it is greyed when the server keeps it', async () => {
-    const { container, http } = await mountReview(<Transcript />, {
+  it('ticking a record, whose tick says what it means, sends it as done, and it is greyed when the server keeps it', async () => {
+    const { http } = await mountReview(<Transcript />, {
       routes: { 'PUT /api/books/a/done': ok({ done: ['r1'] }) },
     });
 
-    unfold(container, 'p1');
-    fireEvent.click(tick(container, 0));
-    expect(await screen.findByText('done: r1')).toBeInTheDocument();
+    unfold('p1');
+    const label = getElement('.record__done', card(0));
+    expect(label.textContent).toBe(t('done'));
+    expect(tipOf(label)).toBe(t('doneTitle'));
+    fireEvent.click(tick(0));
+    await findProbeReading('done', 'r1');
     expect(http.calls.at(-1)?.body).toEqual({ record: 'r1', done: true });
-    expect(card(container, 0)).toHaveClass('record--done');
+    expect(card(0)).toHaveClass('record--done');
   });
 
   it('a tick the server refuses is shown unticked again', async () => {
-    const { container } = await mountReview(<Transcript />, {
-      routes: { 'PUT /api/books/a/done': { status: 500, payload: { error: 'Disk full.' } } },
+    await mountReview(<Transcript />, {
+      routes: { 'PUT /api/books/a/done': { status: 500, payload: { error: REFUSED } } },
     });
 
-    unfold(container, 'p1');
-    fireEvent.click(tick(container, 0));
-    expect(await screen.findByText('redrawn: 1')).toBeInTheDocument();
-    expect(tick(container, 0)).not.toBeChecked();
+    unfold('p1');
+    fireEvent.click(tick(0));
+    await findProbeReading('redrawn', '1');
+    expect(tick(0)).not.toBeChecked();
   });
 
   it('a tick waiting for its answer stays ticked when its card is drawn again meanwhile', async () => {
     const answer = deferred<RawAnswer>();
 
-    const { container } = await mountReview(<Transcript />, {
+    await mountReview(<Transcript />, {
       routes: { 'PUT /api/books/a/done': () => answer.promise },
     });
 
-    unfold(container, 'p1');
-    fireEvent.click(tick(container, 1));
+    unfold('p1');
+    fireEvent.click(tick(1));
     press('select r2');
-    await screen.findByText('record: r2');
+    await findProbeReading('record', 'r2');
     press('select r1');
-    await screen.findByText('record: r1');
-    expect(card(container, 1)).not.toHaveClass('record--selected');
-    expect(tick(container, 1)).toBeChecked();
+    await findProbeReading('record', 'r1');
+    expect(card(1)).not.toHaveClass('record--selected');
+    expect(tick(1)).toBeChecked();
     await act(async () => answer.resolve(ok({ done: ['r2'] })));
-    expect(await screen.findByText('done: r2')).toBeInTheDocument();
-    expect(tick(container, 1)).toBeChecked();
+    await findProbeReading('done', 'r2');
+    expect(tick(1)).toBeChecked();
   });
 
   it('a tick shows what the book says after it is read again', async () => {
     let reads = 0;
 
-    const { container } = await mountReview(<Transcript />, {
+    await mountReview(<Transcript />, {
       routes: {
         'PUT /api/books/a/done': ok({ done: ['r1'] }),
         'GET /api/books/a': () => {
@@ -172,60 +160,55 @@ describe('a record card', () => {
       },
     });
 
-    unfold(container, 'p1');
-    fireEvent.click(tick(container, 0));
-    await screen.findByText('done: r1');
+    unfold('p1');
+    fireEvent.click(tick(0));
+    await findProbeReading('done', 'r1');
     press('reopen');
-    await screen.findByText('version: v2');
-    expect(screen.getByText('done:')).toBeInTheDocument();
-    expect(tick(container, 0)).not.toBeChecked();
+    await findProbeReading('version', 'v2');
+    expect(probeReading('done')).toBe('');
+    expect(tick(0)).not.toBeChecked();
   });
 
   it('a record ticked as done moves the transcript down by one card, the next under the eyes', async () => {
-    const { container } = await mountReview(<Transcript />, {
+    await mountReview(<Transcript />, {
       routes: { 'PUT /api/books/a/done': ok({ done: ['r1'] }) },
     });
 
-    unfold(container, 'p1');
-    vi.spyOn(card(container, 0), 'offsetTop', 'get').mockReturnValue(100);
-    vi.spyOn(card(container, 1), 'offsetTop', 'get').mockReturnValue(260);
-    fireEvent.click(tick(container, 0));
-    expect(await screen.findByText('record: r2')).toBeInTheDocument();
-    const transcript = container.querySelector('.transcript')!;
-    expect(vi.mocked(Element.prototype.scrollBy).mock.contexts).toEqual([transcript]);
+    unfold('p1');
+    vi.spyOn(card(0), 'offsetTop', 'get').mockReturnValue(100);
+    vi.spyOn(card(1), 'offsetTop', 'get').mockReturnValue(260);
+    fireEvent.click(tick(0));
+    await findProbeReading('record', 'r2');
+    expect(vi.mocked(Element.prototype.scrollBy).mock.contexts).toEqual([getElement('.transcript')]);
     expect(Element.prototype.scrollBy).toHaveBeenCalledWith({ top: 160, behavior: 'smooth' });
   });
 
   it('unticking a record does not move the transcript', async () => {
-    const { container } = await mountReview(<Transcript />, {
+    await mountReview(<Transcript />, {
       done: ['r1'],
       routes: { 'PUT /api/books/a/done': ok({ done: [] }) },
     });
 
-    unfold(container, 'p1');
-    fireEvent.click(tick(container, 0));
-    expect(await screen.findByText('done:')).toBeInTheDocument();
+    unfold('p1');
+    fireEvent.click(tick(0));
+    await waitFor(() => expect(probeReading('done')).toBe(''));
     expect(Element.prototype.scrollBy).not.toHaveBeenCalled();
   });
 
-  it('the selected record is framed', async () => {
-    const { container } = await unfolded();
-    expect(card(container, 0)).toHaveClass('record--selected');
-    expect(card(container, 1)).not.toHaveClass('record--selected');
-  });
-
-  it('pressing on a record selects it', async () => {
-    const { container } = await unfolded();
-    fireEvent.mouseDown(card(container, 2).querySelector('.record__line')!);
-    expect(await screen.findByText('record: r3')).toBeInTheDocument();
-    expect(card(container, 2)).toHaveClass('record--selected');
-    expect(card(container, 0)).not.toHaveClass('record--selected');
+  it('the selected record is framed, and pressing on another selects it', async () => {
+    await unfolded();
+    expect(card(0)).toHaveClass('record--selected');
+    expect(card(1)).not.toHaveClass('record--selected');
+    fireEvent.mouseDown(allElements('.record__line', card(2))[0]!);
+    await findProbeReading('record', 'r3');
+    expect(card(2)).toHaveClass('record--selected');
+    expect(card(0)).not.toHaveClass('record--selected');
   });
 
   it('the focus arriving in a value selects its record', async () => {
-    const { container } = await unfolded();
-    fireEvent.focusIn(card(container, 1).querySelector('.value[data-key="fields.name"]')!);
-    expect(await screen.findByText('record: r2')).toBeInTheDocument();
+    await unfolded();
+    fireEvent.focusIn(getElement('.value[data-key="fields.name"]', card(1)));
+    await findProbeReading('record', 'r2');
   });
 
   it('clicking a record shows its scan', async () => {
@@ -234,21 +217,18 @@ describe('a record card', () => {
       'GET /api/books/a': ok(payload(registers())),
     });
 
-    const { container } = renderApp(<ReviewPage />, { http, state: reviewingAppState() });
-    await waitFor(() => expect(container.querySelector('.part')).not.toBeNull());
-    unfold(container, 'p1');
-    fireEvent.mouseDown(card(container, 1));
-
-    await waitFor(() => (
-      expect(container.querySelector('.scan__image')).toHaveAttribute('src', '/scans/a/r2.jpg')
-    ));
+    renderApp(<ReviewPage />, { http, state: reviewingAppState() });
+    await waitFor(() => expect(allElements('.part')).not.toHaveLength(0));
+    unfold('p1');
+    fireEvent.mouseDown(card(1));
+    await waitFor(() => expect(getElement('.scan__image')).toHaveAttribute('src', '/scans/a/r2.jpg'));
   });
 
   it('selecting another record re-renders only the two cards whose selection changed', async () => {
-    const { container } = await unfolded();
+    await unfolded();
     heads.length = 0;
-    fireEvent.mouseDown(card(container, 2));
-    await screen.findByText('record: r3');
+    fireEvent.mouseDown(card(2));
+    await findProbeReading('record', 'r3');
     expect(heads.sort()).toEqual([0, 2]);
   });
 });

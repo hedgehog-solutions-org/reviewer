@@ -30,6 +30,7 @@ const PartRow = ({ part, bookPlace }: { part: DetailsPartView; bookPlace: string
           >
             <TextInput
               slot={partSlot(part.id, key)}
+              className={`details__input--part-${key}`}
               year={key === PartDetail.YearFrom || key === PartDetail.YearTo}
               placeholder={key === PartDetail.Place
                 ? bookPlace || i18n.t('detailsPartPlaceBook') : undefined}

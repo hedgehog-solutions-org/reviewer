@@ -1,14 +1,16 @@
-import {
-  act, screen, waitFor, within,
-} from '@testing-library/preact';
+import { act, waitFor } from '@testing-library/preact';
 import userEvent from '@testing-library/user-event';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import { Screen } from '@app';
+import { SearchMode } from '@models/search/browse-model';
 import { appState, reviewingAppState } from '../../../../support/app-state';
 import deferred from '../../../../support/deferred';
+import {
+  allElements, findElement, getElement, queryElement,
+} from '../../../../support/elements';
 import fakeHttp, { ok, type Route } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
 import {
@@ -16,8 +18,17 @@ import {
   listing, recordsAt, refused,
 } from '../../../../support/search-results';
 import tipOf from '../../../../support/tips';
+import { t } from '../../../../support/words';
 
 const OPENED = reviewingAppState({ folder: '/books/b1', name: 'b1' });
+const QUERY = 'Дунай';
+const SUMMARY_LINE = 'Домоткань · 1946';
+const RECORDS_DETAIL = 'Домоткань · 1946–1947';
+const REFUSAL = 'Nope';
+const REFUSAL_SENTENCE = 'Nope.';
+const FOLDER_REFUSAL = 'this folder already holds a book';
+const FOLDER_REFUSAL_SENTENCE = 'This folder already holds a book.';
+const CAP = 200;
 
 interface Options {
   desktop?: boolean;
@@ -43,10 +54,30 @@ const show = (routes: Record<string, Route> = {}, options: Options = {}) => {
   return { ...view, http };
 };
 
-const find = () => screen.getByRole('button', { name: 'Find a book or a record…' });
-const dialog = () => screen.getByRole('dialog', { name: 'Find in a repository' });
-const field = () => screen.getByRole('searchbox');
-const inDialog = () => within(dialog());
+const find = () => getElement('.welcome__action--find');
+const dialog = () => getElement('.dialog.browse');
+
+const inDialog = <E extends Element = HTMLElement>(selector: string) => (
+  getElement<E>(selector, dialog())
+);
+
+const field = () => getElement<HTMLInputElement>('.browse__search');
+const closeButton = () => inDialog('.browse__close');
+const modeButton = (mode: SearchMode) => inDialog(`.browse__mode[data-mode="${mode}"]`);
+const items = () => allElements('.browse__item');
+const downloads = () => allElements('.browse__download');
+const titleOf = (id: string) => book(id).title;
+
+const titles = () => (
+  allElements('.browse__item .book-summary__title').map((title) => title.textContent)
+);
+
+const statusText = () => inDialog('.browse__status-text');
+const dialogGone = () => expect(queryElement('.dialog')).toBeNull();
+
+const listed = (...ids: string[]) => waitFor(() => (
+  expect(titles()).toEqual(ids.map(titleOf))
+));
 
 const open = async (routes: Record<string, Route> = {}, options: Options = {}) => {
   const view = show(routes, options);
@@ -57,12 +88,12 @@ const open = async (routes: Record<string, Route> = {}, options: Options = {}) =
 
 const opened = async (routes: Record<string, Route> = {}, options: Options = {}) => {
   const view = await open(routes, options);
-  await inDialog().findByText('Book b1');
+  await waitFor(() => expect(titles()).toContain(titleOf('b1')));
 
   return view;
 };
 
-describe('the find dialog', () => {
+describe('<BrowseDialog>', () => {
   beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
   });
@@ -73,42 +104,38 @@ describe('the find dialog', () => {
   });
 
   describe('opening and closing', () => {
-    it('opens from Find on the home page and is not there before', async () => {
+    it('opens from Find on the home page, and is not there before, with the empty search field focused, finding books', async () => {
       const { user } = show();
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(queryElement('.dialog')).toBeNull();
       await user.click(find());
       expect(dialog()).toBeInTheDocument();
-    });
-
-    it('opens with the empty search field focused, finding books', async () => {
-      await open();
       expect(field()).toHaveFocus();
       expect(field()).toHaveValue('');
-      expect(inDialog().getByRole('button', { name: 'Books' })).toHaveAttribute('aria-pressed', 'true');
-      expect(inDialog().getByRole('button', { name: 'Records' })).toHaveAttribute('aria-pressed', 'false');
+      expect(modeButton(SearchMode.Books)).toHaveAttribute('aria-pressed', 'true');
+      expect(modeButton(SearchMode.Records)).toHaveAttribute('aria-pressed', 'false');
     });
 
     it('closes with Close, and the focus goes back to Find', async () => {
       const { user } = await opened();
-      await user.click(inDialog().getByRole('button', { name: 'Close' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await user.click(closeButton());
+      dialogGone();
       expect(find()).toHaveFocus();
     });
 
     it('closes with Escape', async () => {
       const { user } = await opened();
       await user.keyboard('{Escape}');
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      dialogGone();
     });
 
     it('forgets what was typed and found when it is closed', async () => {
-      const { user } = await opened({ [recordsAt('Дунай')]: hits([]) });
-      await user.type(field(), 'Дунай');
-      await user.click(inDialog().getByRole('button', { name: 'Records' }));
-      await user.click(inDialog().getByRole('button', { name: 'Close' }));
+      const { user } = await opened({ [recordsAt(QUERY)]: hits([]) });
+      await user.type(field(), QUERY);
+      await user.click(modeButton(SearchMode.Records));
+      await user.click(closeButton());
       await user.click(find());
       expect(field()).toHaveValue('');
-      expect(inDialog().getByRole('button', { name: 'Books' })).toHaveAttribute('aria-pressed', 'true');
+      expect(modeButton(SearchMode.Books)).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('a bug while downloading is reported and the dialog can be closed again', async () => {
@@ -121,36 +148,40 @@ describe('the find dialog', () => {
         },
       });
 
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
+      await user.click(downloads()[0]!);
       await waitFor(() => expect(reported).toHaveBeenCalledWith(bug));
-      await waitFor(() => expect(inDialog().getByRole('button', { name: 'Close' })).toBeEnabled());
+      await waitFor(() => expect(closeButton()).toBeEnabled());
       await user.keyboard('{Escape}');
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      dialogGone();
     });
 
     it('cannot be closed while a book downloads', async () => {
       const answer = deferred<RawAnswer>();
       const { user } = await opened({ [DOWNLOAD]: () => answer.promise });
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      expect(inDialog().getByRole('button', { name: 'Close' })).toBeDisabled();
+      await user.click(downloads()[0]!);
+      expect(closeButton()).toBeDisabled();
       await user.keyboard('{Escape}');
       expect(dialog()).toBeInTheDocument();
-      await act(async () => answer.resolve(refused('Nope')));
+      await act(async () => answer.resolve(refused(REFUSAL)));
     });
   });
 
   describe('the repository', () => {
     it('is not offered as a choice while there is only one', async () => {
       await opened();
-      expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+      expect(inDialog('.browse__repository')).toHaveAttribute('hidden');
     });
 
     it('is a choice among them all, each named with its address, when there are several', async () => {
       await opened({ [LIST]: listing(HEDGEHOG, ARCHIVE) });
-      const choice = inDialog().getByRole('combobox', { name: 'Repository' });
+      const choice = inDialog('.browse__repository');
 
-      expect(within(choice).getAllByRole('option').map((option) => option.textContent))
-        .toEqual(['Hedgehog (built-in)', 'Archive — https://ged.example.org']);
+      expect(choice).not.toHaveAttribute('hidden');
+
+      expect(allElements('option', choice).map((option) => option.textContent)).toEqual([
+        t('repositoryLabelBuiltIn', { name: HEDGEHOG.name }),
+        t('repositoryLabel', { name: ARCHIVE.name, address: ARCHIVE.address }),
+      ]);
     });
 
     it('chosen, has its books searched', async () => {
@@ -160,8 +191,8 @@ describe('the find dialog', () => {
         [heldAt(['a1'], ARCHIVE.address)]: held(),
       });
 
-      await user.selectOptions(inDialog().getByRole('combobox'), 'Archive — https://ged.example.org');
-      expect(await inDialog().findByText('Book a1')).toBeInTheDocument();
+      await user.selectOptions(inDialog('.browse__repository'), ARCHIVE.address);
+      await listed('a1');
     });
 
     it('cannot be changed while a book downloads', async () => {
@@ -171,126 +202,128 @@ describe('the find dialog', () => {
         [LIST]: listing(HEDGEHOG, ARCHIVE), [DOWNLOAD]: () => answer.promise,
       });
 
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      expect(inDialog().getByRole('combobox', { name: 'Repository' })).toBeDisabled();
-      await act(async () => answer.resolve(refused('Nope')));
+      await user.click(downloads()[0]!);
+      expect(inDialog('.browse__repository')).toBeDisabled();
+      await act(async () => answer.resolve(refused(REFUSAL)));
     });
 
     it('says why the list could not be read and reads it again on Retry', async () => {
       let healthy = false;
-      const { user } = await open({ [LIST]: () => (healthy ? listing(HEDGEHOG) : refused('Nope', 500)) });
-      expect(await inDialog().findByRole('status')).toHaveTextContent('Nope.');
+
+      const { user } = await open({
+        [LIST]: () => (healthy ? listing(HEDGEHOG) : refused(REFUSAL, 500)),
+      });
+
+      await waitFor(() => expect(statusText().textContent).toBe(REFUSAL_SENTENCE));
       healthy = true;
-      await user.click(inDialog().getByRole('button', { name: 'Retry' }));
-      expect(await inDialog().findByText('Book b1')).toBeInTheDocument();
+      await user.click(inDialog('.browse__retry'));
+      await waitFor(() => expect(titles()).toContain(titleOf('b1')));
     });
   });
 
   describe('searching', () => {
     it('finds the books for what is typed, after a pause in typing', async () => {
-      const { user } = await opened({ [booksAt('Дунай')]: books([book('b3')]), [heldAt(['b3'])]: held() });
-      await user.type(field(), 'Дунай');
-      expect(await inDialog().findByText('Book b3')).toBeInTheDocument();
+      const { user } = await opened({ [booksAt(QUERY)]: books([book('b3')]), [heldAt(['b3'])]: held() });
+      await user.type(field(), QUERY);
+      await listed('b3');
     });
 
     it('while it searches, says so in words for who hears the page, and draws the shape of the results', async () => {
       const found = deferred<RawAnswer>();
       await open({ [booksAt()]: () => found.promise, [heldAt(['b1'])]: held() });
-      const status = await inDialog().findByRole('status');
-      expect(status).toHaveTextContent('Searching…');
-      expect(status.closest('.browse__status')).toHaveClass('browse__status--loading');
-      expect(dialog().querySelector('.browse__skeleton')).toHaveClass('skeleton');
-      expect(dialog().querySelector('.browse__results')).toHaveAttribute('aria-busy', 'true');
+      await waitFor(() => expect(statusText().textContent).toBe(t('browseLoading')));
+      expect(inDialog('.browse__status')).toHaveClass('browse__status--loading');
+      expect(inDialog('.browse__skeleton')).toHaveClass('skeleton');
+      expect(inDialog('.browse__results')).toHaveAttribute('aria-busy', 'true');
       await act(async () => found.resolve(books([book('b1')])));
-      expect(await inDialog().findByText('Book b1')).toBeInTheDocument();
-      expect(dialog().querySelector('.skeleton')).toBeNull();
-      expect(dialog().querySelector('.browse__status')).not.toHaveClass('browse__status--loading');
-      expect(dialog().querySelector('.browse__results')).toHaveAttribute('aria-busy', 'false');
+      await listed('b1');
+      expect(queryElement('.skeleton', dialog())).toBeNull();
+      expect(inDialog('.browse__status')).not.toHaveClass('browse__status--loading');
+      expect(inDialog('.browse__results')).toHaveAttribute('aria-busy', 'false');
     });
 
     it('draws the shape of the results while the repositories are read, too', async () => {
-      const listed = deferred<RawAnswer>();
-      await open({ [LIST]: () => listed.promise });
-      expect(inDialog().getByRole('status')).toHaveTextContent('Loading…');
-      expect(dialog().querySelector('.browse__skeleton')).toHaveClass('skeleton');
-      await act(async () => listed.resolve(listing(HEDGEHOG)));
-      expect(await inDialog().findByText('Book b1')).toBeInTheDocument();
-      expect(dialog().querySelector('.skeleton')).toBeNull();
+      const listedRepositories = deferred<RawAnswer>();
+      await open({ [LIST]: () => listedRepositories.promise });
+      expect(statusText().textContent).toBe(t('repositoriesLoading'));
+      expect(inDialog('.browse__skeleton')).toHaveClass('skeleton');
+      await act(async () => listedRepositories.resolve(listing(HEDGEHOG)));
+      await listed('b1', 'b2');
+      expect(queryElement('.skeleton', dialog())).toBeNull();
     });
 
     it('finds at once on Enter', async () => {
       vi.useFakeTimers();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      const { http } = show({ [booksAt('Дунай')]: books([book('b3')]), [heldAt(['b3'])]: held() });
+      const { http } = show({ [booksAt(QUERY)]: books([book('b3')]), [heldAt(['b3'])]: held() });
       await user.click(find());
       await vi.advanceTimersByTimeAsync(0);
-      await user.type(field(), 'Дунай{Enter}');
+      await user.type(field(), `${QUERY}{Enter}`);
       await vi.advanceTimersByTimeAsync(0);
-      const route = booksAt('Дунай');
+      const route = booksAt(QUERY);
       expect(http.calls.filter((call) => `${call.method} ${call.path}` === route)).toHaveLength(1);
-      expect(inDialog().getByText('Book b3')).toBeInTheDocument();
+      expect(titles()).toEqual([titleOf('b3')]);
     });
 
     it('says what the field is for in each mode, and takes at most 100 characters for records', async () => {
       const { user } = await opened({ [recordsAt('')]: hits([]) });
-      expect(field()).toHaveAttribute('placeholder', 'Title, place or description');
+      expect(field()).toHaveAttribute('placeholder', t('browseSearch'));
       expect(field()).toHaveAttribute('maxlength', '200');
-      await user.click(inDialog().getByRole('button', { name: 'Records' }));
-      expect(field()).toHaveAttribute('placeholder', 'A name: Бугай Марія');
-      expect(field()).toHaveAccessibleName('A name: Бугай Марія');
+      await user.click(modeButton(SearchMode.Records));
+      expect(field()).toHaveAttribute('placeholder', t('recordsSearch'));
+      expect(field()).toHaveAccessibleName(t('recordsSearch'));
       expect(field()).toHaveAttribute('maxlength', '100');
       expect(field()).toHaveFocus();
     });
 
-    it('shows a book with its summary, Download… and its tip', async () => {
-      await opened();
-      const item = inDialog().getByText('Book b1').closest('.browse__item') as HTMLElement;
-      expect(item.querySelector('.book-summary__line')).toHaveTextContent('Домоткань · 1946');
-
-      expect(tipOf(within(item).getByRole('button', { name: 'Download…' })))
-        .toBe('Choose a folder for this book; it opens once it is there');
-    });
-
-    it('offers Open on a book already in a recent folder', async () => {
+    it('shows each book with its summary, Download… and its tip, and offers Open on one already in a recent folder', async () => {
       await open({ [heldAt(['b1', 'b2'])]: held('b2') });
-      const item = (await inDialog().findByText('Book b2')).closest('.browse__item') as HTMLElement;
-      expect(await within(item).findByRole('button', { name: 'Open' })).toBeInTheDocument();
-      const other = inDialog().getByText('Book b1').closest('.browse__item') as HTMLElement;
-      expect(within(other).queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+      await listed('b1', 'b2');
+      const [first, second] = items();
+
+      expect(allElements('.book-summary__line', first)[0]).toHaveTextContent(SUMMARY_LINE);
+      expect(tipOf(getElement('.browse__download', first))).toBe(t('downloadTitle'));
+      await waitFor(() => expect(getElement('.browse__open', second)).not.toHaveAttribute('hidden'));
+      expect(getElement('.browse__open', first)).toHaveAttribute('hidden');
     });
 
     it('says what went wrong, as an error, with Retry when trying again may help', async () => {
       await open({ [booksAt()]: refused('the repository cannot be reached', 502) });
-      const status = await inDialog().findByText('The repository cannot be reached.');
-      expect(status.closest('.browse__status')).toHaveClass('browse__status--error');
-      expect(inDialog().getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+      await waitFor(() => expect(statusText().textContent).toBe(t('browseUnreachable')));
+      expect(inDialog('.browse__status')).toHaveClass('browse__status--error');
+      expect(inDialog('.browse__retry')).not.toHaveAttribute('hidden');
     });
 
     it('says there is nothing found, not as an error and without Retry', async () => {
       await open({ [booksAt()]: books([]) });
-      const status = await inDialog().findByText('This repository has no books yet.');
-      expect(status.closest('.browse__status')).not.toHaveClass('browse__status--error');
-      expect(inDialog().queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+      await waitFor(() => expect(statusText().textContent).toBe(t('browseNoBooks')));
+      expect(inDialog('.browse__status')).not.toHaveClass('browse__status--error');
+      expect(inDialog('.browse__retry')).toHaveAttribute('hidden');
     });
 
     it('shows the records of a name grouped under their book', async () => {
       const { user } = await opened({
-        [recordsAt('Дунай')]: hits([hit('b1', 'r1'), hit('b1', 'r2')]), [heldAt(['b1'])]: held(),
+        [recordsAt(QUERY)]: hits([hit('b1', 'r1'), hit('b1', 'r2')]), [heldAt(['b1'])]: held(),
       });
 
-      await user.type(field(), 'Дунай');
-      await user.click(inDialog().getByRole('button', { name: 'Records' }));
-      const group = (await inDialog().findByText('Book b1')).closest('.browse__group') as HTMLElement;
-      expect(group.querySelector('.browse__group-detail')).toHaveTextContent('Домоткань · 1946–1947');
-      expect(group.querySelectorAll('.browse__hit')).toHaveLength(2);
+      await user.type(field(), QUERY);
+      await user.click(modeButton(SearchMode.Records));
+      const group = await findElement('.browse__group');
+      expect(getElement('.browse__group-title', group).textContent).toBe(titleOf('b1'));
+      expect(getElement('.browse__group-detail', group)).toHaveTextContent(RECORDS_DETAIL);
+      expect(allElements('.browse__hit', group)).toHaveLength(2);
     });
 
     it('says when the hits stop at the most a search shows', async () => {
-      const many = Array.from({ length: 200 }, (_, at) => hit('b1', `r${at}`));
-      const { user } = await opened({ [recordsAt('Дунай')]: hits(many), [heldAt(['b1'])]: held() });
-      await user.type(field(), 'Дунай');
-      await user.click(inDialog().getByRole('button', { name: 'Records' }));
-      expect(await inDialog().findByText('Showing the first 200: narrow the search.')).toBeVisible();
+      const many = Array.from({ length: CAP }, (_, at) => hit('b1', `r${at}`));
+      const { user } = await opened({ [recordsAt(QUERY)]: hits(many), [heldAt(['b1'])]: held() });
+      await user.type(field(), QUERY);
+      await user.click(modeButton(SearchMode.Records));
+
+      await waitFor(() => expect(inDialog('.browse__capped').textContent)
+        .toBe(t('recordsCapped', { count: CAP })));
+
+      expect(inDialog('.browse__capped')).toBeVisible();
     });
   });
 
@@ -303,78 +336,83 @@ describe('the find dialog', () => {
 
     it('are loaded on Load more, which goes with the last page', async () => {
       const { user } = await opened({ ...paged, [booksAt('', 'c2')]: books([book('b2')]) });
-      await user.click(inDialog().getByRole('button', { name: 'Load more' }));
-      expect(await inDialog().findByText('Book b2')).toBeInTheDocument();
-      expect(inDialog().queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+      await user.click(inDialog('.browse__more'));
+      await listed('b1', 'b2');
+      expect(inDialog('.browse__more')).toHaveAttribute('hidden');
     });
 
     it('say they are loading while they are', async () => {
       const page = deferred<RawAnswer>();
       const { user } = await opened({ ...paged, [booksAt('', 'c2')]: () => page.promise });
-      await user.click(inDialog().getByRole('button', { name: 'Load more' }));
-      const more = inDialog().getByRole('button', { name: 'Loading…' });
+      await user.click(inDialog('.browse__more'));
+      const more = inDialog('.browse__more');
+      expect(more.textContent).toBe(t('browseMoreLoading'));
       expect(more).toBeDisabled();
-      expect(more.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
-      expect(dialog().querySelector('.skeleton')).toBeNull();
+      expect(getElement('.spinner', more)).toHaveAttribute('aria-hidden', 'true');
+      expect(queryElement('.skeleton', dialog())).toBeNull();
       await act(async () => page.resolve(books([book('b2')])));
-      await waitFor(() => expect(dialog().querySelector('.spinner')).toBeNull());
+      await waitFor(() => expect(queryElement('.spinner', dialog())).toBeNull());
     });
 
     it('cannot be asked for while a book downloads', async () => {
       const answer = deferred<RawAnswer>();
       const { user } = await opened({ ...paged, [DOWNLOAD]: () => answer.promise });
-      await user.click(inDialog().getByRole('button', { name: 'Download…' }));
-      expect(inDialog().getByRole('button', { name: 'Load more' })).toBeDisabled();
-      await act(async () => answer.resolve(refused('Nope')));
+      await user.click(downloads()[0]!);
+      expect(inDialog('.browse__more')).toBeDisabled();
+      await act(async () => answer.resolve(refused(REFUSAL)));
     });
 
     it('take the focus to the first book they brought when Load more goes', async () => {
       const { user } = await opened({ ...paged, [booksAt('', 'c2')]: books([book('b2')]) });
-      await user.click(inDialog().getByRole('button', { name: 'Load more' }));
-      const item = (await inDialog().findByText('Book b2')).closest('.browse__item') as HTMLElement;
-      await waitFor(() => expect(within(item).getByRole('button', { name: 'Download…' })).toHaveFocus());
+      await user.click(inDialog('.browse__more'));
+      await listed('b1', 'b2');
+      await waitFor(() => expect(getElement('.browse__download', items()[1])).toHaveFocus());
     });
   });
 
   describe('getting a book', () => {
     it('opens the review page once the book is downloaded', async () => {
       const { user } = await opened({ [DOWNLOAD]: ok(OPENED) });
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(document.querySelector('.review')).toBeInTheDocument();
+      await user.click(downloads()[0]!);
+      await waitFor(() => dialogGone());
+      expect(getElement('.review')).toBeInTheDocument();
     });
 
     it('opens the review page for a book opened from its recent folder', async () => {
       const { user } = await open({ [heldAt(['b1', 'b2'])]: held('b1'), [OPEN]: ok(OPENED) });
-      await user.click(await inDialog().findByRole('button', { name: 'Open' }));
-      await waitFor(() => expect(document.querySelector('.review')).toBeInTheDocument());
+      await waitFor(() => expect(getElement('.browse__open', items()[0])).not.toHaveAttribute('hidden'));
+      await user.click(getElement('.browse__open', items()[0]));
+      await waitFor(() => expect(getElement('.review')).toBeInTheDocument());
     });
 
     it('says the book is downloading, and every control waits', async () => {
       const answer = deferred<RawAnswer>();
       const { user } = await opened({ [DOWNLOAD]: () => answer.promise });
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      const downloading = inDialog().getByRole('button', { name: 'Downloading…' });
+      await user.click(downloads()[0]!);
+      const downloading = downloads()[0]!;
+      expect(downloading.textContent).toBe(t('downloading'));
       expect(downloading).toBeDisabled();
-      expect(downloading.querySelector('.spinner')).toHaveAttribute('aria-hidden', 'true');
-      expect(dialog().querySelectorAll('.spinner')).toHaveLength(1);
+      expect(getElement('.spinner', downloading)).toHaveAttribute('aria-hidden', 'true');
+      expect(allElements('.spinner', dialog())).toHaveLength(1);
       expect(field()).toBeDisabled();
-      expect(inDialog().getByRole('button', { name: 'Records' })).toBeDisabled();
-      await act(async () => answer.resolve(refused('Nope')));
+      expect(modeButton(SearchMode.Records)).toBeDisabled();
+      await act(async () => answer.resolve(refused(REFUSAL)));
     });
 
     it('says under the book why its download failed', async () => {
-      const { user } = await opened({ [DOWNLOAD]: refused('this folder already holds a book') });
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      const item = inDialog().getByText('Book b1').closest('.browse__item') as HTMLElement;
-      expect(await within(item).findByText(/^This folder already holds a book\. Choose/)).toBeVisible();
+      const { user } = await opened({ [DOWNLOAD]: refused(FOLDER_REFUSAL) });
+      await user.click(downloads()[0]!);
+      const failure = getElement('.browse__error', items()[0]);
+      await waitFor(() => expect(failure.textContent).toBe(`${FOLDER_REFUSAL_SENTENCE} ${t('downloadHint')}`));
+      expect(failure).toBeVisible();
     });
 
     it('says outside the desktop window that downloading needs the desktop app', async () => {
       const { user } = await opened({}, { desktop: false });
-      expect(inDialog().getByText('Downloading needs the desktop app.')).not.toBeVisible();
-      await user.click(inDialog().getAllByRole('button', { name: 'Download…' })[0]!);
-      expect(inDialog().getByText('Downloading needs the desktop app.')).toBeVisible();
+      expect(inDialog('.browse__desktop').textContent).toBe(t('downloadDesktop'));
+      expect(inDialog('.browse__desktop')).not.toBeVisible();
+      await user.click(downloads()[0]!);
+      expect(inDialog('.browse__desktop')).toBeVisible();
     });
   });
 });

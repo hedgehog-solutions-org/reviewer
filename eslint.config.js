@@ -77,7 +77,25 @@ const PAGE_FILES = ['src/web/**/*.{ts,tsx}', `${TESTS}/**/*.{ts,tsx}`, 'vite.con
 
 // The folders of tests/web whose tests follow the rules of the page's tests (README): a folder
 // is added here once its tests are converted, until the list is every folder.
-const RULED_TESTS = ['app', 'components', 'hooks', 'i18n', 'platform', 'support']
+const RULED_TESTS = [
+  'app',
+  'components',
+  'hooks',
+  'i18n',
+  'platform',
+  'support',
+  'pages/home',
+  'pages/review/hooks',
+  'pages/review/components/transcript',
+  'pages/review/components/book-log-dialog',
+  'pages/review/components/commit-dialog',
+  'pages/review/components/details-dialog',
+  'pages/review/components/history-dialog',
+  'pages/review/components/leave-dialog',
+  'pages/review/components/publish-dialog',
+  'pages/review/components/entry-detail',
+  'pages/review/components/record-diff',
+]
   .map((folder) => `${TESTS}/${folder}/**/*.{ts,tsx}`);
 
 // Airbnb's React rules, applied to the Preact app only.

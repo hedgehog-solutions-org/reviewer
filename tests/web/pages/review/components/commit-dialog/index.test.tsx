@@ -1,17 +1,20 @@
-import {
-  act, fireEvent, screen, waitFor, within,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
+import { CardAction } from '@contexts/commit';
+import { useReview } from '@contexts/review';
 import { ChangeState } from '@domain/sync';
 import CommitDialog from '@pages/review/components/commit-dialog';
 import {
   TWO_EDITS, conflict, edited, heldChange, statusChange, withChanges,
 } from '../../../../support/commit-views';
 import deferred from '../../../../support/deferred';
+import {
+  allElements, findElement, getElement, queryElement,
+} from '../../../../support/elements';
 import { ok } from '../../../../support/fake-http';
 import {
   SYNC, mountCommit, openCommit, sentTo,
@@ -19,18 +22,41 @@ import {
 import { press } from '../../../../support/review-probe';
 import { linked } from '../../../../support/sync-views';
 import tipOf from '../../../../support/tips';
+import { t, tc } from '../../../../support/words';
 
 const PUSH = 'POST /api/books/a/push';
 const UNDO = 'POST /api/books/a/sync/undo';
+const REPOSITORY_NAME = 'Example Repository';
+const PART_TITLE = 'Births';
+const HEAD = 'head:p1';
+const FIRST = 'record:r1';
+const SECOND = 'record:r2';
+const STATUS = 'part:p1';
+const PROBLEM = 'Record r1: no name';
+const VIEW_HERE = 'sync view: here';
 
-const mount = (view = TWO_EDITS, routes = {}) => mountCommit(<CommitDialog />, view, routes);
+const LockedProbe = () => <p className="probe__locked" hidden={!useReview().locked} />;
 
-const list = () => screen.getByRole('listbox', { name: 'Your local changes' });
-const option = (name: RegExp) => within(list()).getByRole('option', { name });
-const pushButton = () => screen.getByRole('button', { name: /^Push/ });
+const mount = (view = TWO_EDITS, routes = {}) => mountCommit(
+  <>
+    <CommitDialog />
+    <LockedProbe />
+  </>,
+  view,
+  routes,
+);
+
+const dialog = () => getElement('.dialog.commit');
+const list = () => getElement('.commit__list');
+const rows = () => allElements('.commit__row');
+const row = (id: string) => getElement(`.commit__row[data-row="${id}"]`);
+const tickOf = (id: string) => getElement('.commit__tick', row(id));
+const pushButton = () => getElement('.commit__push');
+const undoButton = () => getElement(`.commit__card [data-action="${CardAction.Undo}"]`);
 const keyOnList = (key: string) => fireEvent.keyDown(list(), { key });
+const nameOf = (record: string) => edited(record).title;
 
-describe('the commit dialog', () => {
+describe('<CommitDialog>', () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = vi.fn();
   });
@@ -40,13 +66,26 @@ describe('the commit dialog', () => {
   });
 
   describe('its frame', () => {
-    it('is titled with the repository it pushes to', async () => {
+    it('once opened it is titled with the repository it pushes to and lists the parts and their changes, each ticked to go, the first row selected, and takes the focus', async () => {
       await mount();
       await openCommit();
-      expect(screen.getByRole('dialog', { name: 'Push to Example Repository' })).toHaveClass('commit');
+      expect(dialog()).toHaveClass('commit');
+      expect(getElement('.commit__title').textContent).toBe(t('commitTitle', { repository: REPOSITORY_NAME }));
+      expect(list()).toHaveAttribute('aria-label', t('commitList'));
+      expect(rows().map((each) => each.dataset.row)).toEqual([HEAD, FIRST, SECOND]);
+      expect(getElement('.commit__name', row(HEAD)).textContent).toBe(t('commitPartRow', { part: PART_TITLE, count: '2' }));
+      expect(getElement('.commit__name', row(FIRST)).textContent).toBe(`1 · ${nameOf('r1')}`);
+      expect(getElement('.commit__kind', row(FIRST)).textContent).toBe(t('changeEdit'));
+      expect(getElement('.commit__name', row(SECOND)).textContent).toBe(`2 · ${nameOf('r2')}`);
+      expect(row(FIRST)).toHaveAttribute('aria-checked', 'true');
+      expect(row(HEAD)).toHaveAttribute('aria-selected', 'true');
+      expect(list()).toHaveAttribute('aria-activedescendant', row(HEAD).id);
+      expect(getElement('.commit__pane-title').textContent).toBe(PART_TITLE);
+      expect(getElement('.commit__pane .commit__hint').textContent).toBe(t('commitPartHint'));
+      expect(list()).toHaveFocus();
     });
 
-    it('says it is loading until the changes asked on opening come', async () => {
+    it('says it is loading until the changes asked on opening come, then that there are none, and with none the focus is on its close button', async () => {
       const late = deferred<RawAnswer>();
       let reads = 0;
 
@@ -58,154 +97,111 @@ describe('the commit dialog', () => {
         },
       });
 
-      await screen.findByText('sync view: here');
+      await waitFor(() => expect(getElement('.commit-probe__view').textContent).toBe(VIEW_HERE));
       press('open commit');
-      expect(await screen.findByRole('status')).toHaveTextContent('Loading…');
-      expect(screen.getByRole('status')).toHaveClass('skeleton', 'commit__skeleton');
-      expect(document.querySelector('.commit__list')).toHaveAttribute('aria-busy', 'true');
-      expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
+      const skeleton = await findElement('.commit__skeleton');
+      await waitFor(() => expect(getElement('.skeleton__label', skeleton).textContent).toBe(t('changesLoading')));
+      expect(skeleton).toHaveAttribute('role', 'status');
+      expect(list()).toHaveAttribute('aria-busy', 'true');
+      expect(skeleton.closest('[aria-busy="true"]')).toBeNull();
       await act(async () => late.resolve(ok(linked())));
-      expect(await screen.findByText('No local changes.')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveClass('commit__empty');
-      expect(document.querySelector('.skeleton')).toBeNull();
-      expect(document.querySelector('.commit__list')).toHaveAttribute('aria-busy', 'false');
-    });
-
-    it('with no local change the focus is on its close button', async () => {
-      await mount(linked());
-      await openCommit();
-      expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
-    });
-
-    it('the list takes the focus when it opens', async () => {
-      await mount();
-      await openCommit();
-      expect(list()).toHaveFocus();
+      await waitFor(() => expect(getElement('.commit__empty').textContent).toBe(t('changesNone')));
+      expect(getElement('.commit__empty')).toHaveAttribute('role', 'status');
+      expect(queryElement('.skeleton')).toBeNull();
+      expect(list()).toHaveAttribute('aria-busy', 'false');
+      expect(getElement('.commit__close')).toHaveFocus();
     });
 
     it('Cancel, the close button and Escape each close it', async () => {
       await mount();
       await openCommit();
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(getElement('.commit__cancel'));
+      expect(queryElement('.dialog.commit')).toBeNull();
       await openCommit();
-      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(getElement('.commit__close')).toHaveAccessibleName(t('close'));
+      fireEvent.click(getElement('.commit__close'));
+      expect(queryElement('.dialog.commit')).toBeNull();
       await openCommit();
       fireEvent.keyDown(list(), { key: 'Escape' });
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog.commit')).toBeNull();
     });
 
     it('leaving the page closes it and leaves nothing held', async () => {
       await mount();
       await openCommit();
       act(() => dialogStack.cancelAll());
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog.commit')).toBeNull();
       expect(dialogStack.anyShown).toBe(false);
-      expect(screen.getByText('locked: no')).toBeInTheDocument();
+      expect(getElement('.probe__locked')).not.toBeVisible();
     });
 
     it('lists the validator’s problems at the top', async () => {
-      await mount(withChanges([edited('r1')], { problems: ['Record r1: no name'] }));
+      await mount(withChanges([edited('r1')], { problems: [PROBLEM] }));
       await openCommit();
-      expect(screen.getByText('Some local changes no longer fit the book in the repository:')).toBeInTheDocument();
-      expect(screen.getByText('Record r1: no name')).toHaveClass('commit__problem');
+      expect(getElement('.commit__problems-title').textContent).toBe(t('changesProblems'));
+      expect(getElement('.commit__problem').textContent).toBe(PROBLEM);
     });
 
     it('says how many suggestions any push withdraws', async () => {
       await mount(linked({ withdrawals: 2 }));
       await openCommit();
-      expect(screen.getByText('2 suggestions you took back will be withdrawn')).toBeInTheDocument();
+      expect(getElement('.commit__withdrawn').textContent).toBe(tc(2, 'commitWithdrawn', { n: '2' }));
       expect(pushButton()).toBeEnabled();
     });
   });
 
   describe('the list of changes', () => {
-    it('is a listbox of the parts and their changes, each ticked to go', async () => {
-      await mount();
-      await openCommit();
-
-      expect(within(list()).getAllByRole('option').map((row) => row.textContent)).toEqual([
-        'Births (2)', '1 · Record r1Edited', '2 · Record r2Edited',
-      ]);
-
-      expect(option(/Record r1/)).toHaveAttribute('aria-checked', 'true');
-    });
-
-    it('the first row is selected and named as the list’s active one', async () => {
-      await mount();
-      await openCommit();
-      const head = option(/Births/);
-      expect(head).toHaveAttribute('aria-selected', 'true');
-      expect(list()).toHaveAttribute('aria-activedescendant', head.id);
-    });
-
-    it('arrow keys, Home and End move the selection', async () => {
+    it('arrow keys, Home and End move the selection, and the row it moves to is brought into sight', async () => {
       await mount();
       await openCommit();
       keyOnList('ArrowDown');
-      expect(option(/Record r1/)).toHaveAttribute('aria-selected', 'true');
+      expect(row(FIRST)).toHaveAttribute('aria-selected', 'true');
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
       keyOnList('End');
-      expect(option(/Record r2/)).toHaveAttribute('aria-selected', 'true');
+      expect(row(SECOND)).toHaveAttribute('aria-selected', 'true');
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([row(SECOND)]);
       keyOnList('ArrowUp');
-      expect(option(/Record r1/)).toHaveAttribute('aria-selected', 'true');
+      expect(row(FIRST)).toHaveAttribute('aria-selected', 'true');
       keyOnList('Home');
-      expect(option(/Births/)).toHaveAttribute('aria-selected', 'true');
+      expect(row(HEAD)).toHaveAttribute('aria-selected', 'true');
     });
 
-    it('Space ticks or unticks the selected row', async () => {
+    it('Space ticks or unticks the selected row, and a part’s tick ticks or unticks all its changes and says when only some are', async () => {
       await mount();
       await openCommit();
       keyOnList('ArrowDown');
       keyOnList(' ');
-      expect(option(/Record r1/)).toHaveAttribute('aria-checked', 'false');
-      expect(pushButton()).toHaveTextContent('Push 1 change');
-    });
-
-    it('a part’s tick ticks or unticks all its changes, and says when only some are', async () => {
-      await mount();
-      await openCommit();
-      keyOnList('ArrowDown');
-      keyOnList(' ');
-      expect(option(/Births/)).toHaveAttribute('aria-checked', 'mixed');
+      expect(row(FIRST)).toHaveAttribute('aria-checked', 'false');
+      expect(pushButton().textContent).toBe(tc(1, 'commitPush', { n: '1' }));
+      expect(row(HEAD)).toHaveAttribute('aria-checked', 'mixed');
       keyOnList('Home');
       keyOnList(' ');
-      expect(option(/Births/)).toHaveAttribute('aria-checked', 'true');
+      expect(row(HEAD)).toHaveAttribute('aria-checked', 'true');
+      expect(row(FIRST)).toHaveAttribute('aria-checked', 'true');
     });
 
     it('clicking a row selects it and shows its change beside the list', async () => {
       await mount();
       await openCommit();
-      fireEvent.click(option(/Record r2/));
-      expect(option(/Record r2/)).toHaveAttribute('aria-selected', 'true');
-      expect(document.querySelector('.commit__pane [data-item="edit:r2"]')).not.toBeNull();
+      fireEvent.click(row(SECOND));
+      expect(row(SECOND)).toHaveAttribute('aria-selected', 'true');
+      expect(queryElement('.commit__pane [data-item="edit:r2"]')).not.toBeNull();
       expect(list()).toHaveFocus();
     });
 
     it('clicking a row’s tick unticks it', async () => {
       await mount();
       await openCommit();
-      const tick = option(/Record r2/).querySelector('.commit__tick')!;
-      fireEvent.click(tick);
-      expect(option(/Record r2/)).toHaveAttribute('aria-checked', 'false');
-    });
-
-    it('a part’s head shows what its tick does', async () => {
-      await mount();
-      await openCommit();
-
-      expect(document.querySelector('.commit__pane')).toHaveTextContent(
-        'BirthsIts tick ticks or unticks every change of this part at once.',
-      );
+      fireEvent.click(tickOf(SECOND));
+      expect(row(SECOND)).toHaveAttribute('aria-checked', 'false');
     });
 
     it('a held change cannot be ticked and says why', async () => {
       await mount(withChanges([heldChange('r1'), edited('r2')]));
       await openCommit();
-      const tick = option(/Record r1/).querySelector('.commit__tick')!;
-      expect(tick).toBeDisabled();
-      expect(tipOf(tick)).toMatch(/^Not sent: /);
-      expect(option(/Record r1/).querySelector('.commit__where--held')).not.toBeNull();
+      expect(tickOf(FIRST)).toBeDisabled();
+      expect(tipOf(tickOf(FIRST))).toBe(t('changeHeld', { reason: t('heldTooLarge') }));
+      expect(queryElement('.commit__where--held', row(FIRST))).not.toBeNull();
     });
 
     it('a status waits for every changed record of its part to be ticked, and says so', async () => {
@@ -213,24 +209,14 @@ describe('the commit dialog', () => {
       await openCommit();
       keyOnList('ArrowDown');
       keyOnList(' ');
-      const status = option(/status/).querySelector('.commit__tick')!;
-      expect(status).toBeDisabled();
-      expect(tipOf(status)).toMatch(/tick them first/);
+      expect(tickOf(STATUS)).toBeDisabled();
+      expect(tipOf(tickOf(STATUS))).toBe(t('commitStatusFirst'));
     });
 
     it('a chip opens the dialog with its change selected', async () => {
       await mount();
       await openCommit('open at r2');
-      expect(option(/Record r2/)).toHaveAttribute('aria-selected', 'true');
-    });
-
-    it('the row the selection moves to is brought into sight', async () => {
-      await mount();
-      await openCommit();
-      vi.mocked(Element.prototype.scrollIntoView).mockClear();
-      keyOnList('End');
-      const scrolled = vi.mocked(Element.prototype.scrollIntoView).mock.contexts;
-      expect(scrolled).toEqual([within(list()).getAllByRole('option').at(-1)]);
+      expect(row(SECOND)).toHaveAttribute('aria-selected', 'true');
     });
 
     it('a new view while it is open keeps the ticks, the selection and the scroll', async () => {
@@ -238,15 +224,15 @@ describe('the commit dialog', () => {
       await mount(TWO_EDITS, { 'POST /api/books/a/sync/check': () => ok(later.view) });
       await openCommit();
       later.view = withChanges([edited('r1'), edited('r2'), edited('r3')]);
-      fireEvent.click(option(/Record r2/));
+      fireEvent.click(row(SECOND));
       keyOnList(' ');
-      const scroller = document.querySelector('.commit__scroll')!;
+      const scroller = getElement('.commit__scroll');
       scroller.scrollTop = 40;
       vi.mocked(Element.prototype.scrollIntoView).mockClear();
       press('recheck');
-      await waitFor(() => expect(within(list()).getAllByRole('option')).toHaveLength(5));
-      expect(option(/Record r2/)).toHaveAttribute('aria-selected', 'true');
-      expect(option(/Record r2/)).toHaveAttribute('aria-checked', 'false');
+      await waitFor(() => expect(rows()).toHaveLength(5));
+      expect(row(SECOND)).toHaveAttribute('aria-selected', 'true');
+      expect(row(SECOND)).toHaveAttribute('aria-checked', 'false');
       expect(scroller.scrollTop).toBe(40);
       expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     });
@@ -258,45 +244,45 @@ describe('the commit dialog', () => {
       await openCommit();
       keyOnList('End');
       keyOnList(' ');
-      expect(pushButton()).toHaveTextContent('Push 1 change');
+      expect(pushButton().textContent).toBe(tc(1, 'commitPush', { n: '1' }));
       fireEvent.click(pushButton());
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryElement('.dialog.commit')).toBeNull();
       await waitFor(() => expect(sentTo(http, PUSH)).toEqual([{ only: ['record:r1'] }]));
     });
 
-    it('the dialog draws Push disabled while nothing is ticked', async () => {
+    it('is disabled while nothing is ticked', async () => {
       await mount();
       await openCommit();
       keyOnList(' ');
       expect(pushButton()).toBeDisabled();
     });
 
-    it('the dialog draws Push disabled while a conflict stands, and says why', async () => {
+    it('is disabled while a conflict stands, and says why', async () => {
       await mount(withChanges([edited('r2')], { conflicts: [conflict('r1')] }));
       await openCommit();
       expect(pushButton()).toBeDisabled();
-      expect(tipOf(pushButton())).toBe('Settle the conflicts first: a push waits for them');
+      expect(tipOf(pushButton())).toBe(t('commitPushConflicts'));
     });
 
-    it('the dialog draws every button waiting while an action runs', async () => {
+    it('every button waits while an action runs', async () => {
       const late = deferred<RawAnswer>();
       await mount(TWO_EDITS, { [UNDO]: () => late.promise });
       await openCommit();
-      fireEvent.click(option(/Record r1/));
-      fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      fireEvent.click(row(FIRST));
+      fireEvent.click(undoButton());
       await waitFor(() => expect(pushButton()).toBeDisabled());
-      expect(screen.getByRole('dialog')).toHaveAttribute('aria-busy', 'true');
-      expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
+      expect(dialog()).toHaveAttribute('aria-busy', 'true');
+      expect(undoButton()).toBeDisabled();
       expect(list()).toHaveFocus();
       await act(async () => late.resolve(ok(TWO_EDITS)));
       await waitFor(() => expect(pushButton()).toBeEnabled());
-      expect(screen.getByRole('dialog')).toHaveAttribute('aria-busy', 'false');
+      expect(dialog()).toHaveAttribute('aria-busy', 'false');
     });
 
     it('a change waiting for a moderator is not listed', async () => {
       await mount(withChanges([edited('r1', { state: ChangeState.Waiting }), edited('r2')]));
       await openCommit();
-      expect(within(list()).queryByRole('option', { name: /Record r1/ })).toBeNull();
+      expect(rows().map((each) => each.dataset.row)).toEqual([HEAD, SECOND]);
     });
   });
 });

@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -10,6 +8,7 @@ import { SyncProvider } from '@contexts/sync';
 import { ChangeState } from '@domain/sync';
 import Transcript from '@pages/review/components/transcript';
 import { edited, statusChange, withChanges } from '../../../../support/commit-views';
+import { getElement } from '../../../../support/elements';
 import { ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 
@@ -38,14 +37,16 @@ const CommitShown = () => {
 
   return (
     <>
-      <p>{`commit: ${sheet ? `open at ${sheet.selected ?? '-'}` : 'closed'}`}</p>
-      <button type="button" onClick={() => select('status:p1')}>select status</button>
+      <p className="probe__commit" data-at={sheet ? (sheet.selected ?? '-') : undefined} />
+      <button type="button" className="probe__select-status" onClick={() => select('status:p1')}>select status</button>
     </>
   );
 };
 
-const part = (id: string) => document.querySelector<HTMLElement>(`.part[data-part="${id}"]`)!;
-const card = (index: number) => document.querySelector<HTMLElement>(`.record[data-record="${index}"]`)!;
+const part = (id: string) => getElement(`.part[data-part="${id}"]`);
+const card = (index: number) => getElement(`.record[data-record="${index}"]`);
+const committedAt = () => getElement('.probe__commit').dataset.at;
+const commitOpenAt = (at: string) => waitFor(() => expect(committedAt()).toBe(at));
 
 const mount = async () => {
   const mounted = await mountReview(
@@ -66,8 +67,8 @@ const mount = async () => {
     },
   );
 
-  fireEvent.click(part('p1').querySelector('.part__head')!);
-  await waitFor(() => expect(card(0).querySelector('.record__sync')).toBeVisible());
+  fireEvent.click(getElement('.part__head', part('p1')));
+  await waitFor(() => expect(getElement('.record__sync', card(0))).toBeVisible());
 
   return mounted;
 };
@@ -79,37 +80,37 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('the chips of the transcript', () => {
+describe('<Transcript>', () => {
   it('a record’s chip is a button that opens the commit dialog at its change', async () => {
     await mount();
-    const chip = card(0).querySelector<HTMLButtonElement>('.record__sync')!;
+    const chip = getElement<HTMLButtonElement>('.record__sync', card(0));
     expect(chip.type).toBe('button');
 
     await act(async () => {
       fireEvent.click(chip);
     });
 
-    expect(await screen.findByText('commit: open at record:r1')).toBeInTheDocument();
+    await commitOpenAt('record:r1');
   });
 
   it('a part’s chip opens the commit dialog at its status', async () => {
     await mount();
 
     await act(async () => {
-      fireEvent.click(part('p1').querySelector('.part__sync')!);
+      fireEvent.click(getElement('.part__sync', part('p1')));
     });
 
-    expect(await screen.findByText('commit: open at part:p1')).toBeInTheDocument();
+    await commitOpenAt('part:p1');
   });
 
   it('a part’s chip does not fold or unfold its part', async () => {
     await mount();
 
     await act(async () => {
-      fireEvent.click(part('p1').querySelector('.part__sync')!);
+      fireEvent.click(getElement('.part__sync', part('p1')));
     });
 
-    expect(part('p1').querySelector('.part__head')).toHaveAttribute('aria-expanded', 'true');
+    expect(getElement('.part__head', part('p1'))).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('opening the dialog and a change of what it shows draw no record card again', async () => {
@@ -124,12 +125,12 @@ describe('the chips of the transcript', () => {
     cards.length = 0;
 
     await act(async () => {
-      fireEvent.click(card(0).querySelector('.record__sync')!);
+      fireEvent.click(getElement('.record__sync', card(0)));
     });
 
-    await screen.findByText('commit: open at record:r1');
-    fireEvent.click(screen.getByRole('button', { name: 'select status' }));
-    await screen.findByText('commit: open at status:p1');
+    await commitOpenAt('record:r1');
+    fireEvent.click(getElement('.probe__select-status'));
+    await commitOpenAt('status:p1');
     expect(cards).toEqual([]);
   });
 });

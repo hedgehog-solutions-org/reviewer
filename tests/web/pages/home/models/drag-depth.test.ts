@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import DragDepth from '@pages/home/models/drag-depth';
 
-describe('the folder dragged over the window', () => {
+describe('DragDepth', () => {
   it('is over the window from the first element it enters', () => {
     expect(DragDepth.isOver(DragDepth.enter(0))).toBe(true);
   });

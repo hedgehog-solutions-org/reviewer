@@ -12,12 +12,18 @@ const marks = (element: HTMLElement) => [...element.querySelectorAll('.mark')].m
   className: mark.className, kind: (mark as HTMLElement).dataset.kind, text: mark.textContent,
 }));
 
-describe('drawing a value with its marks', () => {
+const PLAIN = 'Ivan Petrenko';
+const UNREADABLE = '[unreadable]';
+const WRITTEN = 'a __b__ c ~~d~~ e';
+const SHOWN = 'a b c d e';
+const MARKUP = '<b>bold</b>';
+
+describe('drawMarks()', () => {
   it('text with no marks is drawn as plain text', () => {
-    const element = drawn('Ivan Petrenko');
+    const element = drawn(PLAIN);
     expect(element.childNodes).toHaveLength(1);
     expect(element.firstChild?.nodeType).toBe(Node.TEXT_NODE);
-    expect(element.textContent).toBe('Ivan Petrenko');
+    expect(element.textContent).toBe(PLAIN);
   });
 
   it('an uncertain reading is drawn as an uncertain mark around its text', () => {
@@ -33,25 +39,25 @@ describe('drawing a value with its marks', () => {
   });
 
   it('an unreadable place is drawn as an unreadable mark that says so', () => {
-    expect(marks(drawn('Taras [unreadable]'))).toEqual([
-      { className: 'mark mark--unreadable', kind: 'unreadable', text: '[unreadable]' },
+    expect(marks(drawn(`Taras ${UNREADABLE}`))).toEqual([
+      { className: 'mark mark--unreadable', kind: 'unreadable', text: UNREADABLE },
     ]);
   });
 
   it('the text around the marks is kept in its order', () => {
-    expect(drawn('a __b__ c ~~d~~ e').textContent).toBe('a b c d e');
+    expect(drawn(WRITTEN).textContent).toBe(SHOWN);
   });
 
   it('a value is never read as markup', () => {
-    const element = drawn('<b>bold</b>');
+    const element = drawn(MARKUP);
     expect(element.querySelector('b')).toBeNull();
-    expect(element.textContent).toBe('<b>bold</b>');
+    expect(element.textContent).toBe(MARKUP);
   });
 
   it('drawing again replaces what was drawn', () => {
     const element = drawn('__old__');
-    drawMarks(element, 'new');
-    expect(element.textContent).toBe('new');
+    drawMarks(element, PLAIN);
+    expect(element.textContent).toBe(PLAIN);
     expect(marks(element)).toEqual([]);
   });
 

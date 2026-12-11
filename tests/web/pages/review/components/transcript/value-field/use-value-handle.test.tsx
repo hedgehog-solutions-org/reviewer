@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import { useLayoutEffect } from 'preact/hooks';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
@@ -11,14 +9,23 @@ import type { Editing } from '@typings/editing-context';
 import Transcript from '@pages/review/components/transcript';
 import { reviewingAppState } from '../../../../../support/app-state';
 import deferred from '../../../../../support/deferred';
+import { getElement, queryElement } from '../../../../../support/elements';
 import { type Route, ok } from '../../../../../support/fake-http';
 import mountReview from '../../../../../support/mount-review';
+import { findProbeReading, probeReading } from '../../../../../support/probe-reading';
 import { onePart, payload } from '../../../../../support/books';
 import { registers } from '../../../../../support/registers';
 import { press } from '../../../../../support/review-probe';
 import flush from '../../../../../support/flush';
 
 const NAME = 'fields.name';
+const SAVED = '__Ivan__ Petrenko';
+const FULL_NAME = 'Ivan Petrenko';
+const SHORT_NAME = 'Ivan P';
+const LONGER_NAME = 'Ivan Petro';
+const TYPED = 'Typed';
+const TYPED_OVER = 'Olena Typed';
+const FILE_NAME = 'Iwan Petrenko';
 const driven: { editing: Editing | null } = { editing: null };
 
 const Driver = () => {
@@ -31,8 +38,8 @@ const Driver = () => {
   return null;
 };
 
-const field = (container: Element, record = 0, key = NAME) => (
-  container.querySelector<HTMLElement>(`.value[data-record="${record}"][data-key="${key}"]`)!
+const field = (record = 0, key = NAME) => (
+  getElement(`.value[data-record="${record}"][data-key="${key}"]`)
 );
 
 const mount = async (routes: Record<string, Route> = {}) => {
@@ -47,7 +54,7 @@ const mount = async (routes: Record<string, Route> = {}) => {
     routes: { 'PUT /api/books/a': ok({ version: 'v2' }), ...routes },
   });
 
-  fireEvent.click(mounted.container.querySelector('.part[data-part="p1"] .part__head')!);
+  fireEvent.click(getElement('.part[data-part="p1"] .part__head'));
 
   return mounted;
 };
@@ -86,34 +93,34 @@ afterEach(() => {
   driven.editing = null;
 });
 
-describe('editing a value', () => {
+describe('useValueHandle()', () => {
   it('a value left is saved with the text it holds', async () => {
-    const { container, http } = await mount();
-    typeIn(field(container), 'Ivan Petrenko');
-    act(() => field(container).blur());
-    expect(await screen.findByText('version: v2')).toBeInTheDocument();
-    expect(saves(http)).toEqual(['Ivan Petrenko']);
+    const { http } = await mount();
+    typeIn(field(), FULL_NAME);
+    act(() => field().blur());
+    await findProbeReading('version', 'v2');
+    expect(saves(http)).toEqual([FULL_NAME]);
   });
 
   it('typing in a value is told to whoever follows what is typed', async () => {
-    const { container } = await mount();
+    await mount();
     const told = vi.fn();
     const stop = driven.editing!.onTyped(told);
-    typeIn(field(container), 'Ivan Petrenko');
+    typeIn(field(), FULL_NAME);
     expect(told).toHaveBeenCalledTimes(1);
     stop();
-    typeIn(field(container), 'Ivan');
+    typeIn(field(), 'Ivan');
     expect(told).toHaveBeenCalledTimes(1);
   });
 
   it('a value left for the repository bar is not saved yet', async () => {
-    const { container, http } = await mount();
+    const { http } = await mount();
     const bar = document.createElement('div');
     bar.className = 'repository-bar';
     const pull = document.createElement('button');
     bar.append(pull);
     document.body.append(bar);
-    typeIn(field(container), 'Ivan Petrenko');
+    typeIn(field(), FULL_NAME);
     act(() => pull.focus());
     await flush();
     expect(saves(http)).toEqual([]);
@@ -121,37 +128,37 @@ describe('editing a value', () => {
   });
 
   it('holds the text as the server last stored it, and takes the text a save stored', async () => {
-    const { container } = await mount();
-    expect(field(container)).toHaveAttribute('data-saved', '__Ivan__ Petrenko');
-    typeIn(field(container), 'Ivan');
-    act(() => field(container).blur());
-    await screen.findByText('version: v2');
-    expect(field(container)).toHaveAttribute('data-saved', 'Ivan');
+    await mount();
+    expect(field()).toHaveAttribute('data-saved', SAVED);
+    typeIn(field(), 'Ivan');
+    act(() => field().blur());
+    await findProbeReading('version', 'v2');
+    expect(field()).toHaveAttribute('data-saved', 'Ivan');
   });
 
   it('Enter ends the edit: the value is left and saved', async () => {
-    const { container, http } = await mount();
-    typeIn(field(container), 'Ivan P');
-    const enter = fireEvent.keyDown(field(container), { key: 'Enter' });
+    const { http } = await mount();
+    typeIn(field(), SHORT_NAME);
+    const enter = fireEvent.keyDown(field(), { key: 'Enter' });
     expect(enter).toBe(false);
-    expect(document.activeElement).not.toBe(field(container));
-    await screen.findByText('version: v2');
-    expect(saves(http)).toEqual(['Ivan P']);
+    expect(document.activeElement).not.toBe(field());
+    await findProbeReading('version', 'v2');
+    expect(saves(http)).toEqual([SHORT_NAME]);
   });
 
   it('Enter that confirms a composition does not end the edit', async () => {
-    const { container } = await mount();
-    typeIn(field(container), 'Ivan P');
-    expect(fireEvent.keyDown(field(container), { key: 'Enter', isComposing: true })).toBe(true);
-    expect(fireEvent.keyDown(field(container), { key: 'Enter', keyCode: 229 })).toBe(true);
-    expect(document.activeElement).toBe(field(container));
+    await mount();
+    typeIn(field(), SHORT_NAME);
+    expect(fireEvent.keyDown(field(), { key: 'Enter', isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(field(), { key: 'Enter', keyCode: 229 })).toBe(true);
+    expect(document.activeElement).toBe(field());
   });
 
   it('changing the language does not drop a save that is waiting', async () => {
     const answers = [deferred<RawAnswer>(), deferred<RawAnswer>()];
     let asked = 0;
 
-    const { container, http } = await mount({
+    const { http } = await mount({
       'PUT /api/books/a': () => {
         asked += 1;
 
@@ -160,9 +167,9 @@ describe('editing a value', () => {
       'PUT /api/settings': ok(reviewingAppState({ language: 'uk' })),
     });
 
-    typeIn(field(container, 0), 'Ivan');
-    typeIn(field(container, 1), 'Olena');
-    act(() => field(container, 1).blur());
+    typeIn(field(0), 'Ivan');
+    typeIn(field(1), 'Olena');
+    act(() => field(1).blur());
     await waitFor(() => expect(saves(http)).toHaveLength(1));
     press('speak uk');
     await flush();
@@ -172,30 +179,30 @@ describe('editing a value', () => {
   });
 
   it('Alt+Enter does not end the edit', async () => {
-    const { container } = await mount();
-    typeIn(field(container), 'Ivan P');
-    expect(fireEvent.keyDown(field(container), { key: 'Enter', altKey: true })).toBe(true);
-    expect(document.activeElement).toBe(field(container));
+    await mount();
+    typeIn(field(), SHORT_NAME);
+    expect(fireEvent.keyDown(field(), { key: 'Enter', altKey: true })).toBe(true);
+    expect(document.activeElement).toBe(field());
   });
 
   it('Escape puts back what is saved, with its marks, and leaves the value', async () => {
-    const { container, http } = await mount();
-    typeIn(field(container), 'Ivan P');
-    expect(fireEvent.keyDown(field(container), { key: 'Escape' })).toBe(false);
+    const { http } = await mount();
+    typeIn(field(), SHORT_NAME);
+    expect(fireEvent.keyDown(field(), { key: 'Escape' })).toBe(false);
 
-    expect(field(container).innerHTML)
+    expect(field().innerHTML)
       .toBe('<span class="mark mark--uncertain" data-kind="uncertain">Ivan</span> Petrenko');
 
-    expect(document.activeElement).not.toBe(field(container));
+    expect(document.activeElement).not.toBe(field());
     await flush();
     expect(saves(http)).toEqual([]);
   });
 
   it('pasted text goes in as one line of plain text', async () => {
-    const { container } = await mount();
-    field(container).focus();
+    await mount();
+    field().focus();
 
-    const pasted = fireEvent.paste(field(container), {
+    const pasted = fireEvent.paste(field(), {
       clipboardData: { getData: (type: string) => (type === 'text/plain' ? 'Ivan\n  Petro\tvych' : '<b>x</b>') },
     });
 
@@ -204,28 +211,28 @@ describe('editing a value', () => {
   });
 
   it('nothing can be dropped into a value', async () => {
-    const { container } = await mount();
-    expect(fireEvent.drop(field(container))).toBe(false);
+    await mount();
+    expect(fireEvent.drop(field())).toBe(false);
   });
 
   it('a value cannot be made bold, italic or underlined', async () => {
-    const { container } = await mount();
-    expect(field(container).dispatchEvent(edit('beforeinput', { inputType: 'formatBold' }))).toBe(false);
+    await mount();
+    expect(field().dispatchEvent(edit('beforeinput', { inputType: 'formatBold' }))).toBe(false);
 
-    expect(field(container).dispatchEvent(edit('beforeinput', { inputType: 'insertText', data: 'a' })))
+    expect(field().dispatchEvent(edit('beforeinput', { inputType: 'insertText', data: 'a' })))
       .toBe(true);
   });
 
   describe('the book and record a value is saved to', () => {
     it('a value changed while another book is being opened is never saved into the new book', async () => {
       const read = deferred<RawAnswer>();
-      const { container, http } = await mount({ 'GET /api/books/b': () => read.promise });
-      typeIn(field(container), 'Ivan');
+      const { http } = await mount({ 'GET /api/books/b': () => read.promise });
+      typeIn(field(), 'Ivan');
       press('choose b');
       await waitFor(() => expect(http.calls.map((call) => call.path)).toContain('/api/books/b'));
-      field(container).replaceChildren('Ivan Typed On');
+      field().replaceChildren('Ivan Typed On');
       await act(async () => read.resolve(ok(payload(onePart()))));
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       await flush();
       const puts = http.calls.filter((call) => call.method === 'PUT');
       expect(puts.map((call) => call.path)).toEqual(['/api/books/a']);
@@ -242,7 +249,7 @@ describe('editing a value', () => {
         return { ...book, parts: [{ ...p1!, records: p1!.records.slice(1) }, ...rest] };
       };
 
-      const { container, http } = await mount({
+      const { http } = await mount({
         'GET /api/books/a': () => {
           reads += 1;
 
@@ -250,29 +257,29 @@ describe('editing a value', () => {
         },
       });
 
-      typeIn(field(container), 'Ivan');
+      typeIn(field(), 'Ivan');
       press('reopen');
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       await flush();
       expect(http.calls.filter((call) => call.method === 'PUT')).toEqual([]);
-      expect(screen.getByText('notice: -')).toBeInTheDocument();
+      expect(probeReading('notice')).toBe('-');
     });
   });
 
   describe('while an action holds the transcript', () => {
     it('a value says it is read-only, and says so no more once let go', async () => {
-      const { container } = await mount();
+      await mount();
       press('lock');
-      expect(field(container)).toHaveAttribute('aria-readonly', 'true');
+      expect(field()).toHaveAttribute('aria-readonly', 'true');
       press('unlock');
-      expect(field(container)).not.toHaveAttribute('aria-readonly');
+      expect(field()).not.toHaveAttribute('aria-readonly');
     });
 
     it('nothing can be typed, pasted, dropped or cut in a value', async () => {
-      const { container } = await mount();
-      field(container).focus();
+      await mount();
+      field().focus();
       press('lock');
-      const value = field(container);
+      const value = field();
       expect(value.dispatchEvent(edit('beforeinput', { inputType: 'insertText', data: 'a' }))).toBe(false);
       expect(fireEvent.paste(value, { clipboardData: { getData: () => 'x' } })).toBe(false);
       expect(document.execCommand).not.toHaveBeenCalled();
@@ -281,33 +288,33 @@ describe('editing a value', () => {
     });
 
     it('the value keeps its focus', async () => {
-      const { container } = await mount();
-      field(container).focus();
+      await mount();
+      field().focus();
       press('lock');
-      expect(document.activeElement).toBe(field(container));
+      expect(document.activeElement).toBe(field());
     });
   });
 
   describe('what is drawn in a value', () => {
     it('a save of the text the value holds does not draw it again under the caret', async () => {
-      const { container } = await mount();
-      typeIn(field(container), 'Ivan Petrenko');
-      const observer = watch(field(container));
+      await mount();
+      typeIn(field(), FULL_NAME);
+      const observer = watch(field());
 
       await act(async () => {
         await driven.editing!.flush();
       });
 
-      expect(screen.getByText('name r1: Ivan Petrenko')).toBeInTheDocument();
+      expect(probeReading('name r1')).toBe(FULL_NAME);
       expect(observer.takeRecords()).toEqual([]);
-      expect(field(container)).toHaveAttribute('data-saved', 'Ivan Petrenko');
+      expect(field()).toHaveAttribute('data-saved', FULL_NAME);
       observer.disconnect();
     });
 
     it('typing on while a save is under way keeps the newer text', async () => {
       const answer = deferred<RawAnswer>();
-      const { container } = await mount({ 'PUT /api/books/a': () => answer.promise });
-      typeIn(field(container), 'Ivan P');
+      await mount({ 'PUT /api/books/a': () => answer.promise });
+      typeIn(field(), SHORT_NAME);
       let flushed: Promise<unknown> = Promise.resolve();
 
       act(() => {
@@ -315,23 +322,23 @@ describe('editing a value', () => {
       });
 
       await flush();
-      field(container).replaceChildren('Ivan Petro');
+      field().replaceChildren(LONGER_NAME);
 
       await act(async () => {
         answer.resolve(ok({ version: 'v2' }));
         await flushed;
       });
 
-      expect(screen.getByText('name r1: Ivan P')).toBeInTheDocument();
-      expect(field(container)).toHaveTextContent('Ivan Petro');
-      expect(field(container)).toHaveAttribute('data-saved', 'Ivan P');
+      expect(probeReading('name r1')).toBe(SHORT_NAME);
+      expect(field().textContent).toBe(LONGER_NAME);
+      expect(field()).toHaveAttribute('data-saved', SHORT_NAME);
     });
 
     it('a value left unchanged is drawn again from its text, its stray markup gone', async () => {
-      const { container } = await mount();
-      const value = field(container);
+      await mount();
+      const value = field();
       value.focus();
-      value.querySelector('.mark')!.after(document.createElement('br'));
+      getElement('.mark', value).after(document.createElement('br'));
       act(() => value.blur());
       await flush();
 
@@ -342,26 +349,26 @@ describe('editing a value', () => {
     it('a value the file changed shows the file\'s text when read again, even while it is being typed in', async () => {
       let reads = 0;
 
-      const { container } = await mount({
+      await mount({
         'GET /api/books/a': () => {
           reads += 1;
-          const name = reads === 1 ? '__Ivan__ Petrenko' : '__Iwan__ Petrenko';
+          const name = reads === 1 ? SAVED : '__Iwan__ Petrenko';
 
           return ok({ book: registers(name), version: `v${reads}`, done: [] });
         },
       });
 
-      typeIn(field(container), 'Typed');
+      typeIn(field(), TYPED);
       press('reopen');
-      await screen.findByText(/landed: placed#2/);
-      expect(field(container)).toHaveTextContent('Iwan Petrenko');
-      expect(field(container).querySelector('.mark')).not.toBeNull();
+      await findProbeReading('landed', 'placed#2');
+      expect(field().textContent).toBe(FILE_NAME);
+      expect(queryElement('.mark', field())).not.toBeNull();
     });
 
     it('a book read again keeps text typed into a value the file did not change', async () => {
       let reads = 0;
 
-      const { container } = await mount({
+      await mount({
         'GET /api/books/a': () => {
           reads += 1;
 
@@ -369,17 +376,17 @@ describe('editing a value', () => {
         },
       });
 
-      typeIn(field(container), 'Typed');
+      typeIn(field(), TYPED);
       press('reopen');
-      await screen.findByText(/landed: placed#2/);
-      expect(field(container)).toHaveTextContent('Typed');
-      expect(field(container)).toHaveAttribute('data-saved', '__Ivan__ Petrenko');
+      await findProbeReading('landed', 'placed#2');
+      expect(field().textContent).toBe(TYPED);
+      expect(field()).toHaveAttribute('data-saved', SAVED);
     });
 
     it('a conflict on one value keeps the text typed into another', async () => {
       let reads = 0;
 
-      const { container, http } = await mount({
+      const { http } = await mount({
         'GET /api/books/a': () => {
           reads += 1;
 
@@ -388,12 +395,12 @@ describe('editing a value', () => {
         'PUT /api/books/a': { status: 409, payload: { error: 'Changed on disk.' } },
       });
 
-      typeIn(field(container), 'Ivan Conflicted');
-      typeIn(field(container, 1), 'Olena Typed');
+      typeIn(field(), 'Ivan Conflicted');
+      typeIn(field(1), TYPED_OVER);
       await waitFor(() => expect(saves(http)).toEqual(['Ivan Conflicted']));
-      await screen.findByText(/landed: placed#2/);
+      await findProbeReading('landed', 'placed#2');
       await flush();
-      expect(field(container, 1)).toHaveTextContent('Olena Typed');
+      expect(field(1).textContent).toBe(TYPED_OVER);
     });
   });
 });

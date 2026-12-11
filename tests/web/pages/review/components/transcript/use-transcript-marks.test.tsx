@@ -6,12 +6,16 @@ import {
 } from 'vitest';
 import { SyncProvider } from '@contexts/sync';
 import { ChangeKind, ChangeState, Review } from '@domain/sync';
+import { Language } from '@i18n/dictionary';
+import { Translator } from '@i18n/translator';
 import type { SyncView } from '@typings/sync';
 import Transcript from '@pages/review/components/transcript';
+import { allElements, getElement } from '../../../../support/elements';
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { press } from '../../../../support/review-probe';
 import { LOCAL, linked } from '../../../../support/sync-views';
+import { t } from '../../../../support/words';
 
 const heads = vi.hoisted(() => [] as number[]);
 
@@ -27,6 +31,11 @@ vi.mock('@pages/review/components/transcript/record/record-head', async (origina
   };
 });
 
+const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
+const NOTE = 'Not a birth.';
+const TYPED = 'Olena typed';
+const ADDRESS = 'olena@example.org';
+
 const CREATED = { at: '2026-11-27T10:00:00.000Z', by: 'Olena', action: 'created' };
 
 const MARKED = linked({
@@ -38,7 +47,7 @@ const MARKED = linked({
   review: {
     records: {
       r2: {
-        state: Review.Rejected, author: 'M', own: true, note: 'Not a birth.',
+        state: Review.Rejected, author: 'M', own: true, note: NOTE,
       },
       r3: { state: Review.Waiting, author: 'Ivan', own: false },
     },
@@ -47,9 +56,9 @@ const MARKED = linked({
   },
 });
 
-const card = (index: number) => document.querySelector<HTMLElement>(`.record[data-record="${index}"]`)!;
-const part = (id: string) => document.querySelector<HTMLElement>(`.part[data-part="${id}"]`)!;
-const unfold = (id: string) => fireEvent.click(part(id).querySelector('.part__head')!);
+const card = (index: number) => getElement(`.record[data-record="${index}"]`);
+const part = (id: string) => getElement(`.part[data-part="${id}"]`);
+const unfold = (id: string) => fireEvent.click(getElement('.part__head', part(id)));
 
 const mount = async (views: readonly SyncView[], routes: Readonly<Record<string, Route>> = {}) => {
   let checks = 0;
@@ -90,28 +99,28 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('the marks the repository\'s view draws on the transcript', () => {
+describe('<Transcript>', () => {
   it('a record changed here has the edge of its kind', async () => {
     await mount([MARKED]);
-    const edge = card(0).querySelector('.record__edge')!;
+    const edge = getElement('.record__edge', card(0));
     expect(edge).toBeVisible();
     expect(edge).toHaveClass('record__edge--changed');
-    expect(edge).toHaveAccessibleName('Changed here, not sent yet');
+    expect(edge).toHaveAttribute('aria-label', t('markChangedTitle'));
   });
 
   it('a record has its last line in the repository in its head', async () => {
     await mount([MARKED]);
-    const line = card(0).querySelector('.record__head .record__written')!;
+    const line = getElement('.record__head .record__written', card(0));
     expect(line).toBeVisible();
-    expect(line).toHaveTextContent('created');
+    expect(line).toHaveTextContent(t('lineWordCreated'));
   });
 
   it('a rejected record of this account has its chip in the chip\'s tone, and the moderator\'s note', async () => {
     await mount([MARKED]);
-    const chip = card(1).querySelector('.record__head .record__sync')!;
-    expect(chip).toHaveTextContent('rejected');
+    const chip = getElement('.record__head .record__sync', card(1));
+    expect(chip.textContent).toBe(t('markRecordRejected'));
     expect(card(1)).toHaveClass('record--tone-error');
-    expect(card(1).querySelector('.record__note')).toHaveTextContent('Not a birth.');
+    expect(getElement('.record__note', card(1)).textContent).toBe(NOTE);
   });
 
   it('a record waiting for a moderator is drawn as not reviewed', async () => {
@@ -122,62 +131,62 @@ describe('the marks the repository\'s view draws on the transcript', () => {
 
   it('a part\'s heading has the chip, line and edge of its status', async () => {
     await mount([MARKED]);
-    expect(part('p1').querySelector('.part__head .part__edge')).toHaveClass('part__edge--changed');
-    expect(part('p1').querySelector('.part__sync')).toHaveTextContent('suggestion rejected');
+    expect(getElement('.part__head .part__edge', part('p1'))).toHaveClass('part__edge--changed');
+    expect(getElement('.part__sync', part('p1')).textContent).toBe(t('markSuggestionRejected'));
     expect(part('p1')).toHaveClass('part--tone-error');
-    expect(part('p2').querySelector('.part__written')).toBeVisible();
+    expect(getElement('.part__written', part('p2'))).toBeVisible();
     expect(part('p2')).toHaveClass('part--unreviewed');
   });
 
   it('a book of no repository has no chip, line, note or edge', async () => {
     await mount([LOCAL]);
-    const shown = document.querySelectorAll('.record__sync:not([hidden]), .record__written:not([hidden]), .record__note:not([hidden]), .record__edge:not([hidden]), .part__sync:not([hidden]), .part__edge:not([hidden])');
+    const shown = allElements('.record__sync:not([hidden]), .record__written:not([hidden]), .record__note:not([hidden]), .record__edge:not([hidden]), .part__sync:not([hidden]), .part__edge:not([hidden])');
     expect(shown).toHaveLength(0);
   });
 
   it('a press on a chip or a line keeps the focus in the value being edited, and no address is drawn', async () => {
     await mount([linked({
-      written: { records: { r1: { ...CREATED, email: 'olena@example.org' } }, parts: {}, description: null },
+      written: { records: { r1: { ...CREATED, email: ADDRESS } }, parts: {}, description: null },
       review: { records: { r1: { state: Review.Rejected, author: 'M', own: true } }, parts: {}, description: null },
     })]);
 
-    expect(fireEvent.mouseDown(card(0).querySelector('.record__sync')!)).toBe(false);
-    expect(fireEvent.mouseDown(card(0).querySelector('.record__last')!)).toBe(false);
-    expect(card(0).textContent).not.toContain('olena@example.org');
+    expect(fireEvent.mouseDown(getElement('.record__sync', card(0)))).toBe(false);
+    expect(fireEvent.mouseDown(getElement('.record__last', card(0)))).toBe(false);
+    expect(card(0).textContent).not.toContain(ADDRESS);
   });
 
   it('a view that changes one record draws that one card again', async () => {
     await mount([linked(), linked({ changedHere: { records: ['r2'], parts: [], description: false } })]);
     heads.length = 0;
     await checkAgain();
-    await waitFor(() => expect(card(1).querySelector('.record__edge')).toBeVisible());
+    await waitFor(() => expect(getElement('.record__edge', card(1))).toBeVisible());
     expect(heads).toEqual([1]);
   });
 
   it('a new view redraws chips without rewriting any value\'s element', async () => {
     await mount([linked(), MARKED]);
-    const value = card(1).querySelector<HTMLElement>('.value[data-key="fields.name"]')!;
+    const value = getElement('.value[data-key="fields.name"]', card(1));
     const text = value.firstChild!;
-    text.textContent = 'Olena typed';
+    text.textContent = TYPED;
     fireEvent.input(value);
     await checkAgain();
-    await waitFor(() => expect(card(1).querySelector('.record__sync')).toBeVisible());
-    expect(card(1).querySelector('.value[data-key="fields.name"]')).toBe(value);
+    await waitFor(() => expect(getElement('.record__sync', card(1))).toBeVisible());
+    expect(getElement('.value[data-key="fields.name"]', card(1))).toBe(value);
     expect(value.firstChild).toBe(text);
-    expect(value).toHaveTextContent('Olena typed');
+    expect(value.textContent).toContain(TYPED);
   });
 
   it('a part unfolded anew has its records\' marks', async () => {
     await mount([MARKED]);
     unfold('p1');
     unfold('p1');
-    expect(card(0).querySelector('.record__edge')).toBeVisible();
+    expect(getElement('.record__edge', card(0))).toBeVisible();
   });
 
   it('another language draws every mark in it', async () => {
     await mount([MARKED]);
     press('speak uk');
-    await waitFor(() => expect(card(1).querySelector('.record__sync')).toHaveTextContent('відхилено'));
-    expect(card(0).querySelector('.record__edge')).toHaveAccessibleName('Змінено тут, ще не надіслано');
+    await waitFor(() => expect(getElement('.record__sync', card(1)).textContent).toBe(UKRAINIAN.markRecordRejected));
+    expect(getElement('.record__edge', card(0))).toHaveAttribute('aria-label', UKRAINIAN.markChangedTitle);
   });
 });

@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import { render as draw } from 'preact';
 import { useRef } from 'preact/hooks';
 import {
@@ -24,6 +22,9 @@ import type { ScanCommands } from '@pages/review/types/scan-commands';
 import useSelectionSlot from '@pages/review/hooks/use-selection-slot';
 import useShortcuts from '@pages/review/hooks/use-shortcuts';
 import { LOCAL, linked } from '../../../support/sync-views';
+import { getElement, queryElement } from '../../../support/elements';
+import { findProbeReading, probeReading } from '../../../support/probe-reading';
+import { t } from '../../../support/words';
 import rangeRects from '../../../support/range-rects';
 import { press } from '../../../support/review-probe';
 import { registers } from '../../../support/registers';
@@ -31,6 +32,8 @@ import mountReview from '../../../support/mount-review';
 import { type Route, ok } from '../../../support/fake-http';
 import deferred from '../../../support/deferred';
 import flush from '../../../support/flush';
+
+const SURNAME = 'Petrenko';
 
 const PANE = {
   left: 0, top: 0, width: 800, height: 400,
@@ -45,7 +48,9 @@ const Keys = ({ scanRef }: { scanRef: { current: ScanCommands | null } }) => {
   return null;
 };
 
-const PushAsked = () => <p>{`push asked: ${useSync().requestPush}`}</p>;
+const PushAsked = () => <p className="probe__push-asked">{String(useSync().requestPush)}</p>;
+
+const pushAsked = () => getElement('.probe__push-asked').textContent;
 
 const Page = () => {
   const paneRef = useRef<HTMLDivElement>(null);
@@ -81,7 +86,7 @@ const mount = async (routes: Readonly<Record<string, Route>> = {}) => {
     book: book(), routes: { 'PUT /api/books/a': ok({ version: 'v2' }), ...routes },
   });
 
-  const image = mounted.container.querySelector<HTMLImageElement>('.scan__image')!;
+  const image = getElement<HTMLImageElement>('.scan__image');
 
   return { ...mounted, image };
 };
@@ -90,8 +95,8 @@ const key = (init: KeyboardEventInit) => (
   fireEvent.keyDown(document.activeElement ?? document.body, init)
 );
 
-const value = (container: Element, record: number, name = 'fields.name') => (
-  container.querySelector<HTMLElement>(`.value[data-record="${record}"][data-key="${name}"]`)!
+const value = (record: number, name = 'fields.name') => (
+  getElement(`.value[data-record="${record}"][data-key="${name}"]`)
 );
 
 const loaded = (image: HTMLImageElement) => {
@@ -116,8 +121,8 @@ const puts = (http: { calls: readonly { method: string; body: unknown }[] }) => 
   http.calls.filter((call) => call.method === 'PUT').map((call) => (call.body as { value: string }).value)
 );
 
-const landed = (container: Element) => waitFor(() => {
-  expect(container.querySelector('.mark--current')).not.toBeNull();
+const landed = () => waitFor(() => {
+  expect(queryElement('.mark--current')).not.toBeNull();
 });
 
 beforeEach(() => {
@@ -130,59 +135,59 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('the review page’s shortcuts', () => {
+describe('useShortcuts()', () => {
   describe('issues', () => {
     it('Alt+↓ goes to the next issue: its record selected, the caret at the end of its mark', async () => {
-      const { container } = await mount();
+      await mount();
       expect(key({ code: 'ArrowDown', altKey: true })).toBe(false);
-      await landed(container);
-      const mark = value(container, 0).querySelector('.mark')!;
-      expect(document.activeElement).toBe(value(container, 0));
+      await landed();
+      const mark = getElement('.mark', value(0));
+      expect(document.activeElement).toBe(value(0));
       expect(mark).toHaveClass('mark--current');
       expect(mark.contains(document.getSelection()?.focusNode ?? null)).toBe(true);
       expect(mark.scrollIntoView).toHaveBeenCalledWith({ block: 'center', behavior: 'smooth' });
     });
 
     it('F7 goes to the next issue and Shift+F7 to the previous one', async () => {
-      const { container } = await mount();
+      await mount();
       key({ key: 'F7', code: 'F7' });
-      await landed(container);
+      await landed();
       key({ key: 'F7', code: 'F7' });
-      await screen.findByText('record: r2');
+      await findProbeReading('record', 'r2');
       key({ key: 'F7', code: 'F7', shiftKey: true });
-      await screen.findByText('record: r1');
-      await waitFor(() => expect(value(container, 0).querySelector('.mark')).toHaveClass('mark--current'));
+      await findProbeReading('record', 'r1');
+      await waitFor(() => expect(queryElement('.mark', value(0))).toHaveClass('mark--current'));
     });
 
     it('Alt+↑ goes to the previous issue, the whole [unreadable] selected to be typed over', async () => {
-      const { container } = await mount();
+      await mount();
       key({ code: 'ArrowUp', altKey: true });
-      await screen.findByText('record: r3');
+      await findProbeReading('record', 'r3');
       expect(document.getSelection()?.toString()).toBe('[unreadable]');
-      expect(document.activeElement).toBe(value(container, 2));
+      expect(document.activeElement).toBe(value(2));
     });
 
     it('Ctrl+D dismisses the current mark and keeps the caret in the value', async () => {
-      const { container, http } = await mount();
+      const { http } = await mount();
       key({ code: 'ArrowDown', altKey: true });
-      await landed(container);
+      await landed();
       expect(key({ code: 'KeyD', key: 'd', ctrlKey: true })).toBe(false);
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       expect(puts(http)).toEqual(['Ivan Petrenko']);
-      expect(value(container, 0).querySelector('.mark')).toBeNull();
-      expect(document.activeElement).toBe(value(container, 0));
+      expect(queryElement('.mark', value(0))).toBeNull();
+      expect(document.activeElement).toBe(value(0));
     });
 
     it('Ctrl+D does nothing to a mark the caret is not in', async () => {
-      const { container, http } = await mount();
+      const { http } = await mount();
       key({ code: 'ArrowDown', altKey: true });
-      await landed(container);
+      await landed();
       key({ code: 'ArrowDown', altKey: true });
-      await screen.findByText('record: r2');
+      await findProbeReading('record', 'r2');
       key({ code: 'ArrowDown', altKey: true });
-      const father = value(container, 1, 'fields.father');
-      await waitFor(() => expect(father.querySelector('.mark--unreadable')).toHaveClass('mark--current'));
-      const typedOver = father.querySelector('.mark--unreadable')!;
+      const father = value(1, 'fields.father');
+      await waitFor(() => expect(getElement('.mark--unreadable', father)).toHaveClass('mark--current'));
+      const typedOver = getElement('.mark--unreadable', father);
       typedOver.textContent = 'Ivan';
       fireEvent.input(father);
       const caret = document.createRange();
@@ -193,13 +198,13 @@ describe('the review page’s shortcuts', () => {
       key({ code: 'KeyD', ctrlKey: true });
       await flush();
       expect(puts(http)).toEqual([]);
-      expect(father.querySelector('.mark--current')).toBeNull();
+      expect(queryElement('.mark--current', father)).toBeNull();
     });
 
     it('a held Ctrl+D dismisses one mark, not issue after issue', async () => {
-      const { http, container } = await mount();
+      const { http } = await mount();
       key({ code: 'ArrowDown', altKey: true });
-      await landed(container);
+      await landed();
       expect(key({ code: 'KeyD', ctrlKey: true, repeat: true })).toBe(false);
       await flush();
       expect(puts(http)).toEqual([]);
@@ -210,8 +215,8 @@ describe('the review page’s shortcuts', () => {
     const selectFather = async () => {
       const mounted = await mount();
       key({ code: 'ArrowDown', altKey: true });
-      await landed(mounted.container);
-      select(value(mounted.container, 0, 'fields.father'), 0, 5);
+      await landed();
+      select(value(0, 'fields.father'), 0, 5);
 
       return mounted;
     };
@@ -219,44 +224,44 @@ describe('the review page’s shortcuts', () => {
     it('Ctrl+U marks the selected text uncertain', async () => {
       const { http } = await selectFather();
       expect(key({ code: 'KeyU', key: 'u', ctrlKey: true })).toBe(false);
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       expect(puts(http)).toEqual(['__Petro__']);
     });
 
     it('Ctrl+G marks the selected text a guess', async () => {
       const { http } = await selectFather();
       key({ code: 'KeyG', key: 'g', ctrlKey: true });
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       expect(puts(http)).toEqual(['~~Petro~~']);
     });
 
     it('Ctrl+R puts [unreadable] in place of the selected text', async () => {
       const { http } = await selectFather();
       key({ code: 'KeyR', key: 'r', ctrlKey: true });
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       expect(puts(http)).toEqual(['[unreadable]']);
     });
 
     it('Ctrl+U wraps exactly the selected word after a double space on the page', async () => {
-      const { container, http } = await selectFather();
-      const father = value(container, 0, 'fields.father');
-      father.replaceChildren('Ivan  Petrenko');
+      const { http } = await selectFather();
+      const father = value(0, 'fields.father');
+      father.replaceChildren(`Ivan  ${SURNAME}`);
       fireEvent.input(father);
       select(father, 6, 14);
       key({ code: 'KeyU', ctrlKey: true });
-      await screen.findByText('version: v2');
-      expect(puts(http)).toEqual(['Ivan __Petrenko__']);
-      expect(father.querySelector('.mark')).toHaveTextContent(/^Petrenko$/);
+      await findProbeReading('version', 'v2');
+      expect(puts(http)).toEqual([`Ivan __${SURNAME}__`]);
+      expect(getElement('.mark', father).textContent).toBe(SURNAME);
     });
 
     it('Ctrl+R puts [unreadable] exactly in place of the word after a double space', async () => {
-      const { container, http } = await selectFather();
-      const father = value(container, 0, 'fields.father');
+      const { http } = await selectFather();
+      const father = value(0, 'fields.father');
       father.replaceChildren('Ivan  Petrenko');
       fireEvent.input(father);
       select(father, 6, 14);
       key({ code: 'KeyR', ctrlKey: true });
-      await screen.findByText('version: v2');
+      await findProbeReading('version', 'v2');
       expect(puts(http)).toEqual(['Ivan [unreadable]']);
     });
 
@@ -363,14 +368,14 @@ describe('the review page’s shortcuts', () => {
     it('Ctrl+K asks for the push, as Push does', async () => {
       await viewed(SENDABLE);
       expect(key({ code: 'KeyK', key: 'k', ctrlKey: true })).toBe(false);
-      expect(await screen.findByText('push asked: 1')).toBeInTheDocument();
+      await waitFor(() => expect(pushAsked()).toBe('1'));
     });
 
     it('Ctrl+K does nothing while there is nothing to send', async () => {
       await viewed(linked());
       key({ code: 'KeyK', ctrlKey: true });
       await flush();
-      expect(screen.getByText('push asked: 0')).toBeInTheDocument();
+      expect(pushAsked()).toBe('0');
     });
 
     it('Ctrl+P pulls, as Pull does', async () => {
@@ -411,30 +416,30 @@ describe('the review page’s shortcuts', () => {
     it('Alt+N selects the next record not reviewed and brings it into view', async () => {
       await viewed(waiting(['r3']));
       expect(key({ code: 'KeyN', key: 'n', altKey: true })).toBe(false);
-      await waitFor(() => expect(document.querySelector('.record[data-record="2"]')).toHaveClass('record--selected'));
+      await waitFor(() => expect(getElement('.record[data-record="2"]')).toHaveClass('record--selected'));
       expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     });
 
     it('Alt+N after the last record not reviewed goes back to the first', async () => {
       await viewed(waiting(['r1', 'r3']));
       key({ code: 'KeyN', altKey: true });
-      await waitFor(() => expect(document.querySelector('.record[data-record="2"]')).toHaveClass('record--selected'));
+      await waitFor(() => expect(getElement('.record[data-record="2"]')).toHaveClass('record--selected'));
       key({ code: 'KeyN', altKey: true });
-      await waitFor(() => expect(document.querySelector('.record[data-record="0"]')).toHaveClass('record--selected'));
+      await waitFor(() => expect(getElement('.record[data-record="0"]')).toHaveClass('record--selected'));
     });
 
     it('Alt+N does nothing in a book opened before its own view arrives', async () => {
       const own = deferred<RawAnswer>();
       await viewed(waiting(['d2']), { 'GET /api/books/b/sync': () => own.promise });
       press('open b');
-      await screen.findByText('book: b at 1');
+      await findProbeReading('book', 'b at 1');
       key({ code: 'KeyN', altKey: true });
       await flush();
-      expect(screen.getByText('record: d1')).toBeInTheDocument();
+      expect(probeReading('record')).toBe('d1');
       await act(async () => own.resolve(ok(waiting(['d2']))));
       await flush();
       key({ code: 'KeyN', altKey: true });
-      expect(await screen.findByText('record: d2')).toBeInTheDocument();
+      await findProbeReading('record', 'd2');
     });
 
     it('Alt+N does nothing while the transcript is locked', async () => {
@@ -442,12 +447,13 @@ describe('the review page’s shortcuts', () => {
       press('lock');
       key({ code: 'KeyN', altKey: true });
       await flush();
-      expect(screen.getByText('record: r1')).toBeInTheDocument();
+      expect(probeReading('record')).toBe('r1');
     });
   });
 
   describe('find', () => {
-    const field = () => screen.getByRole('textbox', { name: 'Find in the book' });
+    const field = () => getElement('.find__field');
+    const counted = (at: number) => waitFor(() => expect(getElement('.find__count').textContent).toBe(t('findCount', { at, count: 2 })));
 
     let noRects: () => void;
 
@@ -462,9 +468,9 @@ describe('the review page’s shortcuts', () => {
       const mounted = await mount();
       key({ code: 'KeyF', key: 'f', ctrlKey: true });
       fireEvent.input(field(), { target: { value: text } });
-      await screen.findByText('1 of 2');
+      await counted(1);
       // WHY: in the transcript the keys are the page's shortcuts; with words selected G could mark.
-      select(value(mounted.container, 0, 'fields.father'), 0, 5);
+      select(value(0, 'fields.father'), 0, 5);
 
       return mounted;
     };
@@ -482,31 +488,31 @@ describe('the review page’s shortcuts', () => {
         code: 'KeyF', key: 'F', ctrlKey: true, shiftKey: true,
       })).toBe(true);
 
-      expect(screen.queryByRole('search')).not.toBeInTheDocument();
+      expect(queryElement('.find')).toBeNull();
     });
 
     it('while the find bar is shown, Ctrl+G goes to the next match and Ctrl+Shift+G to the previous one', async () => {
       const { http } = await found('petr');
       expect(key({ code: 'KeyG', key: 'g', ctrlKey: true })).toBe(false);
-      expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+      await counted(2);
 
       key({
         code: 'KeyG', key: 'G', ctrlKey: true, shiftKey: true,
       });
 
-      expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+      await counted(1);
       expect(puts(http)).toEqual([]);
     });
 
     it('a held Ctrl+G goes on from match to match', async () => {
       await found('petr');
       key({ code: 'KeyG', ctrlKey: true, repeat: true });
-      expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+      await counted(2);
     });
   });
 
   it('no shortcut fires while a dialog is open', async () => {
-    const { image, container } = await mount();
+    const { image } = await mount();
 
     const leave = dialogStack.join({
       root: () => null, cancel: () => {}, forceCancel: () => {}, cycle: () => {},
@@ -516,15 +522,15 @@ describe('the review page’s shortcuts', () => {
     key({ code: 'ArrowRight', ctrlKey: true });
     await flush();
     leave();
-    expect(container.querySelector('.mark--current')).toBeNull();
+    expect(queryElement('.mark--current')).toBeNull();
     expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
   });
 
   it('while the transcript is locked, no mark is dismissed or made, but the scan still moves', async () => {
-    const { http, image, container } = await mount();
+    const { http, image } = await mount();
     key({ code: 'ArrowDown', altKey: true });
-    await landed(container);
-    select(value(container, 0, 'fields.father'), 0, 5);
+    await landed();
+    select(value(0, 'fields.father'), 0, 5);
     press('lock');
     key({ code: 'KeyD', ctrlKey: true });
     key({ code: 'KeyU', ctrlKey: true });

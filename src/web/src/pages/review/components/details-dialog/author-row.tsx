@@ -61,13 +61,18 @@ const AuthorRow = ({ index, author }: Props) => {
     >
       <div className="details__grid details__grid--author">
         <Field slot={authorSlot(index, AuthorKey.Name)} label={i18n.t('detailsLabelAuthorName')} required>
-          <TextInput {...input(AuthorKey.Name)} />
+          <TextInput {...input(AuthorKey.Name)} className="details__input--author-name" />
         </Field>
         <Field slot={authorSlot(index, AuthorKey.Email)} label={i18n.t('detailsLabelAuthorEmail')} required>
-          <TextInput {...input(AuthorKey.Email)} email readOnly={author.credited} />
+          <TextInput
+            {...input(AuthorKey.Email)}
+            className="details__input--author-email"
+            email
+            readOnly={author.credited}
+          />
         </Field>
         <Field slot={authorSlot(index, AuthorKey.Url)} label={i18n.t('detailsLabelAuthorUrl')}>
-          <TextInput {...input(AuthorKey.Url)} placeholder="https://" />
+          <TextInput {...input(AuthorKey.Url)} className="details__input--author-url" placeholder="https://" />
         </Field>
         <Role index={index} role={author.role} />
       </div>
