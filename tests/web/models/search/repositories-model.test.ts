@@ -4,10 +4,19 @@ import { Answer } from '@api/answer';
 import type { Repository, RepositoryList } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
+import Messages from '@models/messages';
 import RepositoriesModel, { RepositoryAction } from '@models/search/repositories-model';
 import answerOf from '../../support/answer-of';
+import { t } from '../../support/words';
+import { tu } from '../../support/ukrainian-words';
 
 const i18n = new Translator();
+
+const ALREADY_LISTED = 'that repository is already in the list';
+const HTTPS_ONLY = "A repository's address starts with https://.";
+const NOT_A_REPOSITORY = 'this address does not answer as a repository';
+const UNREACHABLE = 'the repository cannot be reached';
+const SESSION_KEPT = 'the session could not be removed from this computer';
 
 const BUILT_IN: Repository = {
   address: 'https://ged.hedgehogsolutions.org',
@@ -43,7 +52,7 @@ describe('RepositoriesModel', () => {
 
     expect(rows.map((row) => [row.signedIn, row.account])).toEqual([
       [false, null],
-      [true, 'Signed in as Olena (moderator)'],
+      [true, t('repositorySignedIn', { name: 'Olena', role: t('roleModerator') })],
     ]);
   });
 
@@ -52,9 +61,11 @@ describe('RepositoriesModel', () => {
       ...OTHER, account: { id: 'a1', name: 'Olena', role: value },
     }).rows[0]?.account ?? null;
 
-    expect(role('contributor')).toBe('Signed in as Olena (contributor)');
-    expect(role('admin')).toBe('Signed in as Olena (admin)');
-    expect(role('archivist')).toBe('Signed in as Olena (archivist)');
+    const signedAs = (words: string) => t('repositorySignedIn', { name: 'Olena', role: words });
+
+    expect(role('contributor')).toBe(signedAs(t('roleContributor')));
+    expect(role('admin')).toBe(signedAs(t('roleAdmin')));
+    expect(role('archivist')).toBe(signedAs('archivist'));
   });
 
   it('only one request runs at a time, and the row asking is busy', () => {
@@ -97,11 +108,16 @@ describe('RepositoriesModel', () => {
       return repositories.addError;
     };
 
-    expect(said(answerOf(400, { error: 'that repository is already in the list' }))).toBe('That repository is already in the list.');
-    expect(said(answerOf(400, { error: "A repository's address starts with https://." }))).toBe("A repository's address starts with https://.");
-    expect(said(answerOf(502, { error: 'this address does not answer as a repository' }))).toBe('This address does not answer as a repository.');
-    expect(said(answerOf(502, { error: 'the repository cannot be reached' }))).toBe('The repository cannot be reached.');
-    expect(said(null)).toBe('Reviewer is not responding.');
+    expect(said(answerOf(400, { error: ALREADY_LISTED })))
+      .toBe(Messages.asSentence(ALREADY_LISTED));
+
+    expect(said(answerOf(400, { error: HTTPS_ONLY }))).toBe(HTTPS_ONLY);
+
+    expect(said(answerOf(502, { error: NOT_A_REPOSITORY })))
+      .toBe(Messages.asSentence(NOT_A_REPOSITORY));
+
+    expect(said(answerOf(502, { error: UNREACHABLE }))).toBe(Messages.asSentence(UNREACHABLE));
+    expect(said(null)).toBe(`${t('notRespondingShort')}.`);
     repositories.begin(RepositoryAction.Add, null);
     expect(repositories.addError).toBe(null);
   });
@@ -109,12 +125,12 @@ describe('RepositoriesModel', () => {
   it('a refusal on a row is said on that row and kept when the list is read again', () => {
     const repositories = model(BUILT_IN, OTHER);
     repositories.begin(RepositoryAction.SignOut, OTHER.address);
-    repositories.fail(OTHER.address, answerOf(500, { error: 'the session could not be removed from this computer' }));
+    repositories.fail(OTHER.address, answerOf(500, { error: SESSION_KEPT }));
     repositories.end();
     repositories.take(list(BUILT_IN, { ...OTHER, account: null }));
 
     expect(repositories.rows.map((row) => row.error)).toEqual([
-      null, 'The session could not be removed from this computer.']);
+      null, Messages.asSentence(SESSION_KEPT)]);
 
     expect(repositories.rows[1]?.signedIn).toBe(false);
   });
@@ -122,11 +138,11 @@ describe('RepositoriesModel', () => {
   it('a refusal about a repository no longer in the list is said above the list', () => {
     const repositories = model(BUILT_IN, OTHER);
     repositories.begin(RepositoryAction.Remove, OTHER.address);
-    repositories.fail(OTHER.address, answerOf(500, { error: 'the session could not be removed from this computer' }));
+    repositories.fail(OTHER.address, answerOf(500, { error: SESSION_KEPT }));
     repositories.end();
     repositories.take(list(BUILT_IN));
     expect(repositories.rows.length).toBe(1);
-    expect(repositories.error).toBe('The session could not be removed from this computer.');
+    expect(repositories.error).toBe(Messages.asSentence(SESSION_KEPT));
   });
 
   it('Add waits until the list has been read once', () => {
@@ -149,10 +165,7 @@ describe('RepositoriesModel', () => {
     const repositories = model(BUILT_IN, OTHER);
     repositories.signedOut(OTHER.address, false);
 
-    expect(repositories.rows.map((row) => row.notice)).toEqual([
-      null,
-      'Signed out on this computer. The repository could not be reached to end the session there; it ends by itself in a few days.',
-    ]);
+    expect(repositories.rows.map((row) => row.notice)).toEqual([null, t('repositorySignedOutHere')]);
 
     repositories.begin(RepositoryAction.SignIn, OTHER.address);
     expect(repositories.rows[1]?.notice).toBe(null);
@@ -183,8 +196,8 @@ describe('RepositoriesModel', () => {
     const made = model(OTHER);
     made.translate(new Translator(Language.Ukrainian));
 
-    expect(made.rows[0]?.account).toBe(new Translator(Language.Ukrainian).t('repositorySignedIn', {
-      name: 'Olena', role: new Translator(Language.Ukrainian).t('roleModerator'),
+    expect(made.rows[0]?.account).toBe(tu('repositorySignedIn', {
+      name: 'Olena', role: tu('roleModerator'),
     }));
   });
 });

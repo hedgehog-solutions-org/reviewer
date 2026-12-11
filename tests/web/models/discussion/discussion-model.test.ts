@@ -22,7 +22,7 @@ const comment = (
   ...more,
 });
 
-describe('the discussion model', () => {
+describe('DiscussionModel', () => {
   it('draws each answer under the comment it answers, each thread oldest first', () => {
     const placed = DiscussionModel.threads([
       comment('a'), comment('b'), comment('a1', 'a'), comment('a1x', 'a1'), comment('b1', 'b'), comment('a2', 'a'),

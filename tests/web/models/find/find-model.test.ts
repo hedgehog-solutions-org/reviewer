@@ -14,7 +14,7 @@ const read = () => FindModel.read(values());
 const found = (query: string) => FindModel.matches(read(), query)
   .map((match) => [match.record, match.key, match.start, match.end]);
 
-describe('finding a text in a book', () => {
+describe('FindModel', () => {
   it('finds it in every value, record after record, in the order the card shows them', () => {
     expect(found('1')).toEqual([[0, 'no', 0, 1]]);
     expect(found('an')).toEqual([[0, 'date', 3, 5], [0, NAME, 2, 4]]);

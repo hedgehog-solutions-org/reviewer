@@ -12,19 +12,21 @@ enum Step {
   Two = 2,
 }
 
-describe('a value from outside the code is taken into an enum', () => {
-  it('becomes the member whose value it is', () => {
-    expect(Enums.parse(Colour, 'blue')).toBe(Colour.Blue);
-  });
+describe('Enums', () => {
+  describe('a value from outside the code is taken into an enum', () => {
+    it('becomes the member whose value it is', () => {
+      expect(Enums.parse(Colour, 'blue')).toBe(Colour.Blue);
+    });
 
-  it('becomes nothing when no member has that value', () => {
-    expect(Enums.parse(Colour, 'green')).toBeUndefined();
-    expect(Enums.parse(Colour, undefined)).toBeUndefined();
-    expect(Enums.parse(Colour, 'Red')).toBeUndefined();
-  });
+    it('becomes nothing when no member has that value', () => {
+      expect(Enums.parse(Colour, 'green')).toBeUndefined();
+      expect(Enums.parse(Colour, undefined)).toBeUndefined();
+      expect(Enums.parse(Colour, 'Red')).toBeUndefined();
+    });
 
-  it('is matched exactly, so a number is not its digits as text', () => {
-    expect(Enums.parse(Step, 2)).toBe(Step.Two);
-    expect(Enums.parse(Step, '2')).toBeUndefined();
+    it('is matched exactly, so a number is not its digits as text', () => {
+      expect(Enums.parse(Step, 2)).toBe(Step.Two);
+      expect(Enums.parse(Step, '2')).toBeUndefined();
+    });
   });
 });

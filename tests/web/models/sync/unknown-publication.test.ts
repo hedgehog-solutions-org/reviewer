@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BookSummary, Repository } from '@typings/repository';
 import { Translator } from '@i18n/translator';
 import UnknownPublication from '@models/sync/unknown-publication';
+import { t } from '../../support/words';
 
 const i18n = new Translator();
 
@@ -18,7 +19,11 @@ const book = (id: string): BookSummary => ({
   id, title: `Book ${id}`, revision: 1, records: 2, accepted: 0, descriptionReview: 'waiting', uploader: 'Olena', updatedAt: '',
 });
 
-describe('unknown-publication', () => {
+const NAME = 'Hedgehog';
+const BUILT_IN_LABEL = t('repositoryLabelBuiltIn', { name: NAME });
+const OTHER_LABEL = t('repositoryLabel', { name: NAME, address: OTHER.address });
+
+describe('UnknownPublication', () => {
   it('the repository an earlier attempt went to is named by its label, not its name alone', () => {
     const unknown = UnknownPublication.of(
       {
@@ -30,9 +35,9 @@ describe('unknown-publication', () => {
     );
 
     expect(unknown.listed).toBe(true);
-    expect(unknown.question).toBe('An earlier attempt to publish this book to Hedgehog — https://other.example.org may have reached it. Is one of these it?');
+    expect(unknown.question).toBe(t('publishUnknown', { repository: OTHER_LABEL }));
     expect(unknown.target).toEqual({ address: OTHER.address, name: 'Hedgehog' });
-    expect(unknown.again).toBe('None of these: publish again');
+    expect(unknown.again).toBe(t('publishAgain'));
     expect(unknown.books.map((item) => item.id)).toEqual(['a']);
     expect(unknown.none).toBe(null);
   });
@@ -47,9 +52,9 @@ describe('unknown-publication', () => {
       i18n,
     );
 
-    expect(unknown.question.includes('Hedgehog (built-in)')).toBe(true);
-    expect(unknown.again).toBe('None of these: publish again to Hedgehog (built-in)');
-    expect(unknown.none).toBe('No book like it was found there.');
+    expect(unknown.question).toBe(t('publishUnknown', { repository: BUILT_IN_LABEL }));
+    expect(unknown.again).toBe(t('publishAgainTo', { repository: BUILT_IN_LABEL }));
+    expect(unknown.none).toBe(t('publishNoneFound'));
     expect(unknown.target).toEqual({ address: BUILT_IN.address, name: 'Hedgehog' });
   });
 
@@ -64,7 +69,10 @@ describe('unknown-publication', () => {
     );
 
     expect(unknown.listed).toBe(false);
-    expect(unknown.question).toBe('An earlier attempt to publish this book to https://gone.example.org may have reached it. That repository is no longer in your list.');
+
+    expect(unknown.question)
+      .toBe(t('publishUnknownUnlisted', { repository: 'https://gone.example.org' }));
+
     expect(unknown.target).toEqual({ address: BUILT_IN.address, name: BUILT_IN.name });
     expect(unknown.none).toBe(null);
     expect(unknown.books).toEqual([]);
@@ -87,7 +95,9 @@ describe('unknown-publication', () => {
       i18n,
     );
 
-    expect(named.question.includes(' to New — https://new.example.org may ')).toBe(true);
+    expect(named.question).toBe(t('publishUnknown', {
+      repository: t('repositoryLabel', { name: 'New', address: 'https://new.example.org' }),
+    }));
 
     const unnamed = UnknownPublication.of(
       {
@@ -98,7 +108,7 @@ describe('unknown-publication', () => {
       i18n,
     );
 
-    expect(unnamed.question.includes(' to https://new.example.org may ')).toBe(true);
+    expect(unnamed.question).toBe(t('publishUnknown', { repository: 'https://new.example.org' }));
     expect(unnamed.target).toEqual({ address: 'https://new.example.org', name: 'https://new.example.org' });
   });
 });

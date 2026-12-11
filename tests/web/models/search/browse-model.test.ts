@@ -3,11 +3,30 @@ import { describe, expect, it } from 'vitest';
 import { Answer } from '@api/answer';
 import type { BookSearch, BookSummary } from '@typings/repository';
 import { Translator } from '@i18n/translator';
+import Messages from '@models/messages';
 import BrowseModel from '@models/search/browse-model';
 import BookSummaryText, { SummaryTone } from '@models/search/book-summary-text';
 import answerOf from '../../support/answer-of';
+import { t, tc } from '../../support/words';
 
 const i18n = new Translator();
+
+const UNREACHABLE = 'the repository cannot be reached';
+const TOO_LONG = 'the search text is too long';
+const FOLDER_HOLDS_BOOK = 'this folder already holds a book';
+const FOLDER_HOLDS_OTHER = 'this folder holds the files of another book';
+const FOLDER_NAME_TAKEN = "a file of this book's name is already in this folder";
+const FOLDER_READ_ONLY = 'this folder cannot be written';
+const FOLDER_GONE = 'that folder no longer exists';
+const BAD_ANSWER = 'the repository answered something this app cannot use';
+const FILE = 'k3f9x2m7qa.json';
+
+const records = (count: number): string => `${count} ${tc(count, 'record')}`;
+
+const progress = (accepted: number, count: number): string => (
+  t('progressAccepted', { accepted, records: count }));
+
+const withHint = (words: string): string => `${words} ${t('downloadHint')}`;
 
 const book = (id: string, more: Partial<BookSummary> = {}): BookSummary => ({
   id,
@@ -207,18 +226,18 @@ describe('BrowseModel', () => {
     const { search, model } = setUp();
     model.open('https://a.example.org');
     await search.last().answer(200, { books: [], next: null });
-    expect(model.empty).toBe('This repository has no books yet.');
+    expect(model.empty).toBe(t('browseNoBooks'));
     model.submit('ніщо');
     await search.last().answer(200, { books: [], next: null });
-    expect(model.empty).toBe('Nothing found.');
+    expect(model.empty).toBe(t('browseNothing'));
   });
 
   it('an unreachable repository can be retried, and the retry asks the same query again', async () => {
     const { search, model } = setUp();
     model.open('https://a.example.org');
     model.submit('Дом');
-    await search.last().answer(502, { error: 'the repository cannot be reached' });
-    expect(model.failure).toEqual({ text: 'The repository cannot be reached.', retry: true });
+    await search.last().answer(502, { error: UNREACHABLE });
+    expect(model.failure).toEqual({ text: t('browseUnreachable'), retry: true });
     expect(model.empty).toBe(null);
     model.retry();
     expect(model.failure).toBe(null);
@@ -235,7 +254,7 @@ describe('BrowseModel', () => {
     model.more();
     await search.last().fail();
     expect(ids(model)).toEqual(['b1']);
-    expect(model.failure).toEqual({ text: 'Reviewer is not responding. Close the app and open it again.', retry: true });
+    expect(model.failure).toEqual({ text: t('notResponding'), retry: true });
     model.retry();
     expect(search.last().cursor).toBe('c1');
     await search.last().answer(200, { books: [book('b2')], next: null });
@@ -247,8 +266,8 @@ describe('BrowseModel', () => {
     const { search, model } = setUp();
     model.open('https://a.example.org');
     model.submit('x'.repeat(201));
-    await search.last().answer(400, { error: 'the search text is too long' });
-    expect(model.failure).toEqual({ text: 'The search text is too long.', retry: false });
+    await search.last().answer(400, { error: TOO_LONG });
+    expect(model.failure).toEqual({ text: Messages.asSentence(TOO_LONG), retry: false });
   });
 
   it('closing drops the waiting search and any answer still to come', async () => {
@@ -294,12 +313,17 @@ describe('BrowseModel', () => {
     expect(row?.summary.title).toBe('Метрична книга, 1946');
 
     expect(second?.pieces.map((p) => p.text)).toEqual([
-      'Домоткань', '1946–1948', 'ДАДнО, fonds Р-6508, inventory 14, file 164']);
+      'Домоткань', '1946–1948', [
+        'ДАДнО',
+        t('archiveFonds', { value: 'Р-6508' }),
+        t('archiveInventory', { value: '14' }),
+        t('archiveFile', { value: '164' }),
+      ].join(', ')]);
 
     expect(third?.pieces.map((p) => [p.text, p.tone])).toEqual([
-      ['1 record', SummaryTone.Plain],
-      ['0 / 1 accepted', SummaryTone.Unreviewed],
-      ['by Olena', SummaryTone.Plain],
+      [records(1), SummaryTone.Plain],
+      [progress(0, 1), SummaryTone.Unreviewed],
+      [t('bookUploader', { name: 'Olena' }), SummaryTone.Plain],
       ['Nov 27, 2026', SummaryTone.Plain],
     ]);
   });
@@ -319,11 +343,16 @@ describe('BrowseModel', () => {
     });
 
     const [one, two] = model.rows;
-    expect(one?.summary.lines[0]?.pieces.map((p) => p.text)).toEqual(['1946', 'ЦДІАК, file 7']);
+
+    expect(one?.summary.lines[0]?.pieces.map((p) => p.text))
+      .toEqual(['1946', `ЦДІАК, ${t('archiveFile', { value: '7' })}`]);
+
     expect(two?.summary.lines[0]?.pieces.map((p) => p.text)).toEqual(['1950']);
 
     expect(two?.summary.lines[1]?.pieces.map((p) => [p.text, p.tone])).toEqual([
-      ['2 records', SummaryTone.Plain], ['2 / 2 accepted', SummaryTone.Unreviewed], ['soon', SummaryTone.Plain]]);
+      [records(2), SummaryTone.Plain],
+      [progress(2, 2), SummaryTone.Unreviewed],
+      ['soon', SummaryTone.Plain]]);
   });
 
   it('the publish dialog\'s candidate line shows place, years, status, records and uploader', () => {
@@ -336,7 +365,7 @@ describe('BrowseModel', () => {
     expect(line.title).toBe('Book b1');
 
     expect(line.lines.map((l) => l.pieces.map((p) => p.text))).toEqual([
-      ['Домоткань', '1946', 'accepted', '2 records', 'by Olena']]);
+      ['Домоткань', '1946', t('bookAccepted'), records(2), t('bookUploader', { name: 'Olena' })]]);
   });
 
   it('only one download runs at a time, and a refusal is said on its row', async () => {
@@ -347,9 +376,9 @@ describe('BrowseModel', () => {
     expect(model.beginDownload('b2')).toBe(false);
     expect(model.downloading).toBe(true);
     expect(model.rows.map((row) => row.downloading)).toEqual([true, false]);
-    model.downloadFailed('b1', answerOf(409, { error: 'this folder already holds a book' }));
+    model.downloadFailed('b1', answerOf(409, { error: FOLDER_HOLDS_BOOK }));
     expect(model.downloading).toBe(false);
-    expect(model.rows[0]?.error).toBe('This folder already holds a book. Choose an empty folder, or the folder with this book’s scans.');
+    expect(model.rows[0]?.error).toBe(withHint(Messages.asSentence(FOLDER_HOLDS_BOOK)));
     expect(model.beginDownload('b2')).toBe(true);
     expect(model.rows[0]?.error).toBe(null);
   });
@@ -366,13 +395,22 @@ describe('BrowseModel', () => {
       return model.rows[0]?.error ?? null;
     };
 
-    expect(said(answerOf(409, { error: 'this folder holds the files of another book' }))).toBe('This folder holds the files of another book. Choose an empty folder, or the folder with this book’s scans.');
-    expect(said(answerOf(409, { error: "a file of this book's name is already in this folder", file: 'k3f9x2m7qa.json' }))).toBe('This folder already has a file named k3f9x2m7qa.json. Choose an empty folder, or the folder with this book’s scans.');
-    expect(said(answerOf(400, { error: 'this folder cannot be written' }))).toBe('This folder cannot be written.');
-    expect(said(answerOf(400, { error: 'that folder no longer exists' }))).toBe('That folder no longer exists.');
-    expect(said(answerOf(502, { error: 'the repository answered something this app cannot use', code: 'bad_answer' }))).toBe('The repository answered something this app cannot use.');
-    expect(said(answerOf(502, { error: 'the repository cannot be reached' }))).toBe('The repository cannot be reached.');
-    expect(said(null)).toBe('Reviewer is not responding. Close the app and open it again.');
+    expect(said(answerOf(409, { error: FOLDER_HOLDS_OTHER })))
+      .toBe(withHint(Messages.asSentence(FOLDER_HOLDS_OTHER)));
+
+    expect(said(answerOf(409, { error: FOLDER_NAME_TAKEN, file: FILE })))
+      .toBe(withHint(t('downloadNameTaken', { file: FILE })));
+
+    expect(said(answerOf(400, { error: FOLDER_READ_ONLY })))
+      .toBe(Messages.asSentence(FOLDER_READ_ONLY));
+
+    expect(said(answerOf(400, { error: FOLDER_GONE }))).toBe(Messages.asSentence(FOLDER_GONE));
+
+    expect(said(answerOf(502, { error: BAD_ANSWER, code: 'bad_answer' })))
+      .toBe(Messages.asSentence(BAD_ANSWER));
+
+    expect(said(answerOf(502, { error: UNREACHABLE }))).toBe(Messages.asSentence(UNREACHABLE));
+    expect(said(null)).toBe(t('notResponding'));
   });
 
   it('a new query forgets the download refusals of the rows', async () => {
@@ -380,7 +418,7 @@ describe('BrowseModel', () => {
     model.open('https://a.example.org');
     await search.last().answer(200, { books: [book('b1')], next: null });
     model.beginDownload('b1');
-    model.downloadFailed('b1', answerOf(400, { error: 'this folder cannot be written' }));
+    model.downloadFailed('b1', answerOf(400, { error: FOLDER_READ_ONLY }));
     model.submit('x');
     await search.last().answer(200, { books: [book('b1')], next: null });
     expect(model.rows[0]?.error).toBe(null);
@@ -390,7 +428,7 @@ describe('BrowseModel', () => {
     const { search, timer, model } = setUp();
     model.open('https://a.example.org');
     model.submit('Дом');
-    await search.last().answer(502, { error: 'the repository cannot be reached' });
+    await search.last().answer(502, { error: UNREACHABLE });
     model.type('Дом');
     timer.fire();
     expect(search.asked.map((a) => a.text)).toEqual(['', 'Дом', 'Дом']);

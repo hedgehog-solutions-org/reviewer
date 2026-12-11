@@ -3,24 +3,33 @@ import { describe, expect, it } from 'vitest';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import LastLineText from '@models/history/last-line-text';
+import { t } from '../../support/words';
+import { tu } from '../../support/ukrainian-words';
 
 const dates = (iso: string): string => `<${iso.slice(0, 10)}>`;
 const at = '2026-11-27T10:00:00.000Z';
 
+const ACTIONS: readonly (readonly [string, string])[] = [
+  ['created', 'lineWordCreated'],
+  ['changed', 'lineWordChanged'],
+  ['approved', 'lineWordApproved'],
+  ['accepted', 'lineWordAccepted'],
+  ['rejected', 'lineWordRejected'],
+  ['removed', 'lineWordRemoved'],
+];
+
 describe('LastLineText', () => {
   it('a line is said as day, action and name', () => {
     expect(LastLineText.of({ at, by: 'Ivan P.', action: 'changed' }, new Translator(), dates))
-      .toEqual({ when: '<2026-11-27>', what: 'changed', who: 'Ivan P.' });
+      .toEqual({ when: '<2026-11-27>', what: t('lineWordChanged'), who: 'Ivan P.' });
   });
 
   it('each action the page knows is a bare word in the page\'s language', () => {
-    const words = (translator: Translator): string[] => ['created', 'changed', 'approved', 'accepted', 'rejected', 'removed']
-      .map((action) => LastLineText.of({ at, by: 'x', action }, translator, dates).what);
+    const words = (translator: Translator): string[] => ACTIONS
+      .map(([action]) => LastLineText.of({ at, by: 'x', action }, translator, dates).what);
 
-    expect(words(new Translator())).toEqual(['created', 'changed', 'approved', 'accepted', 'rejected', 'removed']);
-
-    expect(words(new Translator(Language.Ukrainian)))
-      .toEqual(['створено', 'змінено', 'схвалено', 'прийнято', 'відхилено', 'вилучено']);
+    expect(words(new Translator())).toEqual(ACTIONS.map(([, key]) => t(key)));
+    expect(words(new Translator(Language.Ukrainian))).toEqual(ACTIONS.map(([, key]) => tu(key)));
   });
 
   it('an action this version does not know is shown as it came', () => {
@@ -40,7 +49,6 @@ describe('LastLineText', () => {
   });
 
   it('the parts are joined in the order they are said, with a dot between', () => {
-    expect(LastLineText.text({ when: 'Nov 27, 2026', what: 'changed', who: 'Ivan P.' }))
-      .toBe('Nov 27, 2026 · changed · Ivan P.');
+    expect(LastLineText.text({ when: 'WHEN', what: 'WHAT', who: 'WHO' })).toBe('WHEN · WHAT · WHO');
   });
 });

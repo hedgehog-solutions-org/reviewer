@@ -7,6 +7,7 @@ import type { HistoryEntry } from '@typings/history';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import HistoryModel from '@models/history/history-model';
+import { t } from '../../support/words';
 
 const record = (id: string, child?: string, no?: string) => ({
   id, scans: [], fields: child === undefined ? {} : { child }, ...no === undefined ? {} : { no },
@@ -78,16 +79,16 @@ describe('HistoryModel', () => {
     const en = new Translator();
 
     expect(HistoryModel.action(entry('approved', { selfApproved: true }), en))
-      .toBe(en.t('historyApprovedOwn'));
+      .toBe(t('historyApprovedOwn'));
 
     expect(HistoryModel.action(entry('accepted', { selfApproved: true }), en))
-      .toBe(en.t('historyAcceptedOwn'));
+      .toBe(t('historyAcceptedOwn'));
 
     expect(HistoryModel.action(entry('approved', { selfApproved: false }), en))
-      .toBe(en.t('historyApproved'));
+      .toBe(t('historyApproved'));
 
     expect(HistoryModel.action(entry('changed', { selfApproved: true }), en))
-      .toBe(en.t('historyChanged'));
+      .toBe(t('historyChanged'));
   });
 
   it('an action this version does not know is shown as it came', () => {

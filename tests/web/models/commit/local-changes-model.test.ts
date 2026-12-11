@@ -12,6 +12,7 @@ import { ChangeTone } from '@models/commit/change-tones';
 import LocalChangesModel, { ChangeBadge } from '@models/commit/local-changes-model';
 import type { ChangeGroup } from '@typings/local-changes-model';
 import { linked } from '../../support/sync-views';
+import { t } from '../../support/words';
 
 const FIELDS = [{ key: 'child', label: { uk: 'Дитина' } }];
 
@@ -118,7 +119,7 @@ describe('LocalChangesModel', () => {
         change(ChangeKind.Add, {
           record: 'r5',
           state: ChangeState.Outdated,
-          note: 'this id was removed from the book and cannot be used again',
+          note: t('heldRemovedId'),
           heldCode: HeldCode.RemovedId,
         }),
       ],

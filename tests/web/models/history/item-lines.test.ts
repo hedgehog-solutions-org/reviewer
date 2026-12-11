@@ -10,6 +10,8 @@ import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import ItemLines from '@models/history/item-lines';
 import { LOCAL, linked } from '../../support/sync-views';
+import { t } from '../../support/words';
+import { tu } from '../../support/ukrainian-words';
 
 const en = new Translator();
 const uk = new Translator(Language.Ukrainian);
@@ -20,22 +22,26 @@ const line = (action: string, by = 'Іван П.', at = '2026-11-27T10:00:00.000
 const lines = (more: Partial<SyncView>, i18n = en): ItemLines => (
   new ItemLines(linked(more), i18n, dates));
 
-const ACTIONS: readonly [string, string, string][] = [
-  ['created', '<2026-11-27> · created · Іван П.', '<2026-11-27> · створено · Іван П.'],
-  ['changed', '<2026-11-27> · changed · Іван П.', '<2026-11-27> · змінено · Іван П.'],
-  ['approved', '<2026-11-27> · approved · Іван П.', '<2026-11-27> · схвалено · Іван П.'],
-  ['accepted', '<2026-11-27> · accepted · Іван П.', '<2026-11-27> · прийнято · Іван П.'],
-  ['rejected', '<2026-11-27> · rejected · Іван П.', '<2026-11-27> · відхилено · Іван П.'],
-  ['removed', '<2026-11-27> · removed · Іван П.', '<2026-11-27> · вилучено · Іван П.'],
-  ['archived', '<2026-11-27> · archived · Іван П.', '<2026-11-27> · archived · Іван П.'],
-];
+const WORDS: Readonly<Record<string, string>> = {
+  created: 'lineWordCreated',
+  changed: 'lineWordChanged',
+  approved: 'lineWordApproved',
+  accepted: 'lineWordAccepted',
+  rejected: 'lineWordRejected',
+  removed: 'lineWordRemoved',
+};
+
+const ACTIONS = [...Object.keys(WORDS), 'archived'];
+
+const said = (action: string, by = 'Іван П.', words = t): string => (
+  `<2026-11-27> · ${WORDS[action] ? words(WORDS[action]) : action} · ${by}`);
 
 describe('ItemLines', () => {
   it("a record's last line in each language, for each action (one not known, as it comes)", () => {
-    ACTIONS.forEach(([action, english, ukrainian]) => {
+    ACTIONS.forEach((action) => {
       const view = { written: { records: { r1: line(action) }, parts: {}, description: null } };
-      expect(lines(view).forRecord('r1')?.text).toBe(english);
-      expect(lines(view, uk).forRecord('r1')?.text).toBe(ukrainian);
+      expect(lines(view).forRecord('r1')?.text).toBe(said(action));
+      expect(lines(view, uk).forRecord('r1')?.text).toBe(said(action, 'Іван П.', tu));
       expect(lines(view).forRecord('r1')?.opens).toEqual({ item: HistoryItem.Record, id: 'r1' });
     });
   });
@@ -44,7 +50,7 @@ describe('ItemLines', () => {
     const view = { written: { records: { r1: line('accepted', 'Олена Костянтинівна Кравчук-Шевченко') }, parts: {}, description: null } };
 
     expect(lines(view).forRecord('r1')?.title)
-      .toBe('<2026-11-27> · accepted · Олена Костянтинівна Кравчук-Шевченко. Show its history');
+      .toBe(t('lineTitle', { line: said('accepted', 'Олена Костянтинівна Кравчук-Шевченко') }));
   });
 
   it("a record changed here, or sent, keeps the repository's line; one added here has none", () => {
@@ -64,11 +70,11 @@ describe('ItemLines', () => {
     };
 
     const edited = lines(view).forRecord('r1');
-    expect(edited?.text).toBe('<2026-11-27> · accepted · Іван П.');
+    expect(edited?.text).toBe(said('accepted'));
     expect(edited?.opens).toEqual({ item: HistoryItem.Record, id: 'r1' });
-    expect(lines(view, uk).forRecord('r1')?.text).toBe('<2026-11-27> · прийнято · Іван П.');
+    expect(lines(view, uk).forRecord('r1')?.text).toBe(said('accepted', 'Іван П.', tu));
     expect(lines(view).forRecord('n1')).toBeNull();
-    expect(lines(view).forRecord('s1')?.text).toBe('<2026-11-27> · created · Іван П.');
+    expect(lines(view).forRecord('s1')?.text).toBe(said('created'));
     expect(lines(view).forRecord('s2')).toBeNull();
   });
 
@@ -86,9 +92,9 @@ describe('ItemLines', () => {
     };
 
     expect(lines(view).forRecord('r1')?.notReviewed).toBe(true);
-    expect(lines(view).forRecord('r1')?.reviewTitle).toBe('Not reviewed yet; written by Olena');
-    expect(lines(view).forRecord('r2')?.reviewTitle).toBe('Not reviewed yet; you are the author');
-    expect(lines(view, uk).forRecord('r1')?.reviewTitle).toBe('Ще не перевірено; автор: Olena');
+    expect(lines(view).forRecord('r1')?.reviewTitle).toBe(t('notReviewedTitle', { name: 'Olena' }));
+    expect(lines(view).forRecord('r2')?.reviewTitle).toBe(t('notReviewedOwnTitle'));
+    expect(lines(view, uk).forRecord('r1')?.reviewTitle).toBe(tu('notReviewedTitle', { name: 'Olena' }));
     expect(lines(view).forRecord('r3')?.notReviewed).toBe(false);
     expect(lines(view).forRecord('r3')?.reviewTitle).toBeNull();
   });
@@ -118,7 +124,7 @@ describe('ItemLines', () => {
     };
 
     const found = lines(view).forRecord('r1');
-    expect(found?.text).toBe('<2026-11-27> · rejected · Maria');
+    expect(found?.text).toBe(said('rejected', 'Maria'));
     expect(found?.notReviewed).toBe(false);
   });
 
@@ -133,20 +139,20 @@ describe('ItemLines', () => {
     };
 
     const part = lines(view).forPart('births');
-    expect(part?.text).toBe('<2026-11-27> · accepted · Maria');
+    expect(part?.text).toBe(said('accepted', 'Maria'));
     expect(part?.opens).toEqual({ item: HistoryItem.Status, id: 'births' });
     expect(part?.notReviewed).toBe(true);
     const description = lines(view).forDescription();
-    expect(description?.text).toBe('<2026-11-27> · changed · Olena');
+    expect(description?.text).toBe(said('changed', 'Olena'));
     expect(description?.opens).toEqual({ item: HistoryItem.Description, id: null });
-    expect(description?.reviewTitle).toBe('Not reviewed yet; written by Olena');
+    expect(description?.reviewTitle).toBe(t('notReviewedTitle', { name: 'Olena' }));
 
     const here = lines({
       ...view, changedHere: { records: [], parts: ['births'], description: true },
     });
 
-    expect(here.forPart('births')?.text).toBe('<2026-11-27> · accepted · Maria');
-    expect(here.forDescription()?.text).toBe('<2026-11-27> · changed · Olena');
+    expect(here.forPart('births')?.text).toBe(said('accepted', 'Maria'));
+    expect(here.forDescription()?.text).toBe(said('changed', 'Olena'));
     const added = lines({ changedHere: { records: [], parts: ['new'], description: false } });
     expect(added.forPart('new')).toBeNull();
     expect(lines(view).forPart('other')).toBeNull();
@@ -162,7 +168,7 @@ describe('ItemLines', () => {
       },
     };
 
-    expect(lines(view).forRecord('r1')?.reviewTitle).toBe('Not reviewed yet');
+    expect(lines(view).forRecord('r1')?.reviewTitle).toBe(t('notReviewedPlainTitle'));
   });
 
   it('a review state this version does not know is not reviewed-waiting', () => {
@@ -204,8 +210,8 @@ describe('ItemLines', () => {
     };
 
     const found = lines(view).forRecord('r1');
-    expect(found?.text).toBe('<2026-11-27> · changed · Ivan');
-    expect([found?.when, found?.what, found?.who]).toEqual(['<2026-11-27>', 'changed', 'Ivan']);
+    expect(found?.text).toBe(said('changed', 'Ivan'));
+    expect([found?.when, found?.what, found?.who]).toEqual(['<2026-11-27>', t('lineWordChanged'), 'Ivan']);
     expect(JSON.stringify(found)).not.toContain('@');
   });
 

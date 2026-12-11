@@ -7,7 +7,7 @@ import { details, only } from '../../support/book-details';
 const placed = (line: string): DetailsProblem => (
   only(new DetailsModel(details()).placeProblems([line])));
 
-describe('where the validator\'s lines belong', () => {
+describe('placeProblems()', () => {
   it('puts a line naming a book key at its field', () => {
     const cases: readonly [string, DetailsField][] = [
       ['title must be non-empty text', DetailsField.Title],

@@ -5,6 +5,11 @@ import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import RecordHitText from '@models/search/record-hit-text';
 import SearchFold from '@models/search/search-fold';
+import { t } from '../../support/words';
+import { tu } from '../../support/ukrainian-words';
+
+const ENGLISH = Translator.dictionaries[Language.English];
+const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
 
 const dates = (iso: string): string => `<${iso.slice(0, 10)}>`;
 
@@ -33,7 +38,7 @@ const english = new RecordHitText(new Translator(), dates);
 
 describe('RecordHitText', () => {
   it('a hit\'s row has its number, date and type for a headline', () => {
-    expect(english.lines(hit('b1', 'r1'), []).headline).toBe('№ 12 · 11.01.1946 · birth');
+    expect(english.lines(hit('b1', 'r1'), []).headline).toBe(`№ 12 · 11.01.1946 · ${ENGLISH.types.birth}`);
   });
 
   it('a hit\'s row shows the values the search matched first, doubt marks kept as written', () => {
@@ -48,7 +53,7 @@ describe('RecordHitText', () => {
 
   it('a hit says who wrote it as a card does, with no address', () => {
     const lines = english.lines(hit('b1', 'r1'), []);
-    expect(lines.last).toBe('<2026-11-26> · changed · Іван');
+    expect(lines.last).toBe(`<2026-11-26> · ${t('lineWordChanged')} · Іван`);
     expect(JSON.stringify(lines)).not.toContain('@');
   });
 
@@ -75,7 +80,7 @@ describe('RecordHitText', () => {
 
   it('a record\'s type is named in the page\'s language', () => {
     const uk = new RecordHitText(new Translator(Language.Ukrainian), dates);
-    expect(uk.lines(hit('b1', 'r1'), []).headline).toBe('№ 12 · 11.01.1946 · народження');
+    expect(uk.lines(hit('b1', 'r1'), []).headline).toBe(`№ 12 · 11.01.1946 · ${UKRAINIAN.types.birth}`);
   });
 
   it('a record with no date says its year instead', () => {
@@ -105,7 +110,7 @@ describe('RecordHitText', () => {
 
     expect(other.headline).toBe('№ 12 · 11.01.1946');
     const death = english.lines(hit('b1', 'r1', { record: { id: 'r1', no: '3', type: 'death' } }), []);
-    expect(death.headline).toBe('№ 3 · death');
+    expect(death.headline).toBe(`№ 3 · ${ENGLISH.types.death}`);
   });
 
   it('hits are grouped by book in the answer\'s order, a book seen again starting a new group', () => {
@@ -181,6 +186,6 @@ describe('RecordHitText', () => {
 
   it('the line of who wrote a hit is in the page\'s language', () => {
     const uk = new RecordHitText(new Translator(Language.Ukrainian), dates);
-    expect(uk.lines(hit('b1', 'r1'), []).last).toBe('<2026-11-26> · змінено · Іван');
+    expect(uk.lines(hit('b1', 'r1'), []).last).toBe(`<2026-11-26> · ${tu('lineWordChanged')} · Іван`);
   });
 });

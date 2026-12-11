@@ -4,9 +4,17 @@ import { Answer } from '@api/answer';
 import type { RecordHit, RecordSearch } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
+import Messages from '@models/messages';
 import SearchFold from '@models/search/search-fold';
 import RecordSearchModel from '@models/search/record-search-model';
 import answerOf from '../../support/answer-of';
+import { t, tc } from '../../support/words';
+import { ukrainianServerWords } from '../../support/ukrainian-words';
+
+// WHY: the model's own refusals are English phrases that the dictionary's server part translates.
+const TOO_SHORT = 'type a word of two letters or more';
+const TOO_MANY_WORDS = 'type at most 8 words';
+const TOO_LONG = 'the search text is too long';
 
 const hit = (book: string, record: string): RecordHit => ({
   book: {
@@ -69,6 +77,8 @@ const setUp = (i18n = new Translator()) => {
   return { asked, timer, model };
 };
 
+const seconds = (count: number): string => `${count} ${tc(count, 'second')}`;
+
 const keys = (model: RecordSearchModel): string[] => model.groups.flatMap((group) => (
   group.rows.map((row) => row.key)));
 
@@ -76,7 +86,7 @@ describe('RecordSearchModel', () => {
   it('nothing is asked before a name is typed, and the list says what to type', () => {
     const { asked, model } = setUp();
     expect(asked.length).toBe(0);
-    expect(model.empty).toBe('Type a name to find its records.');
+    expect(model.empty).toBe(t('recordsPrompt'));
   });
 
   it('typing asks once the keys rest, and a late answer of an earlier query is dropped', async () => {
@@ -95,31 +105,31 @@ describe('RecordSearchModel', () => {
   it('what the repository would refuse is said at once and nothing is asked', () => {
     const { asked, model } = setUp();
     model.submit('а б');
-    expect(model.failure?.text).toBe('Type a word of two letters or more.');
+    expect(model.failure?.text).toBe(Messages.asSentence(TOO_SHORT));
     model.submit('один два три чотири пять шість сім вісім девять');
-    expect(model.failure?.text).toBe('Type at most 8 words.');
+    expect(model.failure?.text).toBe(Messages.asSentence(TOO_MANY_WORDS));
     model.submit('Дунай'.repeat(21));
-    expect(model.failure?.text).toBe('The search text is too long.');
+    expect(model.failure?.text).toBe(Messages.asSentence(TOO_LONG));
     expect(asked.length).toBe(0);
     const uk = setUp(new Translator(Language.Ukrainian));
     uk.model.submit('а');
-    expect(uk.model.failure?.text).toBe('Введіть слово з двох або більше літер.');
+    expect(uk.model.failure?.text).toBe(Messages.asSentence(ukrainianServerWords(TOO_SHORT)));
   });
 
   it('the repository\'s refusals are said in the page\'s words: too many searches, closed for a while, out of reach', async () => {
     const { asked, model } = setUp();
     model.submit('Бугай');
     await asked[0]?.answer(429, { error: 'Too many requests.', code: 'too_many_requests', details: { retryAfter: 30 } });
-    expect(model.failure).toEqual({ text: 'Too many searches: try again in 30 seconds.', retry: true });
+    expect(model.failure).toEqual({ text: t('recordsTooMany', { seconds: seconds(30) }), retry: true });
     model.submit('Бугай');
     await asked[1]?.answer(503, { error: 'Closed.', code: 'unavailable' });
-    expect(model.failure).toEqual({ text: 'The repository is closed for a while: try again later.', retry: true });
+    expect(model.failure).toEqual({ text: Messages.asSentence(t('noticeClosed')), retry: true });
     model.submit('Бугай');
     await asked[2]?.answer(502, { error: 'the repository cannot be reached' });
-    expect(model.failure).toEqual({ text: 'The repository cannot be reached.', retry: true });
+    expect(model.failure).toEqual({ text: t('browseUnreachable'), retry: true });
     model.submit('Бугай');
-    await asked[3]?.answer(400, { error: 'type at most 8 words' });
-    expect(model.failure).toEqual({ text: 'Type at most 8 words.', retry: false });
+    await asked[3]?.answer(400, { error: TOO_MANY_WORDS });
+    expect(model.failure).toEqual({ text: Messages.asSentence(TOO_MANY_WORDS), retry: false });
   });
 
   it('Load more adds the next page without repeats, and at the repository\'s cap the list says to narrow the search', async () => {
@@ -136,7 +146,7 @@ describe('RecordSearchModel', () => {
     model.submit('Іван');
     const many = Array.from({ length: 200 }, (_, n) => hit(`b${Math.floor(n / 50)}`, `r${n}`));
     await asked[2]?.answer(200, { hits: many, next: null });
-    expect(model.capped).toBe('Showing the first 200: narrow the search.');
+    expect(model.capped).toBe(t('recordsCapped', { count: 200 }));
   });
 
   it('after closing, an answer still to come is dropped', async () => {
@@ -153,7 +163,7 @@ describe('RecordSearchModel', () => {
     expect(model.beginDownload('b1/r2')).toBe(false);
     model.downloadFailed('b1/r1', null);
     expect(model.downloading).toBe(false);
-    expect(model.errorOf('b1/r1')).toBe('Reviewer is not responding. Close the app and open it again.');
+    expect(model.errorOf('b1/r1')).toBe(t('notResponding'));
   });
 
   it('a book whose hits continue on the next page keeps one heading', async () => {
@@ -186,14 +196,14 @@ describe('RecordSearchModel', () => {
     model.submit('Бугай');
     expect(model.empty).toBe(null);
     await asked[0]?.answer(200, { hits: [], next: null });
-    expect(model.empty).toBe('Nothing found.');
+    expect(model.empty).toBe(t('browseNothing'));
   });
 
   it('a refusal for too many searches without a wait given says to try in a minute', async () => {
     const { asked, model } = setUp();
     model.submit('Бугай');
     await asked[0]?.answer(429, { error: 'Too many requests.', code: 'too_many_requests' });
-    expect(model.failure).toEqual({ text: 'Too many searches: try again in 60 seconds.', retry: true });
+    expect(model.failure).toEqual({ text: t('recordsTooMany', { seconds: seconds(60) }), retry: true });
   });
 
   it('a retry after a refusal asks the same query again', async () => {

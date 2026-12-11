@@ -12,7 +12,7 @@ const reviewed = (own: boolean, state: string, signedIn = false): SyncView => li
   review: { records: { r1: { state, own, author: null } }, parts: {}, description: null },
 });
 
-describe('when an entry comes without what it changed', () => {
+describe('hiddenDiffs()', () => {
   it('an own rejected record asked for while signed out has its changes hidden', () => {
     expect(hiddenDiffs(reviewed(true, Review.Rejected), RECORD)).toBe(true);
   });

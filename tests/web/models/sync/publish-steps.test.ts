@@ -5,7 +5,7 @@ import PublishSteps, { PublishOutcome, PublishStep } from '@models/sync/publish-
 const one = new PublishSteps(1);
 const two = new PublishSteps(2);
 
-describe('publish-steps', () => {
+describe('PublishSteps', () => {
   it('publishing starts with the book\'s details', () => {
     expect(PublishSteps.first).toBe(PublishStep.Details);
   });

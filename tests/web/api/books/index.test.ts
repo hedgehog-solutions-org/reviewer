@@ -235,91 +235,91 @@ describe('BooksApi', () => {
     expect(status).toBe(PartStatus.Draft);
     expect(answer.data.book.parts[0]).not.toHaveProperty('status');
   });
-});
 
-describe('a book read as the server checks it, no stricter', () => {
-  const opened = async (record: object, part: object = {}, book: object = {}) => {
-    const http = fakeHttp({
-      'GET /api/books/0': ok({
-        ...PAYLOAD,
-        book: { title: 'Книга', ...book, parts: [{ ...PART, ...part, records: [{ id: 'r1', ...record }] }] },
-      }),
+  describe('a book read as the server checks it, no stricter', () => {
+    const opened = async (record: object, part: object = {}, book: object = {}) => {
+      const http = fakeHttp({
+        'GET /api/books/0': ok({
+          ...PAYLOAD,
+          book: { title: 'Книга', ...book, parts: [{ ...PART, ...part, records: [{ id: 'r1', ...record }] }] },
+        }),
+      });
+
+      const answer = await new BooksApi(http).getById('0');
+      const [first] = answer.data.book.parts;
+
+      return { book: answer.data.book, part: first, record: first?.records[0] };
+    };
+
+    it('a record value that is a number is shown as text', async () => {
+      const { record } = await opened({ scans: [], fields: { child: 1946, flag: true } });
+      expect(record?.fields).toEqual({ child: '1946', flag: 'true' });
     });
 
-    const answer = await new BooksApi(http).getById('0');
-    const [first] = answer.data.book.parts;
-
-    return { book: answer.data.book, part: first, record: first?.records[0] };
-  };
-
-  it('a record value that is a number is shown as text', async () => {
-    const { record } = await opened({ scans: [], fields: { child: 1946, flag: true } });
-    expect(record?.fields).toEqual({ child: '1946', flag: 'true' });
-  });
-
-  it('a record value that is neither text nor a number is no value', async () => {
-    const { record } = await opened({ scans: [], fields: { child: null, other: { a: 1 }, kept: 'Іван' } });
-    expect(record?.fields).toEqual({ kept: 'Іван' });
-  });
-
-  it('a record without fields has no values', async () => {
-    const { record } = await opened({ scans: [] });
-    expect(record?.fields).toEqual({});
-  });
-
-  it('a record without scans, or with scans that are not names, has no scans', async () => {
-    expect((await opened({ fields: {} })).record?.scans).toEqual([]);
-    expect((await opened({ scans: 'a.jpg', fields: {} })).record?.scans).toEqual([]);
-    expect((await opened({ scans: ['a.jpg', 3], fields: {} })).record?.scans).toEqual(['a.jpg']);
-  });
-
-  it('a record number or date written as a number is shown as text', async () => {
-    const { record } = await opened({
-      scans: [], fields: {}, no: 7, date: 1946,
+    it('a record value that is neither text nor a number is no value', async () => {
+      const { record } = await opened({ scans: [], fields: { child: null, other: { a: 1 }, kept: 'Іван' } });
+      expect(record?.fields).toEqual({ kept: 'Іван' });
     });
 
-    expect(record?.no).toBe('7');
-    expect(record?.date).toBe('1946');
-  });
-
-  it('a record type or year of an unreadable kind is left out', async () => {
-    const { record } = await opened({
-      scans: [], fields: {}, type: 5, year: '1946',
+    it('a record without fields has no values', async () => {
+      const { record } = await opened({ scans: [] });
+      expect(record?.fields).toEqual({});
     });
 
-    expect(record).not.toHaveProperty('type');
-    expect(record).not.toHaveProperty('year');
-  });
-
-  it('a field without a label is named by its key', async () => {
-    const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child' }] });
-    expect(part?.fields).toEqual([{ key: 'child', label: {} }]);
-  });
-
-  it('a field label written as plain text is its label in every language', async () => {
-    const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child', label: 'Дитина' }] });
-    expect(part?.fields).toEqual([{ key: 'child', label: { en: 'Дитина' } }]);
-  });
-
-  it('a field label in a language that is not text is left out', async () => {
-    const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child', label: { uk: 'Дитина', en: null } }] });
-    expect(part?.fields).toEqual([{ key: 'child', label: { uk: 'Дитина' } }]);
-  });
-
-  it('a part title, place or years of an unreadable kind are left out, a number title shown as text', async () => {
-    const { part } = await opened({ scans: [], fields: {} }, {
-      title: 1946, place: ['Lviv'], yearFrom: '1946', yearTo: null, status: 1,
+    it('a record without scans, or with scans that are not names, has no scans', async () => {
+      expect((await opened({ fields: {} })).record?.scans).toEqual([]);
+      expect((await opened({ scans: 'a.jpg', fields: {} })).record?.scans).toEqual([]);
+      expect((await opened({ scans: ['a.jpg', 3], fields: {} })).record?.scans).toEqual(['a.jpg']);
     });
 
-    expect(part?.title).toBe('1946');
-    expect(part).not.toHaveProperty('place');
-    expect(part).not.toHaveProperty('yearFrom');
-    expect(part).not.toHaveProperty('yearTo');
-    expect(part).not.toHaveProperty('status');
-  });
+    it('a record number or date written as a number is shown as text', async () => {
+      const { record } = await opened({
+        scans: [], fields: {}, no: 7, date: 1946,
+      });
 
-  it('a book title that is not text is left out', async () => {
-    const { book } = await opened({ scans: [], fields: {} }, {}, { title: { uk: 'Книга' } });
-    expect(book).not.toHaveProperty('title');
+      expect(record?.no).toBe('7');
+      expect(record?.date).toBe('1946');
+    });
+
+    it('a record type or year of an unreadable kind is left out', async () => {
+      const { record } = await opened({
+        scans: [], fields: {}, type: 5, year: '1946',
+      });
+
+      expect(record).not.toHaveProperty('type');
+      expect(record).not.toHaveProperty('year');
+    });
+
+    it('a field without a label is named by its key', async () => {
+      const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child' }] });
+      expect(part?.fields).toEqual([{ key: 'child', label: {} }]);
+    });
+
+    it('a field label written as plain text is its label in every language', async () => {
+      const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child', label: 'Дитина' }] });
+      expect(part?.fields).toEqual([{ key: 'child', label: { en: 'Дитина' } }]);
+    });
+
+    it('a field label in a language that is not text is left out', async () => {
+      const { part } = await opened({ scans: [], fields: {} }, { fields: [{ key: 'child', label: { uk: 'Дитина', en: null } }] });
+      expect(part?.fields).toEqual([{ key: 'child', label: { uk: 'Дитина' } }]);
+    });
+
+    it('a part title, place or years of an unreadable kind are left out, a number title shown as text', async () => {
+      const { part } = await opened({ scans: [], fields: {} }, {
+        title: 1946, place: ['Lviv'], yearFrom: '1946', yearTo: null, status: 1,
+      });
+
+      expect(part?.title).toBe('1946');
+      expect(part).not.toHaveProperty('place');
+      expect(part).not.toHaveProperty('yearFrom');
+      expect(part).not.toHaveProperty('yearTo');
+      expect(part).not.toHaveProperty('status');
+    });
+
+    it('a book title that is not text is left out', async () => {
+      const { book } = await opened({ scans: [], fields: {} }, {}, { title: { uk: 'Книга' } });
+      expect(book).not.toHaveProperty('title');
+    });
   });
 });

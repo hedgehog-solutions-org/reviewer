@@ -75,30 +75,8 @@ const CAMEL_SVG_ATTRIBUTE = 'JSXAttribute[name.name=/^(stroke|fill|clip|font|mar
 const TESTS = 'tests/web';
 const PAGE_FILES = ['src/web/**/*.{ts,tsx}', `${TESTS}/**/*.{ts,tsx}`, 'vite.config.ts'];
 
-// The folders of tests/web whose tests follow the rules of the page's tests (README): a folder
-// is added here once its tests are converted, until the list is every folder.
-const RULED_TESTS = [
-  'app',
-  'components',
-  'hooks',
-  'i18n',
-  'platform',
-  'support',
-  'pages/home',
-  'pages/review',
-  'contexts/review',
-  'contexts/editing',
-  'contexts/issues',
-  'contexts/find',
-  'contexts/notice',
-  'contexts/app',
-  'contexts/services',
-  'contexts/commit',
-  'contexts/sync',
-  'contexts/publish',
-  'contexts/details',
-]
-  .map((folder) => `${TESTS}/${folder}/**/*.{ts,tsx}`);
+// Every test of the page follows the rules of the page's tests (README).
+const RULED_TESTS = [`${TESTS}/**/*.{ts,tsx}`];
 
 // Airbnb's React rules, applied to the Preact app only.
 const reactConfigs = [...configs.react.recommended, ...configs.react.typescript]

@@ -1,6 +1,4 @@
-import {
-  act, fireEvent, screen, waitFor,
-} from '@testing-library/preact';
+import { act, fireEvent, waitFor } from '@testing-library/preact';
 import { useState } from 'preact/hooks';
 import {
   afterEach, describe, expect, it, vi,
@@ -11,49 +9,82 @@ import { SearchMode } from '@models/search/browse-model';
 import { SearchProvider, useSearch } from '@contexts/search';
 import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
+import { findElement, getElement, queryElement } from '../../support/elements';
 import fakeHttp, { ok, type Route } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
 import {
   ARCHIVE, DOWNLOAD, HEDGEHOG, LIST, OPEN, book, books, booksAt, held, heldAt, hit, hits,
   listing, recordsAt, refused,
 } from '../../support/search-results';
+import { t } from '../../support/words';
 
-const OPENED = reviewingAppState({ folder: '/books/b1', name: 'b1' });
+const FOLDER = '/books/b1';
+const OPENED = reviewingAppState({ folder: FOLDER, name: 'b1' });
+const QUERY = 'Дунай';
+const CAP = 200;
+const FOLDER_GONE = 'the folder is gone';
+const FOLDER_GONE_SAID = 'The folder is gone.';
+const NOT_EMPTY = 'this folder already holds a book';
+const NOT_EMPTY_SAID = `This folder already holds a book. ${t('downloadHint')}`;
+const NAME_TAKEN = "a file of this book's name is already in this folder";
+const FILE = 'b1.json';
 
 const Probe = () => {
   const search = useSearch();
   const { state } = useApp();
   const { status } = search;
+  const hitRows = search.groups.flatMap((group) => group.rows);
 
   return (
     <div>
-      <p>{`folder: ${state.folder ?? 'none'}`}</p>
-      <p>{`status: ${status ? `${status.text} | error: ${status.error} | retry: ${status.retry}` : 'none'}`}</p>
-      <p>{`repositories: ${search.repositories.map((one) => one.name).join(', ')} | chosen: ${search.repository ?? 'none'}`}</p>
-      <p>{`mode: ${search.mode} | query: ${search.query}`}</p>
-      <p>{`more: ${search.hasMore} | loading more: ${search.loadingMore} | capped: ${search.capped ?? 'no'}`}</p>
-      <p>{`busy: ${search.busy} | desktop needed: ${search.desktopNeeded}`}</p>
+      <p className="probe__folder">{state.folder ?? 'none'}</p>
+      <p
+        className="probe__status"
+        data-present={String(status !== null)}
+        data-error={String(status?.error ?? false)}
+        data-retry={String(status?.retry ?? false)}
+      >
+        {status?.text ?? ''}
+      </p>
+      <p className="probe__repositories">{search.repositories.map((one) => one.name).join(', ')}</p>
+      <p className="probe__chosen">{search.repository ?? 'none'}</p>
+      <p className="probe__mode">{search.mode}</p>
+      <p className="probe__query">{search.query}</p>
+      <p className="probe__has-more">{String(search.hasMore)}</p>
+      <p className="probe__loading-more">{String(search.loadingMore)}</p>
+      <p className="probe__capped">{search.capped ?? ''}</p>
+      <p className="probe__busy">{String(search.busy)}</p>
+      <p className="probe__desktop-needed">{String(search.desktopNeeded)}</p>
       <ul>
         {search.books.map((row) => (
-          <li key={row.id}>{`book ${row.summary.title} | held: ${search.isHeld(row.id)} | downloading: ${row.downloading} | ${row.error ?? ''}`}</li>
+          <li key={row.id} className="probe__book" data-id={row.id}>
+            <span className="probe__title">{row.summary.title}</span>
+            <span className="probe__held">{String(search.isHeld(row.id))}</span>
+            <span className="probe__downloading">{String(row.downloading)}</span>
+            <span className="probe__failure">{row.error ?? ''}</span>
+          </li>
         ))}
-        {search.groups.flatMap((group) => group.rows).map((row) => (
-          <li key={row.key}>{`hit ${row.key} | held: ${search.isHeld(row.hit.book.id)} | downloading: ${row.downloading} | ${row.error ?? ''}`}</li>
+        {hitRows.map((row) => (
+          <li key={row.key} className="probe__hit" data-key={row.key}>
+            <span className="probe__held">{String(search.isHeld(row.hit.book.id))}</span>
+            <span className="probe__downloading">{String(row.downloading)}</span>
+            <span className="probe__failure">{row.error ?? ''}</span>
+          </li>
         ))}
       </ul>
-      <button type="button" onClick={() => search.setQuery('Дунай')}>type</button>
-      <button type="button" onClick={() => search.submit()}>submit</button>
-      <button type="button" onClick={() => search.setRepository(ARCHIVE.address)}>archive</button>
-      <button type="button" onClick={() => search.setMode(SearchMode.Records)}>records</button>
-      <button type="button" onClick={() => search.setMode(SearchMode.Books)}>books</button>
-      <button type="button" onClick={() => search.more()}>more</button>
-      <button type="button" onClick={() => search.retry()}>retry</button>
-      <button type="button" onClick={() => search.download('b1')}>download</button>
-      <button type="button" onClick={() => search.openHeld('b1')}>open</button>
-      {search.groups.flatMap((group) => group.rows).slice(0, 1).map((row) => (
+      <button type="button" className="probe__type" onClick={() => search.setQuery(QUERY)}>type</button>
+      <button type="button" className="probe__submit" onClick={() => search.submit()}>submit</button>
+      <button type="button" className="probe__archive" onClick={() => search.setRepository(ARCHIVE.address)}>archive</button>
+      <button type="button" className="probe__records" onClick={() => search.setMode(SearchMode.Records)}>records</button>
+      <button type="button" className="probe__books" onClick={() => search.setMode(SearchMode.Books)}>books</button>
+      <button type="button" className="probe__more" onClick={() => search.more()}>more</button>
+      <button type="button" className="probe__retry" onClick={() => search.retry()}>retry</button>
+      <button type="button" className="probe__download" onClick={() => search.download('b1')}>download</button>
+      <button type="button" className="probe__open" onClick={() => search.openHeld('b1')}>open</button>
+      {hitRows.slice(0, 1).map((row) => (
         <span key={row.key}>
-          <button type="button" onClick={() => search.downloadHit(row)}>download hit</button>
-          <button type="button" onClick={() => search.openHeld(row.hit.book.id, row.hit.record.id)}>open hit</button>
+          <button type="button" className="probe__download-hit" onClick={() => search.downloadHit(row)}>download hit</button>
+          <button type="button" className="probe__open-hit" onClick={() => search.openHeld(row.hit.book.id, row.hit.record.id)}>open hit</button>
         </span>
       ))}
     </div>
@@ -66,8 +97,8 @@ const Closable = () => {
 
   return (
     <div>
-      <p>{`outside: ${state.folder ?? 'none'}`}</p>
-      <button type="button" onClick={() => setShown(false)}>close</button>
+      <p className="probe__outside">{state.folder ?? 'none'}</p>
+      <button type="button" className="probe__close" onClick={() => setShown(false)}>close</button>
       {shown && <SearchProvider><Probe /></SearchProvider>}
     </div>
   );
@@ -87,7 +118,7 @@ const mount = (routes: Record<string, Route>, options: Options = {}) => {
     ...routes,
   });
 
-  const { desktop = true, pick = async () => '/books/b1', closable = false } = options;
+  const { desktop = true, pick = async () => FOLDER, closable = false } = options;
 
   const view = renderApp(closable ? <Closable /> : <SearchProvider><Probe /></SearchProvider>, {
     http,
@@ -98,8 +129,15 @@ const mount = (routes: Record<string, Route>, options: Options = {}) => {
   return { ...view, http };
 };
 
-const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
-interface Calls { readonly calls: readonly { method: string; path: string }[] }
+const click = (name: string) => fireEvent.click(getElement(`.probe__${name}`));
+const text = (name: string) => getElement(`.probe__${name}`).textContent;
+const bookRow = (id: string) => `.probe__book[data-id="${id}"]`;
+const hitRow = (key: string) => `.probe__hit[data-key="${key}"]`;
+const found = (id: string) => findElement(bookRow(id));
+const foundHit = (key: string) => findElement(hitRow(key));
+const inRow = (row: string, part: string) => getElement(`.probe__${part}`, getElement(row)).textContent;
+const reading = (name: string, value: string) => waitFor(() => expect(text(name)).toBe(value));
+interface Calls { readonly calls: readonly { method: string; path: string; body?: unknown }[] }
 
 const asked = (http: Calls, route: string) => (
   http.calls.filter((call) => `${call.method} ${call.path}` === route).length
@@ -109,46 +147,66 @@ const askedAny = (http: Calls, start: string) => (
   http.calls.filter((call) => `${call.method} ${call.path}`.startsWith(start)).length
 );
 
-const status = (text: string) => screen.findByText(new RegExp(`^status: ${text}`));
+const bodyOf = (http: Calls, path: string) => http.calls.find((call) => call.path === path)?.body;
 
-describe('finding books and records', () => {
+const statusIs = (said: string, error = false, retry = false) => waitFor(() => {
+  expect(text('status')).toBe(said);
+
+  expect(getElement('.probe__status').dataset).toMatchObject({
+    present: 'true', error: String(error), retry: String(retry),
+  });
+});
+
+const noStatus = () => waitFor(() => expect(getElement('.probe__status').dataset.present).toBe('false'));
+
+const searchedRecords = async (more: Record<string, Route> = {}) => {
+  const view = mount({
+    [recordsAt(QUERY)]: hits([hit('b1', 'r1')]), [heldAt(['b1'])]: held(), ...more,
+  });
+
+  await found('b1');
+  click('type');
+  click('records');
+  await foundHit('b1/r1');
+
+  return view;
+};
+
+describe('<SearchProvider>', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   describe('the repositories', () => {
-    it('are read when the search opens, and it says they are loading until then', async () => {
+    it('are read when the search opens, saying they are loading until then, and the first one\'s books are searched with no text', async () => {
       const list = deferred<RawAnswer>();
-      mount({ [LIST]: () => list.promise });
-      expect(screen.getByText('status: Loading… | error: false | retry: false')).toBeInTheDocument();
+      const { http } = mount({ [LIST]: () => list.promise });
+      await statusIs(t('repositoriesLoading'));
       await act(async () => list.resolve(listing(HEDGEHOG, ARCHIVE)));
-      expect(await screen.findByText(`repositories: Hedgehog, Archive | chosen: ${HEDGEHOG.address}`)).toBeInTheDocument();
-    });
-
-    it('once read, the first one\'s books are searched with no text', async () => {
-      const { http } = mount({});
-      expect(await screen.findByText(/book Book b1/)).toBeInTheDocument();
+      await reading('repositories', `${HEDGEHOG.name}, ${ARCHIVE.name}`);
+      expect(text('chosen')).toBe(HEDGEHOG.address);
+      await found('b1');
       expect(asked(http, booksAt())).toBe(1);
     });
 
     it('says why they could not be read, with Retry', async () => {
       mount({ [LIST]: refused('Nope', 500) });
-      expect(await status('Nope. \\| error: true \\| retry: true')).toBeInTheDocument();
+      await statusIs('Nope.', true, true);
     });
 
     it('says the app is not responding when the list is not answered', async () => {
       mount({ [LIST]: new Error('down') });
-      expect(await status('Reviewer is not responding')).toBeInTheDocument();
+      await statusIs(t('notResponding'), true, true);
     });
 
     it('are read again on Retry, and then the books are searched', async () => {
       let healthy = false;
       const { http } = mount({ [LIST]: () => (healthy ? listing(HEDGEHOG) : refused('Nope', 500)) });
-      await status('Nope.');
+      await statusIs('Nope.', true, true);
       healthy = true;
       click('retry');
-      expect(await screen.findByText(/book Book b1/)).toBeInTheDocument();
+      await found('b1');
       expect(asked(http, LIST)).toBe(2);
     });
 
@@ -156,16 +214,16 @@ describe('finding books and records', () => {
       const { http } = mount({ [LIST]: listing() });
       await waitFor(() => expect(asked(http, LIST)).toBe(1));
       await act(async () => {});
-      expect(screen.getByText(/^status: Loading…/)).toBeInTheDocument();
+      expect(text('status')).toBe(t('repositoriesLoading'));
       expect(askedAny(http, 'GET /api/repositories/books')).toBe(0);
     });
 
     it('a text typed while they were read is searched once they are', async () => {
       const list = deferred<RawAnswer>();
-      const { http } = mount({ [LIST]: () => list.promise, [booksAt('Дунай')]: books([book('b3')]) });
+      const { http } = mount({ [LIST]: () => list.promise, [booksAt(QUERY)]: books([book('b3')]) });
       click('type');
       await act(async () => list.resolve(listing(HEDGEHOG)));
-      expect(await screen.findByText(/book Book b3/)).toBeInTheDocument();
+      await found('b3');
       expect(asked(http, booksAt())).toBe(0);
     });
 
@@ -176,10 +234,10 @@ describe('finding books and records', () => {
         [heldAt(['a1'], ARCHIVE.address)]: held(),
       });
 
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('archive');
-      expect(await screen.findByText(/book Book a1/)).toBeInTheDocument();
-      expect(screen.getByText(new RegExp(`chosen: ${ARCHIVE.address}`))).toBeInTheDocument();
+      await found('a1');
+      expect(text('chosen')).toBe(ARCHIVE.address);
       expect(asked(http, booksAt('', null, ARCHIVE.address))).toBe(1);
     });
   });
@@ -187,62 +245,62 @@ describe('finding books and records', () => {
   describe('searching books', () => {
     it('waits for a pause in typing before it searches', async () => {
       vi.useFakeTimers();
-      const { http } = mount({ [booksAt('Дунай')]: books([book('b3')]) });
+      const { http } = mount({ [booksAt(QUERY)]: books([book('b3')]) });
       await vi.advanceTimersByTimeAsync(0);
       click('type');
       await vi.advanceTimersByTimeAsync(349);
-      expect(asked(http, booksAt('Дунай'))).toBe(0);
+      expect(asked(http, booksAt(QUERY))).toBe(0);
       await vi.advanceTimersByTimeAsync(1);
-      expect(asked(http, booksAt('Дунай'))).toBe(1);
-      expect(screen.getByText(/book Book b3/)).toBeInTheDocument();
+      expect(asked(http, booksAt(QUERY))).toBe(1);
+      expect(getElement(bookRow('b3'))).toBeInTheDocument();
     });
 
     it('searches at once when the text is submitted', async () => {
       vi.useFakeTimers();
-      const { http } = mount({ [booksAt('Дунай')]: books([book('b3')]) });
+      const { http } = mount({ [booksAt(QUERY)]: books([book('b3')]) });
       await vi.advanceTimersByTimeAsync(0);
       click('type');
       click('submit');
       await vi.advanceTimersByTimeAsync(0);
-      expect(asked(http, booksAt('Дунай'))).toBe(1);
-      expect(screen.getByText(/book Book b3/)).toBeInTheDocument();
+      expect(asked(http, booksAt(QUERY))).toBe(1);
+      expect(getElement(bookRow('b3'))).toBeInTheDocument();
     });
 
     it('drops a late answer to an older query', async () => {
       const first = deferred<RawAnswer>();
-      mount({ [booksAt()]: () => first.promise, [booksAt('Дунай')]: books([book('b3')]) });
-      await waitFor(() => expect(screen.getByText(/^status: Searching…/)).toBeInTheDocument());
+      mount({ [booksAt()]: () => first.promise, [booksAt(QUERY)]: books([book('b3')]) });
+      await statusIs(t('browseLoading'));
       click('type');
       click('submit');
-      await screen.findByText(/book Book b3/);
+      await found('b3');
       await act(async () => first.resolve(books([book('b1')])));
-      expect(screen.queryByText(/book Book b1/)).not.toBeInTheDocument();
+      expect(queryElement(bookRow('b1'))).toBeNull();
     });
 
     it('says it is searching until the answer comes', async () => {
       const answer = deferred<RawAnswer>();
       mount({ [booksAt()]: () => answer.promise });
-      expect(await status('Searching… \\| error: false')).toBeInTheDocument();
+      await statusIs(t('browseLoading'));
       await act(async () => answer.resolve(books([book('b1')])));
-      expect(await status('none')).toBeInTheDocument();
+      await noStatus();
     });
 
     it('says the repository has no books when nothing was asked and none came', async () => {
       mount({ [booksAt()]: books([]) });
-      expect(await status('This repository has no books yet.')).toBeInTheDocument();
+      await statusIs(t('browseNoBooks'));
     });
 
     it('says nothing was found for a text', async () => {
-      mount({ [booksAt('Дунай')]: books([]) });
-      await screen.findByText(/book Book b1/);
+      mount({ [booksAt(QUERY)]: books([]) });
+      await found('b1');
       click('type');
       click('submit');
-      expect(await status('Nothing found')).toBeInTheDocument();
+      await statusIs(t('browseNothing'));
     });
 
     it('says why the repository refused, without Retry', async () => {
       mount({ [booksAt()]: refused('Nope', 500) });
-      expect(await status('Nope. \\| error: true \\| retry: false')).toBeInTheDocument();
+      await statusIs('Nope.', true, false);
     });
 
     it('offers Retry when the server did not answer, and Retry asks again', async () => {
@@ -252,29 +310,14 @@ describe('finding books and records', () => {
         [booksAt()]: () => (healthy ? books([book('b1')]) : refused('the repository cannot be reached', 502)),
       });
 
-      await status('.* \\| error: true \\| retry: true');
+      await waitFor(() => expect(getElement('.probe__status').dataset).toMatchObject({ error: 'true', retry: 'true' }));
       healthy = true;
       click('retry');
-      expect(await screen.findByText(/book Book b1/)).toBeInTheDocument();
+      await found('b1');
       expect(asked(http, booksAt())).toBe(2);
     });
 
-    it('loads the next page on More and adds it after the first', async () => {
-      mount({
-        [booksAt()]: books([book('b1')], 'c2'),
-        [booksAt('', 'c2')]: books([book('b2')]),
-        [heldAt(['b1'])]: held(),
-        [heldAt(['b2'])]: held(),
-      });
-
-      expect(await screen.findByText(/more: true/)).toBeInTheDocument();
-      click('more');
-      expect(await screen.findByText(/book Book b2/)).toBeInTheDocument();
-      expect(screen.getByText(/book Book b1/)).toBeInTheDocument();
-      expect(screen.getByText(/more: false/)).toBeInTheDocument();
-    });
-
-    it('says the next page is loading while it is', async () => {
+    it('loads the next page on More, saying it is loading, and adds it after the first', async () => {
       const page = deferred<RawAnswer>();
 
       mount({
@@ -284,259 +327,205 @@ describe('finding books and records', () => {
         [heldAt(['b2'])]: held(),
       });
 
-      await screen.findByText(/more: true/);
+      await reading('has-more', 'true');
       click('more');
-      expect(await screen.findByText(/loading more: true/)).toBeInTheDocument();
+      await reading('loading-more', 'true');
       await act(async () => page.resolve(books([book('b2')])));
-      expect(await screen.findByText(/loading more: false/)).toBeInTheDocument();
+      await found('b2');
+      expect(getElement(bookRow('b1'))).toBeInTheDocument();
+      expect(text('has-more')).toBe('false');
+      await reading('loading-more', 'false');
     });
   });
 
   describe('searching records', () => {
     it('searches records for the text typed in books, which is kept', async () => {
-      const { http } = mount({ [recordsAt('Дунай')]: hits([hit('b1', 'r1')]), [heldAt(['b1'])]: held() });
-      await screen.findByText(/book Book b1/);
-      click('type');
-      click('records');
-      expect(await screen.findByText(/hit b1\/r1/)).toBeInTheDocument();
-      expect(screen.getByText('mode: records | query: Дунай')).toBeInTheDocument();
-      expect(screen.queryByText(/book Book b1/)).not.toBeInTheDocument();
-      expect(asked(http, recordsAt('Дунай'))).toBe(1);
+      const { http } = await searchedRecords();
+      expect(text('mode')).toBe(SearchMode.Records);
+      expect(text('query')).toBe(QUERY);
+      expect(queryElement(bookRow('b1'))).toBeNull();
+      expect(asked(http, recordsAt(QUERY))).toBe(1);
     });
 
     it('asks for a text before it searches records', async () => {
       const { http } = mount({});
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('records');
-      expect(await status('Type a name')).toBeInTheDocument();
+      await statusIs(t('recordsPrompt'));
       expect(askedAny(http, 'GET /api/repositories/records')).toBe(0);
     });
 
     it('searches books again when Books is chosen again', async () => {
       const { http } = mount({});
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('records');
-      await status('Type a name');
+      await statusIs(t('recordsPrompt'));
       click('books');
-      expect(await screen.findByText(/book Book b1/)).toBeInTheDocument();
+      await found('b1');
       expect(asked(http, booksAt())).toBe(2);
     });
 
     it('keeps the mode while a download runs', async () => {
       const answer = deferred<RawAnswer>();
       const { http } = mount({ [DOWNLOAD]: () => answer.promise });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
-      await screen.findByText(/downloading: true/);
+      await waitFor(() => expect(inRow(bookRow('b1'), 'downloading')).toBe('true'));
       click('records');
-      expect(screen.getByText(/^mode: books/)).toBeInTheDocument();
+      expect(text('mode')).toBe(SearchMode.Books);
       expect(askedAny(http, 'GET /api/repositories/records')).toBe(0);
       await act(async () => answer.resolve(ok(OPENED)));
     });
 
     it('says when the hits stop at the most a search shows', async () => {
-      const many = Array.from({ length: 200 }, (_, at) => hit('b1', `r${at}`));
-      mount({ [recordsAt('Дунай')]: hits(many), [heldAt(['b1'])]: held() });
-      await screen.findByText(/book Book b1/);
+      const many = Array.from({ length: CAP }, (_, at) => hit('b1', `r${at}`));
+      mount({ [recordsAt(QUERY)]: hits(many), [heldAt(['b1'])]: held() });
+      await found('b1');
       click('type');
       click('records');
-      expect(await screen.findByText(/capped: Showing the first 200/)).toBeInTheDocument();
+      await reading('capped', t('recordsCapped', { count: String(CAP) }));
     });
   });
 
   describe('a book already in a recent folder', () => {
     it('is found out by asking which of the books listed are held', async () => {
       mount({ [heldAt(['b1', 'b2'])]: held('b2') });
-      expect(await screen.findByText(/book Book b2 \| held: true/)).toBeInTheDocument();
-      expect(screen.getByText(/book Book b1 \| held: false/)).toBeInTheDocument();
+      await waitFor(() => expect(inRow(bookRow('b2'), 'held')).toBe('true'));
+      expect(inRow(bookRow('b1'), 'held')).toBe('false');
     });
 
-    it('is opened there, not downloaded again, and the review page shows it', async () => {
-      const { http } = mount({ [OPEN]: ok(OPENED) });
-      await screen.findByText(/book Book b1/);
+    it('is opened there, not downloaded again, and the review page shows it while the search is busy', async () => {
+      const answer = deferred<RawAnswer>();
+      const { http } = mount({ [OPEN]: () => answer.promise });
+      await found('b1');
       click('open');
-      expect(await screen.findByText('folder: /books/b1')).toBeInTheDocument();
-
-      expect(http.calls.find((call) => call.path === '/api/repositories/open')?.body)
-        .toEqual({ repository: HEDGEHOG.address, book: 'b1' });
-
+      await reading('busy', 'true');
+      await act(async () => answer.resolve(ok(OPENED)));
+      await reading('folder', FOLDER);
+      expect(bodyOf(http, '/api/repositories/open')).toEqual({ repository: HEDGEHOG.address, book: 'b1' });
       expect(asked(http, DOWNLOAD)).toBe(0);
     });
 
     it('is opened at the record of a hit', async () => {
-      const { http } = mount({
-        [recordsAt('Дунай')]: hits([hit('b1', 'r1')]), [heldAt(['b1'])]: held('b1'), [OPEN]: ok(OPENED),
-      });
+      const { http } = await searchedRecords({ [heldAt(['b1'])]: held('b1'), [OPEN]: ok(OPENED) });
+      click('open-hit');
+      await reading('folder', FOLDER);
 
-      await screen.findByText(/book Book b1/);
-      click('type');
-      click('records');
-      await screen.findByText(/hit b1\/r1/);
-      click('open hit');
-      await screen.findByText('folder: /books/b1');
-
-      expect(http.calls.find((call) => call.path === '/api/repositories/open')?.body)
+      expect(bodyOf(http, '/api/repositories/open'))
         .toEqual({ repository: HEDGEHOG.address, book: 'b1', record: 'r1' });
     });
 
     it('says why it could not be opened', async () => {
-      mount({ [OPEN]: refused('the folder is gone', 409) });
-      await screen.findByText(/book Book b1/);
+      mount({ [OPEN]: refused(FOLDER_GONE, 409) });
+      await found('b1');
       click('open');
-      expect(await status('The folder is gone. \\| error: true \\| retry: false')).toBeInTheDocument();
-      expect(screen.getByText('folder: none')).toBeInTheDocument();
+      await statusIs(FOLDER_GONE_SAID, true, false);
+      expect(text('folder')).toBe('none');
     });
 
     it('says the app is not responding when opening is not answered', async () => {
       mount({ [OPEN]: new Error('down') });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('open');
-      expect(await status('Reviewer is not responding.* \\| error: true')).toBeInTheDocument();
+      await statusIs(t('notResponding'), true, false);
     });
 
     it('says why it could not be opened even while a search is under way', async () => {
       const search = deferred<RawAnswer>();
-      mount({ [OPEN]: refused('the folder is gone', 409), [booksAt('Дунай')]: () => search.promise });
-      await screen.findByText(/book Book b1/);
+      mount({ [OPEN]: refused(FOLDER_GONE, 409), [booksAt(QUERY)]: () => search.promise });
+      await found('b1');
       click('open');
-      await status('The folder is gone.');
+      await statusIs(FOLDER_GONE_SAID, true, false);
       click('type');
       click('submit');
       await act(async () => {});
-      expect(screen.getByText(/^status: The folder is gone\./)).toBeInTheDocument();
+      expect(text('status')).toBe(FOLDER_GONE_SAID);
       await act(async () => search.resolve(books([])));
-    });
-
-    it('keeps the search busy while it opens', async () => {
-      const answer = deferred<RawAnswer>();
-      mount({ [OPEN]: () => answer.promise });
-      await screen.findByText(/book Book b1/);
-      click('open');
-      expect(await screen.findByText(/busy: true/)).toBeInTheDocument();
-      await act(async () => answer.resolve(ok(OPENED)));
-      expect(await screen.findByText('folder: /books/b1')).toBeInTheDocument();
     });
   });
 
   describe('downloading a book', () => {
     it('outside the desktop window says it needs the desktop app and asks nothing', async () => {
       const { http } = mount({}, { desktop: false });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
-      expect(await screen.findByText(/desktop needed: true/)).toBeInTheDocument();
+      await reading('desktop-needed', 'true');
       expect(asked(http, DOWNLOAD)).toBe(0);
     });
 
-    it('downloads into the folder picked, and the review page shows the book', async () => {
-      const { http } = mount({ [DOWNLOAD]: ok(OPENED) });
-      await screen.findByText(/book Book b1/);
-      click('download');
-      expect(await screen.findByText('folder: /books/b1')).toBeInTheDocument();
-
-      expect(http.calls.find((call) => call.path === '/api/repositories/download')?.body)
-        .toEqual({ repository: HEDGEHOG.address, book: 'b1', folder: '/books/b1' });
-    });
-
-    it('downloads nothing when no folder is picked', async () => {
-      const { http } = mount({ [DOWNLOAD]: ok(OPENED) }, { pick: async () => null });
-      await screen.findByText(/book Book b1/);
-      click('download');
-      await waitFor(() => expect(screen.getByText(/busy: false/)).toBeInTheDocument());
-      await act(async () => {});
-      expect(asked(http, DOWNLOAD)).toBe(0);
-    });
-
-    it('is busy while the folder is being picked', async () => {
-      const pick = deferred<string | null>();
-      mount({}, { pick: () => pick.promise });
-      await screen.findByText(/book Book b1/);
-      click('download');
-      expect(await screen.findByText(/busy: true/)).toBeInTheDocument();
-      await act(async () => pick.resolve(null));
-      expect(await screen.findByText(/busy: false/)).toBeInTheDocument();
-    });
-
-    it('marks the book as downloading and the search as busy until the answer', async () => {
+    it('downloads into the folder picked, marking the book as downloading and the search as busy until the answer, and the review page shows the book', async () => {
       const answer = deferred<RawAnswer>();
-      mount({ [DOWNLOAD]: () => answer.promise });
-      await screen.findByText(/book Book b1/);
+      const { http } = mount({ [DOWNLOAD]: () => answer.promise });
+      await found('b1');
       click('download');
-      expect(await screen.findByText(/book Book b1 .* downloading: true/)).toBeInTheDocument();
-      expect(screen.getByText(/busy: true/)).toBeInTheDocument();
+      await waitFor(() => expect(inRow(bookRow('b1'), 'downloading')).toBe('true'));
+      expect(text('busy')).toBe('true');
       await act(async () => answer.resolve(ok(OPENED)));
-      expect(await screen.findByText('folder: /books/b1')).toBeInTheDocument();
+      await reading('folder', FOLDER);
+
+      expect(bodyOf(http, '/api/repositories/download'))
+        .toEqual({ repository: HEDGEHOG.address, book: 'b1', folder: FOLDER });
+    });
+
+    it('is busy while the folder is being picked, and downloads nothing when none is picked', async () => {
+      const pick = deferred<string | null>();
+      const { http } = mount({ [DOWNLOAD]: ok(OPENED) }, { pick: () => pick.promise });
+      await found('b1');
+      click('download');
+      await reading('busy', 'true');
+      await act(async () => pick.resolve(null));
+      await reading('busy', 'false');
+      expect(asked(http, DOWNLOAD)).toBe(0);
     });
 
     it('starts no second download while one runs', async () => {
       const answer = deferred<RawAnswer>();
       const { http } = mount({ [DOWNLOAD]: () => answer.promise });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
-      await screen.findByText(/downloading: true/);
+      await waitFor(() => expect(inRow(bookRow('b1'), 'downloading')).toBe('true'));
       click('download');
       await act(async () => {});
       expect(asked(http, DOWNLOAD)).toBe(1);
     });
 
     it('says on the book why the download was refused', async () => {
-      mount({ [DOWNLOAD]: refused('this folder already holds a book') });
-      await screen.findByText(/book Book b1/);
+      mount({ [DOWNLOAD]: refused(NOT_EMPTY) });
+      await found('b1');
       click('download');
-      expect(await screen.findByText(/book Book b1 .* downloading: false \| This folder already holds a book\. Choose/)).toBeInTheDocument();
-      expect(screen.getByText('folder: none')).toBeInTheDocument();
+      await waitFor(() => expect(inRow(bookRow('b1'), 'failure')).toBe(NOT_EMPTY_SAID));
+      expect(inRow(bookRow('b1'), 'downloading')).toBe('false');
+      expect(text('folder')).toBe('none');
     });
 
     it('says on the book that the app is not responding when the download is not answered', async () => {
       mount({ [DOWNLOAD]: new Error('down') });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
-      expect(await screen.findByText(/book Book b1 .* \| Reviewer is not responding/)).toBeInTheDocument();
+      await waitFor(() => expect(inRow(bookRow('b1'), 'failure')).toBe(t('notResponding')));
     });
 
     it('downloads the book of a hit to open at its record', async () => {
-      const { http } = mount({
-        [recordsAt('Дунай')]: hits([hit('b1', 'r1')]), [heldAt(['b1'])]: held(), [DOWNLOAD]: ok(OPENED),
+      const { http } = await searchedRecords({ [DOWNLOAD]: ok(OPENED) });
+      click('download-hit');
+      await reading('folder', FOLDER);
+
+      expect(bodyOf(http, '/api/repositories/download')).toEqual({
+        repository: HEDGEHOG.address, book: 'b1', folder: FOLDER, record: 'r1',
       });
-
-      await screen.findByText(/book Book b1/);
-      click('type');
-      click('records');
-      await screen.findByText(/hit b1\/r1/);
-      click('download hit');
-      await screen.findByText('folder: /books/b1');
-
-      expect(http.calls.find((call) => call.path === '/api/repositories/download')?.body)
-        .toEqual({
-          repository: HEDGEHOG.address, book: 'b1', folder: '/books/b1', record: 'r1',
-        });
     });
 
     it('says on the hit why its download was refused', async () => {
-      mount({
-        [recordsAt('Дунай')]: hits([hit('b1', 'r1')]),
-        [heldAt(['b1'])]: held(),
-        [DOWNLOAD]: refused("a file of this book's name is already in this folder", 422, { file: 'b1.json' }),
-      });
-
-      await screen.findByText(/book Book b1/);
-      click('type');
-      click('records');
-      await screen.findByText(/hit b1\/r1/);
-      click('download hit');
-      expect(await screen.findByText(/hit b1\/r1 .* \| .*b1\.json/)).toBeInTheDocument();
+      await searchedRecords({ [DOWNLOAD]: refused(NAME_TAKEN, 422, { file: FILE }) });
+      click('download-hit');
+      const said = `${t('downloadNameTaken', { file: FILE })} ${t('downloadHint')}`;
+      await waitFor(() => expect(inRow(hitRow('b1/r1'), 'failure')).toBe(said));
     });
 
     it('says on the hit that the app is not responding when its download is not answered', async () => {
-      mount({
-        [recordsAt('Дунай')]: hits([hit('b1', 'r1')]), [heldAt(['b1'])]: held(), [DOWNLOAD]: new Error('down'),
-      });
-
-      await screen.findByText(/book Book b1/);
-      click('type');
-      click('records');
-      await screen.findByText(/hit b1\/r1/);
-      click('download hit');
-      expect(await screen.findByText(/hit b1\/r1 .* \| Reviewer is not responding/)).toBeInTheDocument();
+      await searchedRecords({ [DOWNLOAD]: new Error('down') });
+      click('download-hit');
+      await waitFor(() => expect(inRow(hitRow('b1/r1'), 'failure')).toBe(t('notResponding')));
     });
 
     it('a bug while downloading is reported and the search is free again', async () => {
@@ -549,22 +538,22 @@ describe('finding books and records', () => {
         },
       });
 
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
       await waitFor(() => expect(reported).toHaveBeenCalledWith(bug));
-      expect(await screen.findByText(/busy: false/)).toBeInTheDocument();
-      expect(screen.getByText(/book Book b1 .* downloading: false/)).toBeInTheDocument();
+      await reading('busy', 'false');
+      expect(inRow(bookRow('b1'), 'downloading')).toBe('false');
     });
 
     it('is not acted on when the answer comes after the search was closed', async () => {
       const answer = deferred<RawAnswer>();
       mount({ [DOWNLOAD]: () => answer.promise }, { closable: true });
-      await screen.findByText(/book Book b1/);
+      await found('b1');
       click('download');
-      await screen.findByText(/downloading: true/);
+      await waitFor(() => expect(inRow(bookRow('b1'), 'downloading')).toBe('true'));
       click('close');
       await act(async () => answer.resolve(ok(OPENED)));
-      expect(screen.getByText('outside: none')).toBeInTheDocument();
+      expect(text('outside')).toBe('none');
     });
   });
 });

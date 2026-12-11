@@ -6,7 +6,7 @@ import DetailsModel, {
 } from '@models/details/details-model';
 import { details, onDisk } from '../../support/book-details';
 
-describe('the file changed on disk: the edits again on what it has now', () => {
+describe('rebase()', () => {
   it('takes the disk\'s values where nothing was typed, and keeps what was typed', () => {
     const model = new DetailsModel(details());
     model.set(DetailsField.File, '165');

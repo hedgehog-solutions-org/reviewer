@@ -344,7 +344,7 @@ tests are in `tests/eslint/`. Each test's name states one rule in plain words:
    covered by such a case.
 
 ESLint holds rules 1 and 3 (`eslint/describe-under-test.js`; `eslint/no-ui-wording.js`, which also
-refuses test ids) for the folders listed in `RULED_TESTS` in `eslint.config.js`.
+refuses test ids) for every test under `tests/web`; the Playwright tests follow them by hand.
 
 ### The end-to-end test
 

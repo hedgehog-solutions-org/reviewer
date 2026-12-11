@@ -4,13 +4,20 @@ import type { BookSummary } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import BookSummaryText, { SummarySize, SummaryTone } from '@models/search/book-summary-text';
+import { t, tc } from '../../support/words';
+import { tcu, tu } from '../../support/ukrainian-words';
+
+const TITLE = 'Метрична книга';
+const PLACE = 'Домоткань';
+const ARCHIVE = 'ДАЧО';
+const UPLOADER = 'Ivan P.';
 
 const book = (more: Partial<BookSummary> = {}): BookSummary => ({
   id: 'b1',
-  title: 'Метрична книга',
-  place: 'Домоткань',
+  title: TITLE,
+  place: PLACE,
   archive: {
-    name: 'ДАЧО', fonds: '12', inventory: '3', file: '45',
+    name: ARCHIVE, fonds: '12', inventory: '3', file: '45',
   },
   yearFrom: 1946,
   yearTo: 1948,
@@ -18,13 +25,20 @@ const book = (more: Partial<BookSummary> = {}): BookSummary => ({
   records: 340,
   accepted: 212,
   descriptionReview: 'waiting',
-  uploader: 'Ivan P.',
+  uploader: UPLOADER,
   updatedAt: '2026-11-27T12:00:00.000Z',
   ...more,
 });
 
 const en = new BookSummaryText(new Translator());
 const uk = new BookSummaryText(new Translator(Language.Ukrainian));
+
+const progress = (accepted: number, records: number): string => (
+  t('progressAccepted', { accepted, records }));
+
+const records = (count: number): string => `${count} ${tc(count, 'record')}`;
+
+const ukrainianRecords = (count: number): string => `${count} ${tcu(count, 'record')}`;
 
 const texts = (line: { pieces: readonly { text: string }[] } | undefined): string[] => (
   line?.pieces ?? []).map((piece) => piece.text);
@@ -41,13 +55,26 @@ describe('BookSummaryText', () => {
   });
 
   it('the archive reference is its name, then the fonds, inventory and file it has', () => {
-    expect(en.reference(book())).toBe('ДАЧО, fonds 12, inventory 3, file 45');
-    expect(uk.reference(book())).toBe('ДАЧО, ф. 12, оп. 3, спр. 45');
+    expect(en.reference(book())).toBe([
+      ARCHIVE,
+      t('archiveFonds', { value: '12' }),
+      t('archiveInventory', { value: '3' }),
+      t('archiveFile', { value: '45' }),
+    ].join(', '));
+
+    expect(uk.reference(book())).toBe([
+      ARCHIVE,
+      tu('archiveFonds', { value: '12' }),
+      tu('archiveInventory', { value: '3' }),
+      tu('archiveFile', { value: '45' }),
+    ].join(', '));
   });
 
   it('the archive reference leaves out what the book does not have', () => {
-    expect(en.reference(book({ archive: { name: 'ДАЧО', inventory: '3' } }))).toBe('ДАЧО, inventory 3');
-    expect(en.reference(book({ archive: { name: 'ДАЧО' } }))).toBe('ДАЧО');
+    expect(en.reference(book({ archive: { name: ARCHIVE, inventory: '3' } })))
+      .toBe(`${ARCHIVE}, ${t('archiveInventory', { value: '3' })}`);
+
+    expect(en.reference(book({ archive: { name: ARCHIVE } }))).toBe(ARCHIVE);
   });
 
   it('a book with no archive name has no reference, whatever else it has', () => {
@@ -57,29 +84,32 @@ describe('BookSummaryText', () => {
 
   it('a book is accepted when every record and the description are', () => {
     expect(en.status(book({ accepted: 340, descriptionReview: 'accepted' })))
-      .toEqual({ text: 'accepted', tone: SummaryTone.Accepted });
+      .toEqual({ text: t('bookAccepted'), tone: SummaryTone.Accepted });
 
-    expect(uk.status(book({ accepted: 340, descriptionReview: 'accepted' })).text).toBe('прийнято');
+    expect(uk.status(book({ accepted: 340, descriptionReview: 'accepted' })).text).toBe(tu('bookAccepted'));
   });
 
   it('a book is not accepted while records are left, however its description stands', () => {
     expect(en.status(book({ accepted: 212, descriptionReview: 'accepted' })))
-      .toEqual({ text: '212 / 340 accepted', tone: SummaryTone.Unreviewed });
+      .toEqual({ text: progress(212, 340), tone: SummaryTone.Unreviewed });
   });
 
   it('a book is not accepted while its description is not, though every record is', () => {
     expect(en.status(book({ accepted: 340 })))
-      .toEqual({ text: '340 / 340 accepted', tone: SummaryTone.Unreviewed });
+      .toEqual({ text: progress(340, 340), tone: SummaryTone.Unreviewed });
 
-    expect(uk.status(book({ accepted: 340, descriptionReview: 'rejected' })).text).toBe('340 / 340 прийнято');
+    expect(uk.status(book({ accepted: 340, descriptionReview: 'rejected' })).text).toBe(tu('progressAccepted', { accepted: 340, records: 340 }));
   });
 
   it('a candidate is one line: place, years, review, records, uploader', () => {
     const { title, lines } = en.candidate(book());
-    expect(title).toBe('Метрична книга');
+    expect(title).toBe(TITLE);
     expect(lines).toHaveLength(1);
     expect(lines[0]?.size).toBe(SummarySize.Normal);
-    expect(texts(lines[0])).toEqual(['Домоткань', '1946–1948', '212 / 340 accepted', '340 records', 'by Ivan P.']);
+
+    expect(texts(lines[0])).toEqual([
+      PLACE, '1946–1948', progress(212, 340), records(340), t('bookUploader', { name: UPLOADER }),
+    ]);
   });
 
   it('a candidate leaves out the pieces it has no text for', () => {
@@ -87,14 +117,17 @@ describe('BookSummaryText', () => {
       place: undefined, yearFrom: undefined, yearTo: undefined, uploader: '',
     }));
 
-    expect(texts(lines[0])).toEqual(['212 / 340 accepted', '340 records']);
+    expect(texts(lines[0])).toEqual([progress(212, 340), records(340)]);
   });
 
   it('a candidate counts its records in the page\'s plural form', () => {
-    expect(texts(uk.candidate(book({ records: 2, accepted: 0 })).lines[0])).toContain('2 записи');
-    expect(texts(uk.candidate(book({ records: 5, accepted: 0 })).lines[0])).toContain('5 записів');
-    expect(texts(uk.candidate(book({ records: 21, accepted: 0 })).lines[0])).toContain('21 запис');
-    expect(texts(en.candidate(book({ records: 1, accepted: 0 })).lines[0])).toContain('1 record');
+    const line = (model: BookSummaryText, count: number) => (
+      texts(model.candidate(book({ records: count, accepted: 0 })).lines[0]));
+
+    expect(line(uk, 2)).toContain(ukrainianRecords(2));
+    expect(line(uk, 5)).toContain(ukrainianRecords(5));
+    expect(line(uk, 21)).toContain(ukrainianRecords(21));
+    expect(line(en, 1)).toContain(records(1));
   });
 
   it('only a review piece is coloured: accepted in its own tone, not yet accepted in its own', () => {
@@ -111,10 +144,13 @@ describe('BookSummaryText', () => {
 
   it('a result is two lines: where, when and which archive file, then, smaller, how far along', () => {
     const { title, lines } = en.result(book());
-    expect(title).toBe('Метрична книга');
+    expect(title).toBe(TITLE);
     expect(lines.map((line) => line.size)).toEqual([SummarySize.Normal, SummarySize.Small]);
-    expect(texts(lines[0])).toEqual(['Домоткань', '1946–1948', 'ДАЧО, fonds 12, inventory 3, file 45']);
-    expect(texts(lines[1])).toEqual(['340 records', '212 / 340 accepted', 'by Ivan P.', 'Nov 27, 2026']);
+    expect(texts(lines[0])).toEqual([PLACE, '1946–1948', en.reference(book())]);
+
+    expect(texts(lines[1])).toEqual([
+      records(340), progress(212, 340), t('bookUploader', { name: UPLOADER }), 'Nov 27, 2026',
+    ]);
   });
 
   it('a result shows the day of the last change in the page\'s language', () => {
@@ -129,6 +165,6 @@ describe('BookSummaryText', () => {
   it('a result leaves out what the book does not say', () => {
     const { lines } = en.result(book({ place: undefined, archive: undefined, uploader: '' }));
     expect(texts(lines[0])).toEqual(['1946–1948']);
-    expect(texts(lines[1])).toEqual(['340 records', '212 / 340 accepted', 'Nov 27, 2026']);
+    expect(texts(lines[1])).toEqual([records(340), progress(212, 340), 'Nov 27, 2026']);
   });
 });

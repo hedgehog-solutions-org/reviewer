@@ -8,7 +8,7 @@ import { openEnum, shape } from '@api/schema';
 
 const book = shape({ id: z.string(), kind: openEnum(UnusableReason) });
 
-describe('Answer.parse', () => {
+describe('Answer', () => {
   it('a 200 answer that fits the schema is ok and carries the data', () => {
     const answer = Answer.parse({ status: 200, payload: { id: 'a', kind: 'ids' } }, book);
     expect(answer.ok).toBe(true);

@@ -5,6 +5,8 @@ import {
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import LineDates from '@models/line-dates';
+import { t } from '../support/words';
+import { tu } from '../support/ukrainian-words';
 
 const NOW = new Date('2026-11-29T12:00:00.000Z');
 const clock = (): Date => NOW;
@@ -27,11 +29,11 @@ describe('LineDates', () => {
 
   it('today and yesterday are words in each language', () => {
     const en = new LineDates(new Translator(), clock);
-    expect(en.format('2026-11-29T10:00:00.000Z')).toBe('today');
-    expect(en.format('2026-11-28T10:00:00.000Z')).toBe('yesterday');
+    expect(en.format('2026-11-29T10:00:00.000Z')).toBe(t('lineToday'));
+    expect(en.format('2026-11-28T10:00:00.000Z')).toBe(t('lineYesterday'));
     const uk = new LineDates(new Translator(Language.Ukrainian), clock);
-    expect(uk.format('2026-11-29T10:00:00.000Z')).toBe('сьогодні');
-    expect(uk.format('2026-11-28T10:00:00.000Z')).toBe('учора');
+    expect(uk.format('2026-11-29T10:00:00.000Z')).toBe(tu('lineToday'));
+    expect(uk.format('2026-11-28T10:00:00.000Z')).toBe(tu('lineYesterday'));
   });
 
   it('an earlier day is its date, written the way each language writes it', () => {
@@ -52,7 +54,7 @@ describe('LineDates', () => {
   it('days are counted on the calendar, also across a change of the clocks far east', () => {
     process.env.TZ = 'Pacific/Auckland';
     const dates = new LineDates(new Translator(), () => new Date('2026-09-27T23:00:00.000Z'));
-    expect(dates.format('2026-09-26T22:00:00.000Z')).toBe('yesterday');
-    expect(dates.format('2026-09-27T20:00:00.000Z')).toBe('today');
+    expect(dates.format('2026-09-26T22:00:00.000Z')).toBe(t('lineYesterday'));
+    expect(dates.format('2026-09-27T20:00:00.000Z')).toBe(t('lineToday'));
   });
 });

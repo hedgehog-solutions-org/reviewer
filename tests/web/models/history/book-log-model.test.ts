@@ -6,6 +6,7 @@ import { HistoryItem } from '@domain/history';
 import type { LogEntry } from '@typings/history';
 import { Translator } from '@i18n/translator';
 import BookLogModel from '@models/history/book-log-model';
+import { t } from '../../support/words';
 
 const i18n = new Translator();
 
@@ -64,7 +65,7 @@ describe('BookLogModel', () => {
     expect(titled.no).toBeNull();
     expect(titled.inBook).toBe(false);
     const bare = model().row(entry(HistoryItem.Record, { record: 'zz' }));
-    expect(bare.about).toBe('A record not in this copy');
+    expect(bare.about).toBe(t('logRecordUnknown'));
     expect(bare.title).toBeNull();
     expect(bare.inBook).toBe(false);
     expect(model(null).row(entry(HistoryItem.Record, { record: 'r1' })).inBook).toBe(false);
@@ -78,17 +79,17 @@ describe('BookLogModel', () => {
   });
 
   it("a status is its part: the document's title, else the part's id", () => {
-    expect(model().row(entry(HistoryItem.Status, { part: 'births', title: 'Births' })).about).toBe('Births: status');
+    expect(model().row(entry(HistoryItem.Status, { part: 'births', title: 'Births' })).about).toBe(t('logStatus', { part: 'Births' }));
     expect(model().row(entry(HistoryItem.Status, { part: 'births' })).title).toBeNull();
-    expect(model().row(entry(HistoryItem.Status, { part: 'x' })).about).toBe('x: status');
+    expect(model().row(entry(HistoryItem.Status, { part: 'x' })).about).toBe(t('logStatus', { part: 'x' }));
     expect(model().row(entry(HistoryItem.Status, { part: 'births' })).inBook).toBe(false);
-    expect(model(null).row(entry(HistoryItem.Status, { part: 'births' })).about).toBe('births: status');
-    expect(model().row(entry(HistoryItem.Status)).about).toBe(': status');
+    expect(model(null).row(entry(HistoryItem.Status, { part: 'births' })).about).toBe(t('logStatus', { part: 'births' }));
+    expect(model().row(entry(HistoryItem.Status)).about).toBe(t('logStatus', { part: '' }));
   });
 
   it("a description entry says it is the book's description", () => {
     const row = model().row(entry(HistoryItem.Description));
-    expect(row.about).toBe("The book's description");
+    expect(row.about).toBe(t('logDescription'));
     expect(row.record).toBeNull();
   });
 
@@ -101,7 +102,7 @@ describe('BookLogModel', () => {
 
   it('a row has its words, time, who and address', () => {
     const row = model().row(entry(HistoryItem.Description, { email: 'i@x.org', action: 'accepted' }));
-    expect(row.what).toBe('accepted');
+    expect(row.what).toBe(t('historyAccepted'));
     expect(row.when).toBe('at 2026-11-27T12:00:00.000Z');
     expect(row.who).toBe('Ivan');
     expect(row.email).toBe('i@x.org');
