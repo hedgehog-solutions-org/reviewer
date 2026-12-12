@@ -11,7 +11,14 @@ from pathlib import Path
 
 import webview
 
-from reviewer.composition import build_accounts, build_downloads, build_session, build_syncing, load_settings
+from reviewer.composition import (
+    build_accounts,
+    build_downloads,
+    build_messages,
+    build_session,
+    build_syncing,
+    load_settings,
+)
 from reviewer.interfaces.desktop.bridge import HOME_SIZE, Bridge
 from reviewer.interfaces.http.server import make_server
 
@@ -29,7 +36,8 @@ def create(settings_path: Path | None = None):
     session = build_session(settings, desktop=True, accounts=accounts)
     syncing = build_syncing(session, accounts)
     server = make_server(session, 0, accounts=accounts, syncing=syncing,
-                         downloads=build_downloads(session, accounts, syncing.lock))
+                         downloads=build_downloads(session, accounts, syncing.lock),
+                         messages=build_messages(accounts, settings))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     bridge = Bridge()
     window = webview.create_window(

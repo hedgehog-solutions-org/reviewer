@@ -25,6 +25,7 @@ export const repositorySchema = shape({
   name: z.string(),
   builtIn: z.boolean(),
   account: accountSchema.nullable(),
+  protocol: z.string().nullable(),
 }) satisfies z.ZodType<Repository>;
 
 export const repositoryListSchema = shape({

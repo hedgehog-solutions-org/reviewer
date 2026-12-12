@@ -22,7 +22,7 @@ from reviewer.application.accounts import SessionNotRemoved, SignInNeeded
 from reviewer.application.publishing import NotNoted
 from reviewer.application.repository import RepositoryError
 from reviewer.application.syncing import Refused
-from reviewer.composition import build_accounts, build_downloads, build_syncing
+from reviewer.composition import build_accounts, build_downloads, build_messages, build_syncing
 from reviewer.domain.spec import SPEC_MAJOR
 from reviewer.infrastructure.http_repository import HttpRepository
 from reviewer.interfaces.cli.dev_server import build_server, main
@@ -63,7 +63,8 @@ class ServerCase(unittest.TestCase):
         accounts = self.accounts()
         syncing = build_syncing(self.session, accounts, FixedClock()) if accounts else None
         downloads = build_downloads(self.session, accounts, syncing.lock) if accounts else None
-        self.server = make_server(self.session, 0, accounts=accounts, syncing=syncing, downloads=downloads)
+        messages = build_messages(accounts, self.session.settings) if accounts else None
+        self.server = make_server(self.session, 0, accounts=accounts, syncing=syncing, downloads=downloads, messages=messages)
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -806,7 +807,7 @@ class RepositoriesTest(ServerCase):
         status, body = self.json("GET", "/api/repositories")
         self.assertEqual(status, 200)
         self.assertEqual(body, {"repositories": [{"address": self.address, "name": "Hedgehog Solutions Repository",
-                                                  "builtIn": True, "account": None}]})
+                                                  "builtIn": True, "account": None, "protocol": None}]})
 
     def test_add_and_remove(self):
         with FakeRepository() as other:
@@ -844,6 +845,28 @@ class RepositoriesTest(ServerCase):
         self.assertEqual(set(body["account"]), {"id", "name", "role"})
         listed = self.json("GET", "/api/repositories")[1]["repositories"][0]
         self.assertEqual(listed["account"], body["account"])
+
+    def test_the_rules_confirmed_go_with_the_sign_in(self):
+        self.code()
+        body = self.session_body(name="Олена", consent=True, rules=True)
+        self.assertEqual(self.json("POST", "/api/repositories/session", body)[0], 200)
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
+        self.assertIn(self.email, self.fake.rules_confirmed)
+
+    def test_the_rules_are_sent_only_when_the_page_sends_them(self):
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
+
+    def test_the_list_knows_the_protocol_once_the_repository_has_been_asked(self):
+        self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["protocol"])
+        self.code()
+        self.assertEqual(self.json("GET", "/api/repositories")[1]["repositories"][0]["protocol"], "1.1")
+
+    def test_a_repository_of_1_0_is_listed_as_such(self):
+        with FakeRepository() as other:
+            other.protocol = "1.0"
+            status, body = self.json("POST", "/api/repositories", {"address": other.address})
+            self.assertEqual((status, body["repositories"][1]["protocol"]), (200, "1.0"))
 
     def test_a_wrong_code(self):
         self.code()
@@ -887,6 +910,8 @@ class RepositoriesTest(ServerCase):
                 ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": 1}),
                 ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": "1",
                                                        "consent": "yes"}),
+                ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": "1",
+                                                       "rules": "yes"}),
                 ("DELETE", "/api/repositories/session", {}), ("POST", "/api/repositories", b"not json")):
             self.assertEqual(self.json(method, path, body), (400, {"error": "malformed request"}), (method, path, body))
         self.assertEqual(self.json("GET", "/api/repositories/nothing")[0], 404)
@@ -945,6 +970,51 @@ class RepositoriesTest(ServerCase):
         answer = api.answer("POST", Request(parts + ["session"], lambda: {"repository": "a", "email": "b", "code": "c"}))
         self.assertEqual((answer.status, answer.payload), (409, {
             "error": "sign in first", "code": "sign_in_needed", "repository": "http://127.0.0.1:9"}))
+
+
+class MessagesTest(ServerCase):
+    """The routes of the messages to everyone, against a fake on 127.0.0.1 that is the built-in repository."""
+
+    def accounts(self):
+        self.fake = FakeRepository()
+        self.address = self.fake.start()
+        self.addCleanup(self.fake.stop)
+        return build_accounts(self.session.settings, self.settings_path, built_in_address=self.address)
+
+    def test_the_messages_of_the_repositories_come_with_what_was_seen(self):
+        sent = self.fake.send_message("Maintenance", "On Saturday.\nReading works.", important=True)
+        status, body = self.json("GET", "/api/messages")
+        self.assertEqual(status, 200)
+        [message] = body["messages"]
+        self.assertEqual(message, {"repository": {"address": self.address, "name": "Hedgehog Solutions Repository"},
+                                   "id": sent, "at": message["at"], "by": "Admin", "title": "Maintenance",
+                                   "text": "On Saturday.\nReading works.", "important": True, "seen": False})
+        self.assertEqual(self.json("POST", "/api/messages/seen", {"seen": {self.address: [sent]}}), (200, {}))
+        self.assertIs(self.json("GET", "/api/messages")[1]["messages"][0]["seen"], True)
+        self.assertEqual(self.session.settings.seen_messages(self.address), [sent])
+
+    def test_a_repository_of_1_0_or_one_that_is_gone_is_passed_over(self):
+        self.fake.send_message("News", "Text")
+        with FakeRepository() as other:
+            other.protocol = "1.0"
+            self.json("POST", "/api/repositories", {"address": other.address})
+        self.assertEqual([m["title"] for m in self.json("GET", "/api/messages")[1]["messages"]], ["News"])
+
+    def test_the_page_never_reaches_a_repository_that_is_not_listed(self):
+        with FakeRepository() as other:
+            self.assertEqual(self.json("POST", "/api/messages/seen", {"seen": {other.address: ["m1"]}}),
+                             (400, {"error": "no such repository"}))
+            self.assertEqual(other.requests, [])
+
+    def test_an_id_that_cannot_be_one_is_refused(self):
+        self.assertEqual(self.json("POST", "/api/messages/seen", {"seen": {self.address: [""]}}),
+                         (400, {"error": "that is not the id of a message"}))
+
+    def test_malformed_requests(self):
+        for body in ({}, {"seen": []}, {"seen": {self.address: "m1"}}, {"seen": {self.address: [5]}}, b"not json"):
+            self.assertEqual(self.json("POST", "/api/messages/seen", body), (400, {"error": "malformed request"}), body)
+        self.assertEqual(self.json("GET", "/api/messages/nothing")[0], 404)
+        self.assertEqual(self.json("DELETE", "/api/messages")[0], 404)
 
 
 class SyncRoutesCase(ServerCase):

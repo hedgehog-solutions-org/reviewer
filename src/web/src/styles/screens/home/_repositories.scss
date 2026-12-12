@@ -74,6 +74,16 @@
     word-break: break-all;
   }
 
+  &__rules {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--selected-edge);
+    font: #{$text-sm} $font-ui;
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
   &__check {
     margin: 6px 0 0;
     padding: 4px 8px;

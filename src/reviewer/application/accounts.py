@@ -100,16 +100,34 @@ class Accounts:
         self._normalise = normalise
         self._built_in = normalise(built_in_address)
         self._lock = threading.RLock()
+        self._protocols: dict[str, str] = {}  # what `GET /v1` last said, by address; not kept between runs
 
     def list(self) -> list[dict]:
-        """[{address, name, builtIn, account: {id, name, role} | None}], the built-in one first."""
+        """[{address, name, builtIn, protocol, account: {id, name, role} | None}], the built-in one
+        first. `protocol` is what the repository last said of itself, None while the app has not
+        asked it: the list never asks, so that it works without a connection."""
         with self._lock:
             entries = [{"address": self._built_in, "name": BUILT_IN_NAME, "builtIn": True}]
             entries += [{**r, "builtIn": False} for r in self._added()]
             for entry in entries:
                 session = self._session(entry["address"])
                 entry["account"] = session["account"] if session else None
+                entry["protocol"] = self._protocols.get(entry["address"])
             return entries
+
+    def refresh_protocol(self, address: str) -> str | None:
+        """Ask the repository at a listed address which protocol it speaks and remember the
+        answer; what was known before when it cannot be asked or does not answer as a repository.
+        The protocol is None while it is not known."""
+        address = self._listed(address)
+        try:
+            protocol = self._factory(address).info().get("protocol")
+        except RepositoryError:
+            protocol = None
+        with self._lock:
+            if isinstance(protocol, str):
+                self._protocols[address] = protocol
+            return self._protocols.get(address)
 
     def add(self, address: str) -> list[dict]:
         """Add the repository at `address`, named as it names itself. Invalid for an address that
@@ -133,6 +151,7 @@ class Accounts:
                 self._settings.add_repository(address, name)
             except ValueError as problem:
                 raise Invalid(str(problem)) from None
+            self._protocols[address] = protocol
         return self.list()
 
     def _checked_name(self, name: str) -> str:
@@ -184,15 +203,19 @@ class Accounts:
         return self._factory(self._listed(address))
 
     def request_code(self, address: str, email: str) -> None:
+        """Have a code mailed. The repository's protocol is asked first, so that the sign-in that
+        follows knows whether it has rules to confirm (a repository upgraded to 1.1 has them now)."""
+        self.refresh_protocol(address)
         self.repository(address).request_code(email)
 
     def sign_in(self, address: str, email: str, code: str, name: str | None = None,
-                consent: bool | None = None) -> dict:
+                consent: bool | None = None, rules: bool | None = None) -> dict:
         """The account signed in as {id, name, role}. RepositoryError as the repository gives it:
-        `name_required` and `consent_required` ask for the next step of a first sign-in."""
+        `name_required` and `consent_required` ask for the next step of a first sign-in. `rules` is
+        that the person confirmed the repository's rules just before: sent only when given."""
         address = self._listed(address)
         repository = self._factory(address)
-        answer = repository.open_session(email, code, name, consent)
+        answer = repository.open_session(email, code, name, consent, rules)
         session = self._shaped(answer)
         if session is None:
             if isinstance(answer, dict) and isinstance(answer.get("token"), str):

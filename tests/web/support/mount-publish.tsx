@@ -13,10 +13,10 @@ import mountReview from './mount-review';
 import { LOCAL, linked } from './sync-views';
 
 export const FIRST: Repository = {
-  address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null,
+  address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null, protocol: null,
 };
 export const SECOND: Repository = {
-  address: 'https://other.example.org', name: 'Other', builtIn: false, account: null,
+  address: 'https://other.example.org', name: 'Other', builtIn: false, account: null, protocol: null,
 };
 export const DUPLICATES = (repository: Repository = FIRST) => (
   `GET /api/books/a/duplicates?repository=${encodeURIComponent(repository.address)}`

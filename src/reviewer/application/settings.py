@@ -43,6 +43,23 @@ class Settings:
             self._preferences.remove_repository(address)
             self._save()
 
+    def seen_messages(self, address: str) -> list[str]:
+        """The ids of the messages of the repository at `address` that were seen."""
+        with self._lock:
+            return self._preferences.seen(address)
+
+    def mark_messages_seen(self, address: str, ids: list[str]) -> None:
+        """ValueError, and nothing changes, for an id that cannot be one."""
+        with self._lock:
+            self._preferences.mark_seen(address, ids)
+            self._save()
+
+    def keep_messages_seen(self, address: str, served: list[str]) -> None:
+        """Forget the seen ids that the repository no longer serves."""
+        with self._lock:
+            if self._preferences.keep_seen(address, served):
+                self._save()
+
     def update(self, theme=None, language=None, split=None) -> None:
         """Change the theme, the language, the split, or several; ValueError, and nothing
         changes, when none is given or any is wrong."""

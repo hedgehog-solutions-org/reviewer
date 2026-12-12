@@ -8,11 +8,11 @@ import { t } from '../../support/words';
 const i18n = new Translator();
 
 const BUILT_IN: Repository = {
-  address: 'https://ged.example.org', name: 'Hedgehog', builtIn: true, account: null,
+  address: 'https://ged.example.org', name: 'Hedgehog', builtIn: true, account: null, protocol: null,
 };
 
 const OTHER: Repository = {
-  address: 'https://other.example.org', name: 'Hedgehog', builtIn: false, account: null,
+  address: 'https://other.example.org', name: 'Hedgehog', builtIn: false, account: null, protocol: null,
 };
 
 const book = (id: string): BookSummary => ({

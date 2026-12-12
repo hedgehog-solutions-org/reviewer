@@ -1,0 +1,46 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.messages-bell {
+  @include no-select;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: $radius-sm;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--control-hover);
+  }
+
+  &:focus-visible {
+    outline: none;
+    background: var(--value-focus);
+  }
+
+  &__icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  &__dot {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--info-strong-line);
+    box-shadow: 0 0 0 2px var(--page);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}

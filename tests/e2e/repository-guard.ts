@@ -25,9 +25,13 @@ export const repositoryCalls = (page: Page): readonly string[] => {
   return asked;
 };
 
+// WHY: the page reads the messages at its start, which would reach the built-in repository.
+const NO_MESSAGES = '**/api/messages';
+
 // WHY: every spec runs through this test, so none of them can reach a repository unnoticed.
 export const test = base.extend<{ repositoryGuard: void }>({
   repositoryGuard: [async ({ page }, use) => {
+    await page.route(NO_MESSAGES, (route) => route.fulfill({ json: { messages: [] } }));
     const asked = repositoryCalls(page);
     await use();
     expect(asked, 'nothing is asked of a repository').toEqual([]);

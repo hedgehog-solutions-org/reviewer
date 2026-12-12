@@ -66,7 +66,7 @@ class AccountsCase(unittest.TestCase):
 class ListTest(AccountsCase):
     def test_starts_with_the_built_in_one(self):
         self.assertEqual(self.accounts.list(), [
-            {"address": self.address, "name": BUILT_IN_NAME, "builtIn": True, "account": None}])
+            {"address": self.address, "name": BUILT_IN_NAME, "builtIn": True, "account": None, "protocol": None}])
 
     def test_the_real_built_in_address_is_the_default(self):
         self.assertEqual(BUILT_IN_ADDRESS, "https://ged.hedgehogsolutions.org")
@@ -79,7 +79,7 @@ class ListTest(AccountsCase):
             listed = self.accounts.add(other.address + "/")
             self.assertEqual([r["address"] for r in listed], [self.address, other.address])
             self.assertEqual(listed[1], {"address": other.address, "name": "Другий репозиторій",
-                                         "builtIn": False, "account": None})
+                                         "builtIn": False, "account": None, "protocol": "1.1"})
             again = build_accounts(make_settings(self.settings_path), self.settings_path, self.clock,
                                    built_in_address=self.address)
             self.assertEqual(again.list()[1]["name"], "Другий репозиторій")
@@ -150,7 +150,67 @@ class ListTest(AccountsCase):
             self.assertEqual(other.requests, [])
 
 
+class ProtocolTest(AccountsCase):
+    def test_it_is_not_known_until_the_repository_has_been_asked(self):
+        self.assertIsNone(self.accounts.list()[0]["protocol"])
+        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
+        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
+
+    def test_a_repository_added_has_its_protocol_known(self):
+        with FakeRepository() as other:
+            other.protocol = "1.0"
+            self.assertEqual(self.accounts.add(other.address)[1]["protocol"], "1.0")
+
+    def test_a_repository_upgraded_is_known_so_when_it_is_asked_again(self):
+        self.fake.protocol = "1.0"
+        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.0")
+        self.fake.protocol = "1.1"
+        self.assertEqual(self.accounts.list()[0]["protocol"], "1.0")  # the list never asks
+        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
+        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
+
+    def test_a_repository_that_cannot_be_asked_keeps_what_was_known(self):
+        self.accounts.refresh_protocol(self.address)
+        self.fake.refuse_connections = True
+        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
+        self.fake.refuse_connections = False
+        self.fake.answer_html = True
+        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
+
+    def test_one_that_was_never_reached_stays_unknown(self):
+        self.fake.refuse_connections = True
+        self.assertIsNone(self.accounts.refresh_protocol(self.address))
+        self.assertIsNone(self.accounts.list()[0]["protocol"])
+
+    def test_only_a_listed_repository_is_asked(self):
+        with FakeRepository() as other:
+            with self.assertRaises(Invalid):
+                self.accounts.refresh_protocol(other.address)
+            self.assertEqual(other.requests, [])
+
+    def test_asking_for_a_code_asks_the_protocol_first(self):
+        self.accounts.request_code(self.address, EMAIL)
+        self.assertEqual([(r["method"], r["path"]) for r in self.fake.requests],
+                         [("GET", "/v1"), ("POST", "/v1/auth/code")])
+        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
+
+    def test_a_code_is_asked_of_a_repository_that_does_not_answer_the_protocol_too(self):
+        self.fake.fail_next(500)
+        self.accounts.request_code(self.address, EMAIL)
+        self.assertTrue(self.fake.code_for(EMAIL))
+        self.assertIsNone(self.accounts.list()[0]["protocol"])
+
+
 class SignInTest(AccountsCase):
+    def test_the_rules_confirmed_are_sent_with_the_sign_in(self):
+        self.accounts.request_code(self.address, EMAIL)
+        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", True, True)
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
+        self.accounts.sign_out(self.address)
+        self.accounts.request_code(self.address, EMAIL)
+        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+        self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
+
     def test_a_first_sign_in_needs_a_name_then_consent(self):
         account = self.sign_in()
         self.assertEqual(account["name"], "Олена")
@@ -356,7 +416,7 @@ class Odd:
         self.answer = answer
         self.closed = []
 
-    def open_session(self, email, code, name=None, consent=None):
+    def open_session(self, email, code, name=None, consent=None, rules=None):
         return self.answer
 
     def close_session(self, token):
@@ -526,8 +586,8 @@ class RemovedMeanwhileTest(AccountsCase):
             class Racing:
                 closed = []
 
-                def open_session(self, email, code, name=None, consent=None):
-                    answer = real.open_session(email, code, name, consent)
+                def open_session(self, email, code, name=None, consent=None, rules=None):
+                    answer = real.open_session(email, code, name, consent, rules)
                     accounts.remove(other.address)  # the person removes it while the code is being checked
                     return answer
 

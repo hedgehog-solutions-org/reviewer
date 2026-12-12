@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from fixtures import make_settings
-from reviewer.domain.preferences import LANGUAGES, MAX_RECENT
+from reviewer.domain.preferences import LANGUAGES, MAX_MESSAGE_ID, MAX_RECENT, MAX_SEEN_MESSAGES
 
 
 class SettingsTest(unittest.TestCase):
@@ -186,6 +186,68 @@ class RepositoriesPreferencesTest(unittest.TestCase):
         self.assertEqual(len(again.repositories), count)
         self.assertEqual(again.theme, "dark")
         self.assertEqual([p.name for p in self.path.parent.iterdir()], ["settings.json"])
+
+
+class SeenMessagesTest(unittest.TestCase):
+    A, B = "https://a.example.org", "https://b.example.org"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "Reviewer" / "settings.json"
+
+    def test_none_are_seen_by_default(self):
+        self.assertEqual(make_settings(self.path).seen_messages(self.A), [])
+
+    def test_what_is_seen_is_kept_per_repository_between_runs(self):
+        s = make_settings(self.path)
+        s.mark_messages_seen(self.A, ["m1", "m2"])
+        s.mark_messages_seen(self.A, ["m2", "m3"])
+        s.mark_messages_seen(self.B, ["m1"])
+        again = make_settings(self.path)
+        self.assertEqual(again.seen_messages(self.A), ["m1", "m2", "m3"])
+        self.assertEqual(again.seen_messages(self.B), ["m1"])
+        self.assertEqual(json.loads(self.path.read_text())["seen_messages"], {self.A: ["m1", "m2", "m3"], self.B: ["m1"]})
+
+    def test_an_id_the_repository_no_longer_serves_is_forgotten(self):
+        s = make_settings(self.path)
+        s.mark_messages_seen(self.A, ["m1", "m2", "m3"])
+        s.keep_messages_seen(self.A, ["m3", "m4"])
+        self.assertEqual(make_settings(self.path).seen_messages(self.A), ["m3"])
+        s.keep_messages_seen(self.A, [])
+        self.assertEqual(make_settings(self.path).seen_messages(self.A), [])
+        self.assertEqual(json.loads(self.path.read_text())["seen_messages"], {})
+
+    def test_the_ids_kept_for_a_repository_are_bounded(self):
+        s = make_settings(self.path)
+        s.mark_messages_seen(self.A, [f"m{n}" for n in range(MAX_SEEN_MESSAGES + 20)])
+        seen = make_settings(self.path).seen_messages(self.A)
+        self.assertEqual((len(seen), seen[0], seen[-1]), (MAX_SEEN_MESSAGES, "m20", f"m{MAX_SEEN_MESSAGES + 19}"))
+
+    def test_an_id_that_cannot_be_one_changes_nothing(self):
+        s = make_settings(self.path)
+        for bad in ("", "x" * (MAX_MESSAGE_ID + 1), 5):
+            with self.assertRaises(ValueError):
+                s.mark_messages_seen(self.A, ["m1", bad])
+        self.assertEqual(s.seen_messages(self.A), [])
+
+    def test_removing_a_repository_forgets_its_messages_seen(self):
+        s = make_settings(self.path)
+        s.add_repository(self.A, "A")
+        s.mark_messages_seen(self.A, ["m1"])
+        s.mark_messages_seen(self.B, ["m1"])
+        s.remove_repository(self.A)
+        again = make_settings(self.path)
+        self.assertEqual((again.seen_messages(self.A), again.seen_messages(self.B)), ([], ["m1"]))
+
+    def test_what_is_wrong_is_dropped_on_reading(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({"seen_messages": {
+            self.A: ["m1", "m1", 5, "", None, "m2"], self.B: "no", "": ["m1"], "https://c.example.org": []}}))
+        s = make_settings(self.path)
+        self.assertEqual((s.seen_messages(self.A), s.seen_messages(self.B)), (["m1", "m2"], []))
+        self.path.write_text(json.dumps({"seen_messages": ["m1"]}))
+        self.assertEqual(make_settings(self.path).seen_messages(self.A), [])
 
 
 if __name__ == "__main__":

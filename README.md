@@ -80,7 +80,10 @@ comments in threads that tag people with `@` and reach them by e-mail; the bar c
 would send (↑). **Push** opens a commit dialog, where you see every local change and choose
 which to send, and may say in a few words what the push is. Names and e-mail addresses are public beside what people did, as in a public
 repository. The app knows the Hedgehog
-Solutions Repository from the start; others are added by address in **Settings**. Only
+Solutions Repository from the start; others are added by address in **Settings**. A repository
+of protocol 1.1 has rules, linked from Settings and from the sign-in, which you accept by a tick
+before every sign-in, and may send messages to everyone who uses it: the bell on the home screen
+and in the review top bar opens them. Only
 transcripts travel: the scans stay on your computer. What the app keeps beside a book from a
 repository is `.repository.json`; the sign-in sessions are in `tokens.json`, readable only
 by you.
@@ -164,10 +167,10 @@ make. Each folder has one job:
 | `domain/` | the enums and pure rules of books, records, doubt marks, repositories and their histories; imports nothing but `types/` |
 | `types/` | the interfaces and type aliases of a file that held only types, or whose type declarations ran to 20 lines or more, when they are used by more than one folder (the shapes of books, repositories, sync, histories and discussions, and the values of the contexts); such types used inside one folder are in that folder's own `types/` directory (`models/types/`, `contexts/types/`, `pages/<page>/types/`), and a smaller type stays beside its code. No code runs here, and a file imports other folders only with `import type` |
 | `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
-| `contexts/` | the application: one Preact context per concern (the app, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
+| `contexts/` | the application: one Preact context per concern (the app, the repositories' messages, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
 | `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `find`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
 | `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
-| `components/` | what several pages share: the dialog, icons, the sign-in dialog, a book's summary, the spinner and the skeleton that show a wait, the tooltip |
+| `components/` | what several pages share: the dialog, icons, the sign-in dialog, the bell and the dialog of the repositories' messages, a book's summary, the spinner and the skeleton that show a wait, the tooltip |
 | `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`), waiting until an element's animations have ended (`when-settled`), the copy that what closed leaves behind to fade out (`use-exit-copy`), the short time before a wait is shown (`use-delay`) |
 | `i18n/` | the translator, and the strings in English and Ukrainian |
 | `platform/` | the desktop window around the page (`window.pywebview.api`), the clipboard, the platform's modifier key, the highlights drawn over a text |
@@ -349,7 +352,7 @@ refuses test ids) for every test under `tests/web`; the Playwright tests follow 
 ### The end-to-end test
 
 `tests/test_end_to_end.py` runs the app against a real repository server on this computer:
-two people, each with an app of their own, sign in for the first time (a name, then
+two people, each with an app of their own, sign in for the first time (the rules, a name, then
 consent), edit a book's details and publish it, correct their own records (in at once) and
 accepted ones (suggestions), add, move and remove records, mark a part done, have records
 and suggestions accepted, approved and rejected by the admin, rework, send again and remove

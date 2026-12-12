@@ -1,6 +1,7 @@
 import { render } from '@testing-library/preact';
 import type { ComponentType } from 'preact';
 import { describe, expect, it } from 'vitest';
+import Bell from '@components/icons/bell';
 import Chat from '@components/icons/chat';
 import Check from '@components/icons/check';
 import EyeOff from '@components/icons/eye-off';
@@ -15,7 +16,7 @@ import Waves from '@components/icons/waves';
 import { getElement } from '../../support/elements';
 
 const ICONS: readonly (readonly [string, ComponentType<{ className?: string }>])[] = [
-  ['Chat', Chat], ['Check', Check], ['EyeOff', EyeOff], ['Folder', Folder], ['Gear', Gear],
+  ['Bell', Bell], ['Chat', Chat], ['Check', Check], ['EyeOff', EyeOff], ['Folder', Folder], ['Gear', Gear],
   ['Log', Log], ['Pull', Pull], ['Push', Push], ['Question', Question], ['Search', Search],
   ['Waves', Waves],
 ];

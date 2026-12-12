@@ -1,5 +1,7 @@
 import Folder from '@components/icons/folder';
+import RepositoryMessagesBell from '@components/repository-messages-bell';
 import { useApp } from '@contexts/app';
+import { useRepositoryMessages } from '@contexts/repository-messages';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
 import { tip } from '@components/tooltip/tip';
@@ -9,6 +11,7 @@ const Topbar = () => {
   const i18n = useTranslator();
   const { state, backToFolders } = useApp();
   const { locked } = useReview();
+  const { rows } = useRepositoryMessages();
 
   return (
     <header className="review__topbar topbar">
@@ -31,6 +34,7 @@ const Topbar = () => {
         <span className="topbar__folder-name">{state.name ?? ''}</span>
       </span>
       <RepositoryBar />
+      <RepositoryMessagesBell className="topbar__messages" hidden={rows.length === 0} />
     </header>
   );
 };

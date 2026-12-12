@@ -22,7 +22,7 @@ const REMOVE = 'DELETE /api/repositories';
 const SESSION = 'DELETE /api/repositories/session';
 
 const BUILT_IN = {
-  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
+  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null, protocol: '1.0',
 };
 
 const OTHER = {
@@ -30,10 +30,11 @@ const OTHER = {
   name: 'Archive',
   builtIn: false,
   account: { id: 'a1', name: 'Olena', role: 'moderator' },
+  protocol: '1.1',
 };
 
 const NEW = {
-  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null,
+  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null, protocol: '1.1',
 };
 
 const TYPED = 'https://typed.example.org';
@@ -204,6 +205,14 @@ describe('<RepositoriesProvider>', () => {
       expect(inRow(NEW.address, 'name')).toBe(NEW.name);
       expect(rowOf(NEW.address).dataset.added).toBe('true');
       expect(calls(http, 'POST')[0]?.body).toEqual({ address: NEW.address });
+    });
+
+    it('reads the messages of the repositories again once one is added', async () => {
+      const { user, http } = await mount({ [ADD]: list(BUILT_IN, OTHER, NEW) });
+      await found(OTHER.address);
+      await user.click(click('add'));
+      await found(NEW.address);
+      await waitFor(() => expect(http.calls.filter((call) => call.path === '/api/messages')).toHaveLength(2));
     });
 
     it('clears the typed address after an addition, and asks to focus the field', async () => {

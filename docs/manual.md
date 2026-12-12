@@ -234,6 +234,26 @@ repositories have similar names. **Remove** takes an added repository off the li
 downloaded from it stay on your disk but cannot be pulled or pushed until you add it again.
 The built-in repository cannot be removed.
 
+### Messages from repositories
+
+The admin of a repository of protocol 1.1 may send a message to everyone who uses it
+(maintenance, a change of rules, news). The app reads them from every repository it knows, signed
+in or not, when it starts, and again on a pull and when you add a repository or sign in to one; a
+repository that is offline, or does not answer, is passed over without a word. A repository of 1.0
+has none.
+
+The **bell** on the home screen, beside the GitHub button, opens them, newest first, each with the
+repository's name, the date, who sent it, its title and its text, which is plain text (its line
+breaks are kept, nothing in it is ever treated as markup). A dot on the bell says there are
+messages you have not seen, and its tip says how many. Opening the list counts them seen, though
+they stay marked **New** until you close it. With no message the bell is still there, without a
+dot, and the list says there are none. In the review top bar the bell is there only once there is a
+message to read, so that the bar stays free of an icon that has nothing to open.
+
+A message the admin marked **Important** opens the list by itself, once, when it arrives: not over
+another dialog, and not while you are typing in a record, but at the next quiet moment. Which
+messages you have seen is kept on this computer, in `settings.json`, for each repository.
+
 ### Signing in
 
 Reading needs no account. Publishing and sending changes do: press **Sign in** beside a
@@ -242,6 +262,12 @@ no password. Type your e-mail address and press **Send code**; the repository ma
 six-digit code, which you type under **Code from the e-mail**. A code works for ten
 minutes, and a repository mails at most a few codes an hour to one address. **Send a new
 code** asks for another; **Use another address** goes back.
+
+A repository of protocol 1.1 has **rules**, a page of its own that **Rules** (beside its name in
+the sign-in and in Settings) opens in your browser. Before every sign-in, the first and each
+later one, you tick **I have read the rules of … and accept them**, beside the same link; the
+tick is asked again each time and is not kept. A repository of 1.0 has no rules page, no link
+and no box.
 
 The first time you sign in to a repository it asks two things more:
 
@@ -654,7 +680,8 @@ may then publish it again, to that repository or another.
 ### What is sent, and what never is
 
 - **Sent**: the transcript (the book's text, its parts and records) when you publish; each
-  change you push; and your display name and e-mail address when you first sign in. The
+  change you push; and your display name and e-mail address when you first sign in, and, at each sign-in
+  to a repository of 1.1, that you accepted its rules. The
   transcript includes its own `authors`: the names and e-mail addresses written in the book
   become public with it, in every download of it. The publish confirmation says so.
 - **Your name** is shown with everything you write, suggest and decide: in the histories, in
@@ -703,7 +730,8 @@ Inside the book's own folder:
 Outside the book folders, in `~/Library/Application Support/Reviewer/`:
 
 - `settings.json`, the app's own settings: the theme, the language, the list of recent
-  folders and where you stopped in each, and the repositories you added.
+  folders and where you stopped in each, the repositories you added, and which of their
+  messages to everyone you have seen.
 - `tokens.json`: your sign-in sessions, one per repository. Only you can read it (the
   file's permissions allow no one else). Signing out removes the session from it.
 - `tokens.lock`: an empty file that two copies of the app open at once take turns on, so

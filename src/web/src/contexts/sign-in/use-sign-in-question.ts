@@ -5,18 +5,20 @@ import type { Answer } from '@api/answer';
 import type { RepositoryRef, SignInRequest } from '@typings/repository';
 import { SignInNeed } from '@domain/sync';
 import useAliveRef from '@hooks/use-alive-ref';
+import rulesUrl from '@domain/rules-url';
 import { useTranslator } from '@i18n/provider';
 import {
   type Asks, type FocusRequest, SignInField, SignInStep, checkSignIn, signInRequest,
 } from '@models/sign-in-model';
+import { useApp } from '../app';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { SignInForm } from '../types/sign-in-form';
 import signInRefusal from './sign-in-refusal';
-import useAddressShown from './use-address-shown';
+import useRepositoryEntry from './use-repository-entry';
 
-const NOTHING_ASKED: Asks = { name: false, consent: false };
+const NOTHING_ASKED: Omit<Asks, 'rules'> = { name: false, consent: false };
 
 const useSignInQuestion = (
   repository: RepositoryRef,
@@ -30,13 +32,15 @@ const useSignInQuestion = (
   ));
 
   const signInRequestCall = useRequest((request: SignInRequest) => account.signIn(request));
-  const showAddress = useAddressShown(repository);
+  const { openExternal } = useApp();
+  const entry = useRepositoryEntry(repository);
   const [step, setStep] = useState(SignInStep.Email);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
+  const [rules, setRules] = useState(false);
   const [asks, setAsks] = useState(NOTHING_ASKED);
   const [focus, setFocus] = useState<FocusRequest>({ field: SignInField.Email, tick: 0 });
   const inFlightRef = useRef(false);
@@ -97,7 +101,16 @@ const useSignInQuestion = (
       return;
     }
 
-    const answer = await attempt(() => codeRequest.run(repository.address, email.trim()));
+    // WHY: asking for a code asks the repository's protocol, so the list now knows its rules.
+    const answer = await attempt(async () => {
+      const sent = await codeRequest.run(repository.address, email.trim());
+
+      if (sent?.ok) {
+        await entry.reload();
+      }
+
+      return sent;
+    });
 
     if (!answer?.ok) {
       return;
@@ -110,10 +123,11 @@ const useSignInQuestion = (
 
   const signIn = async () => {
     const typed = {
-      email, code, name, consent,
+      email, code, name, consent, rules,
     };
 
-    const problem = checkSignIn(typed, asks);
+    const asked = { ...asks, rules: entry.hasRules };
+    const problem = checkSignIn(typed, asked);
 
     if (problem) {
       if (problem.complaint) {
@@ -126,7 +140,7 @@ const useSignInQuestion = (
     }
 
     const answer = await attempt(
-      () => signInRequestCall.run(signInRequest(repository.address, typed, asks)),
+      () => signInRequestCall.run(signInRequest(repository.address, typed, asked)),
       true,
     );
 
@@ -160,6 +174,7 @@ const useSignInQuestion = (
 
     setCode('');
     setError('');
+    setRules(false);
     setStep(SignInStep.Email);
     setAsks(NOTHING_ASKED);
     focusOn(SignInField.Email);
@@ -169,7 +184,8 @@ const useSignInQuestion = (
 
   return {
     repository,
-    showAddress,
+    showAddress: entry.showAddress,
+    hasRules: entry.hasRules,
     step,
     busy,
     submitting,
@@ -178,6 +194,7 @@ const useSignInQuestion = (
     code,
     name,
     consent,
+    rules,
     asksName: asks.name,
     asksConsent: asks.consent,
     focus,
@@ -185,6 +202,8 @@ const useSignInQuestion = (
     setCode,
     setName,
     setConsent,
+    setRules,
+    openRules: () => openExternal(rulesUrl(repository.address)),
     submit,
     sendCode: () => {
       sendCode().catch(reportBug);

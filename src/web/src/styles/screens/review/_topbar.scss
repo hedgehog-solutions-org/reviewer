@@ -51,6 +51,26 @@
     @include ellipsis;
     min-width: 0;
   }
+
+  // WHY: with no repository bar before it, the bell takes the right edge for itself
+  &__messages {
+    flex: none;
+    margin-left: auto;
+    color: var(--muted);
+
+    .repository-bar:not([hidden]) + & {
+      margin-left: 0;
+    }
+
+    &:hover {
+      color: var(--text);
+    }
+
+    .messages-bell__icon {
+      width: 18px;
+      height: 18px;
+    }
+  }
 }
 
 @media (max-width: $topbar-narrow) {

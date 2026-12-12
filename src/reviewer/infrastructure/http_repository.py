@@ -283,12 +283,18 @@ class HttpRepository:
     def request_code(self, email: str) -> None:
         self._nothing("POST", "/v1/auth/code", body={"email": email})
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None) -> dict:
+    def messages(self) -> dict:
+        return self._shaped(self._json("GET", "/v1/messages"), messages=lambda v: isinstance(v, list))
+
+    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+                     rules: bool | None = None) -> dict:
         body = {"email": email, "code": code}
         if name is not None:
             body["name"] = name
         if consent is not None:
             body["consent"] = consent
+        if rules is not None:
+            body["rules"] = rules
         data = self._json("POST", "/v1/auth/session", body=body)
         return self._shaped(data, token=_is_text, expiresAt=_is_text, account=self._is_account)
 

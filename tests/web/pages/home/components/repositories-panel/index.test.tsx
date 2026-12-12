@@ -12,13 +12,14 @@ import {
   allElements, findElement, getElement, queryElement,
 } from '../../../../support/elements';
 import fakeHttp, { ok, type FakeHttp, type Route } from '../../../../support/fake-http';
-import renderApp from '../../../../support/render-app';
+import renderApp, { type RenderAppOptions } from '../../../../support/render-app';
+import tipOf from '../../../../support/tips';
 import { t } from '../../../../support/words';
 
 const LIST = 'GET /api/repositories';
 
 const BUILT_IN = {
-  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
+  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null, protocol: '1.0',
 };
 
 const OTHER = {
@@ -26,10 +27,11 @@ const OTHER = {
   name: 'Archive',
   builtIn: false,
   account: { id: 'a1', name: 'Olena', role: 'moderator' },
+  protocol: '1.1',
 };
 
 const NEW = {
-  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null,
+  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null, protocol: '1.1',
 };
 
 const SIGNED_IN_AS = { name: 'Olena', role: t('roleModerator') };
@@ -48,9 +50,12 @@ const REMOVAL_REFUSAL_SENTENCE = 'Books are linked.';
 const list = (...repositories: object[]) => ok({ repositories });
 const refused = (error: string, status = 422): RawAnswer => ({ status, payload: { error } });
 
-const open = async (routes: Record<string, Route> = {}) => {
+const open = async (
+  routes: Record<string, Route> = {},
+  desktop: RenderAppOptions['desktop'] = {},
+) => {
   const http = fakeHttp({ [LIST]: list(BUILT_IN, OTHER), ...routes });
-  const view = renderApp(<Screen />, { http, state: appState() });
+  const view = renderApp(<Screen />, { http, state: appState(), desktop });
   await view.user.click(getElement('.home-foot__settings'));
 
   return { ...view, http };
@@ -127,6 +132,25 @@ describe('<RepositoriesPanel>', () => {
       expect(field()).toHaveAccessibleName(t('repositoryAddAddress'));
       expect(add()).toHaveAccessibleName(t('repositoryAdd'));
       expect(inRowIfAny(OTHER, '.repositories__button--sign-in')).toBeNull();
+    });
+
+    it('a repository of 1.1 has a link to its rules, which opens them in the browser; one of 1.0 has none', async () => {
+      const openUrl = vi.fn(async () => {});
+      const { user } = await open({}, { open_url: openUrl });
+      await rowReady(OTHER);
+      const link = inRow(OTHER, '.repositories__rules');
+
+      expect(link).toHaveTextContent(t('repositoryRules'));
+      expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
+      expect(inRowIfAny(BUILT_IN, '.repositories__rules')).toBeNull();
+      await user.click(link);
+      expect(openUrl).toHaveBeenCalledWith(`${OTHER.address}/v1/rules`);
+    });
+
+    it('a repository whose protocol is not known yet has no link to rules', async () => {
+      await open({ [LIST]: list({ ...BUILT_IN, protocol: null }, OTHER) });
+      await rowReady(OTHER);
+      expect(inRowIfAny(BUILT_IN, '.repositories__rules')).toBeNull();
     });
 
     it('says why the list could not be read when the server refuses', async () => {

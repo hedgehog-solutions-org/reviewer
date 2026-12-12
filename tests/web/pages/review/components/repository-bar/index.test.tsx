@@ -25,13 +25,13 @@ const CHECK = 'POST /api/books/a/sync/check';
 
 const ONE: readonly Repository[] = [
   {
-    address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null,
+    address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null, protocol: null,
   },
 ];
 
 const TWO: readonly Repository[] = [
   ...ONE, {
-    address: 'https://b.org', name: 'B', builtIn: false, account: null,
+    address: 'https://b.org', name: 'B', builtIn: false, account: null, protocol: null,
   },
 ];
 

@@ -14,6 +14,10 @@ description; `GET /v1/records` (record search: the protocol's fold, doubt marks 
 word the start of a word of the values, 20 hits a page and 200 a query); sign-in (codes through
 `code_for`, a first sign-in asking for `name` and `consent`, 5 attempts a code, 5 codes an hour,
 `expiresAt`), sign-out, `GET /v1/account`; `POST /v1/books`; `POST /v1/books/{id}/changes`; withdrawing.
+Protocol 1.1: `GET /v1/rules` (a page for people, `text/html`) and `GET /v1/messages` (the 20 newest messages
+not taken back, newest first), and a sign-in's `rules: true`, noted in `rules_confirmed` (an account's e-mail,
+then when; a first sign-in's `consent` stands for it too). Set `protocol = "1.0"` and a repository of 1.0 is
+played: `GET /v1` says so, the two new requests are `404 not_found` and `rules` is not read.
 A removed book answers `410 book_removed` with its note on every path that names it. HEAD is
 answered as GET, and any path or method the protocol does not list is `404 not_found`
 (`PUT /v1/books/{id}` and `POST /v1/books/{id}/suggestions` among them).
@@ -103,6 +107,7 @@ from reviewer.vendor.gds_validate import validate_book
 
 PROTOCOL = "1.1"
 SPEC = "1.0"
+MESSAGES_SERVED = 20
 MAX_BODY = 20_000_000
 PUSH_BODY = 2_000_000  # the most a push's body may be
 MESSAGE_LIMIT = 500  # characters of a push's message, after trimming
@@ -347,6 +352,10 @@ class FakeRepository:
         self._last_at = None
         self.strict_roles = False  # True: a helper's `by` must be a moderator's or an admin's
         self.name = "Fake Repository"
+        self.protocol = PROTOCOL  # what `GET /v1` says; "1.0" has no rules page and no messages
+        self.rules_page = "<!DOCTYPE html><html><body><h1>The rules of the Fake Repository</h1></body></html>"
+        self.rules_confirmed: dict[str, str] = {}  # an account's e-mail -> when it last confirmed the rules
+        self.messages: list[dict] = []             # every message sent and not taken back, oldest first
         self.admin_email = "admin@example.org"
         self.page_size = 50
         self.commits = True  # False: speaks protocol 1.0, which has no commits
@@ -376,6 +385,10 @@ class FakeRepository:
         self._server = None
         self._thread = None
         self.address = None
+
+    @property
+    def speaks_1_1(self) -> bool:
+        return self.protocol != "1.0"
 
     # Running
 
@@ -467,6 +480,22 @@ class FakeRepository:
         """Answer the next `POST /v1/books/{id}/changes` `429 too_many_requests` with
         `Retry-After: <retry_after>`, storing nothing; the push after it is taken."""
         self._throttle = retry_after
+
+    def send_message(self, title: str, text: str, important: bool = False, by: str = "Admin") -> str:
+        """The admin sends a message to everyone, as `POST /v1/messages` would (which is not imitated): its id."""
+        with self._lock:
+            message = {"id": self._new_id(10, [m["id"] for m in self.messages]), "at": self._now(), "by": by,
+                       "title": title, "text": text}
+            if important:
+                message["important"] = True
+            self.messages.append(message)
+            return message["id"]
+
+    def take_back_message(self, message: str) -> None:
+        """The admin takes a message back, as `DELETE /v1/messages/{id}` would. KeyError when there is none."""
+        with self._lock:
+            found = next(m for m in self.messages if m["id"] == message)
+            self.messages.remove(found)
 
     def comment_as(self, email: str, book: str, text: str, parent: str | None = None, via: str = "app",
                    mentions=()) -> str:
@@ -626,11 +655,13 @@ class FakeRepository:
     @staticmethod
     def _send(h, status, payload: bytes, content_type: str, headers: dict | None = None, head: bool = False) -> None:
         h.send_response(status)
+        headers = headers or {}
         if status != 204:
-            h.send_header("Content-Type", content_type)
+            h.send_header("Content-Type", headers.get("Content-Type", content_type))
             h.send_header("Content-Length", str(len(payload)))
-        for key, value in (headers or {}).items():
-            h.send_header(key, value)
+        for key, value in headers.items():
+            if key != "Content-Type":
+                h.send_header(key, value)
         h.send_header("Connection", "close")
         h.end_headers()
         if status != 204 and not head:
@@ -676,7 +707,11 @@ class FakeRepository:
             return self._book_request(method, path, query, headers, body, extra)
         match (method, size, first):
             case ("GET", 0, _):
-                return {"protocol": PROTOCOL, "spec": SPEC, "name": self.name}
+                return {"protocol": self.protocol, "spec": SPEC, "name": self.name}
+            case ("GET", 1, "rules") if self.speaks_1_1:
+                return 200, self.rules_page.encode("utf-8"), {"Content-Type": "text/html; charset=utf-8"}
+            case ("GET", 1, "messages") if self.speaks_1_1:
+                return {"messages": list(reversed(self.messages))[:MESSAGES_SERVED]}
             case ("GET", 1, "books"):
                 return self._search(query)
             case ("POST", 1, "books"):
@@ -1196,6 +1231,9 @@ class FakeRepository:
             if data.get("consent") is not True:
                 raise Refusal("consent_required", "A first sign-in needs consent.")
             account = self._made(email, name.strip())
+            data["rules"] = True  # a first sign-in's consent stands for the confirmation
+        if self.speaks_1_1 and data.get("rules") is True:
+            self.rules_confirmed[email] = self._now()
         del self._codes[email]
         token = secrets.token_urlsafe(32)
         expires = datetime.now(timezone.utc) + timedelta(days=7)

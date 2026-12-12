@@ -64,7 +64,8 @@
     margin-bottom: 8px;
   }
 
-  &__new-code {
+  &__new-code,
+  &__rules-link {
     padding: 0;
     border: 0;
     background: none;
@@ -92,9 +93,30 @@
     font-size: $text-sm;
   }
 
-  &__checkbox {
+  &__checkbox,
+  &__rules-checkbox {
     flex: none;
     margin-top: 3px;
+  }
+
+  &__rules {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+
+    .sign-in__consent {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+
+  &__rules-link {
+    flex: none;
+    margin-left: 8px;
   }
 
   &__error {

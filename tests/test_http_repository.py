@@ -527,7 +527,35 @@ class ReadingTest(RepositoryCase):
         self.assertEqual(self.fake.requests[-1]["path"].split("?")[1], "q=%D0%94%D1%83%D0%BD%D0%B0%D0%B9&book=a%2Fb&cursor=c%26d")
 
 
+class MessagesTest(RepositoryCase):
+    def test_the_messages_are_read_with_no_session(self):
+        first = self.fake.send_message("Maintenance", "On Saturday.", important=True)
+        self.assertEqual(self.repo.messages()["messages"], [
+            {"id": first, "at": self.repo.messages()["messages"][0]["at"], "by": "Admin", "title": "Maintenance",
+             "text": "On Saturday.", "important": True}])
+        asked = self.fake.requests[-1]
+        self.assertEqual((asked["method"], asked["path"]), ("GET", "/v1/messages"))
+        self.assertNotIn("Authorization", asked["headers"])
+
+    def test_a_repository_of_1_0_does_not_have_them(self):
+        self.fake.protocol = "1.0"
+        self.assertEqual(self.refused(self.repo.messages).code, "not_found")
+
+    def test_an_answer_without_a_list_is_not_a_repository_s(self):
+        self.fake.fail_next(200, {"messages": "none"})
+        self.assertEqual(self.refused(self.repo.messages).code, "not_a_repository")
+
+
 class SigningInTest(RepositoryCase):
+    def test_rules_are_sent_only_when_given(self):
+        self.repo.request_code(EMAIL)
+        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), "Olena", True)
+        self.assertNotIn(b"rules", self.fake.requests[-1]["body"])
+        self.repo.request_code(EMAIL)
+        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), None, None, True)
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
+        self.assertIn(EMAIL, self.fake.rules_confirmed)
+
     def test_a_first_sign_in_asks_for_a_name_then_consent(self):
         self.repo.request_code(EMAIL)
         code = self.fake.code_for(EMAIL)
