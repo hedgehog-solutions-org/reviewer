@@ -1,4 +1,6 @@
 """Where the use cases get their adapters: the one place that knows both."""
+import platform
+import sys
 import threading
 from pathlib import Path
 
@@ -10,12 +12,16 @@ from reviewer.application.repository_messages import RepositoryMessages
 from reviewer.application.session import Session
 from reviewer.application.settings import Settings
 from reviewer.application.syncing import Syncing
+from reviewer.application.updating import Updating
 from reviewer.domain.preferences import BUILT_IN_ADDRESS
 from reviewer.infrastructure.book_folders import DoneFiles, FolderLookup, NewBookFolders, ScanFiles, SyncFiles, TranscriptFiles
 from reviewer.infrastructure.clock import SystemClock
+from reviewer.infrastructure.github_releases import GitHubReleases, HttpDownloader
 from reviewer.infrastructure.http_repository import HttpRepository, normalise_address
+from reviewer.infrastructure.installers import installer_for, this_system
 from reviewer.infrastructure.preferences_file import PreferencesFile, default_path
 from reviewer.infrastructure.tokens_file import TokensFile
+from reviewer.version import VERSION
 
 
 def open_library(root: Path, clock=None, accounts: Accounts | None = None) -> Library:
@@ -38,12 +44,14 @@ def load_settings(path: Path | None = None) -> Settings:
     return Settings(PreferencesFile(path or default_path()))
 
 
-def build_session(settings: Settings, desktop: bool = False, clock=None, accounts: Accounts | None = None) -> Session:
+def build_session(settings: Settings, desktop: bool = False, clock=None, accounts: Accounts | None = None,
+                  updates: bool = False) -> Session:
     """The open folder. A publication cut short in it, to a repository of `accounts`, is
-    finished as far as it can be without the repository when it is opened."""
+    finished as far as it can be without the repository when it is opened. `updates`: the
+    server is given an Updating (build_updating), which the page may ask."""
     opened = (lambda library: finish_locally(library, accounts.is_listed)) if accounts is not None else None
     return Session(settings, lambda root: open_library(root, clock, accounts), FolderLookup(), desktop=desktop,
-                   opened=opened)
+                   opened=opened, updates=updates)
 
 
 def build_accounts(settings: Settings, settings_path: Path | None = None, clock=None,
@@ -73,3 +81,14 @@ def build_messages(accounts: Accounts, settings: Settings) -> RepositoryMessages
     """Reading the messages of the repositories `accounts` knows to everyone who uses them, and
     keeping in `settings` which the person has seen."""
     return RepositoryMessages(accounts, settings)
+
+
+def build_updating(settings: Settings, source=None, downloader=None, installer=None) -> Updating:
+    """Learning of a newer release on GitHub, and updating this app to it: the built app
+    replaces itself, one run from source only offers the release's page. A test gives its own
+    `source`, `downloader` and `installer`; where nothing may ask GitHub (the tests, the
+    Playwright server, the built app's smoke test) none is built at all."""
+    system = this_system()
+    return Updating(source or GitHubReleases(), downloader or HttpDownloader(),
+                    installer or installer_for(getattr(sys, "frozen", False), sys.executable, system),
+                    settings, VERSION, system or "", platform.machine())

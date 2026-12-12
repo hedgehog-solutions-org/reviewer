@@ -33,7 +33,8 @@ optional: a book opens without them.
   **repositories** the app knows (see
   [The repositories, and the address beside each](#the-repositories-and-the-address-beside-each)).
   A theme or a language takes effect as soon as you choose it. The version is at the
-  bottom left, with the highest version of the spec this version of the app reads.
+  bottom left, with the highest version of the spec this version of the app reads, and,
+  when there is a newer version of the app, a link to it (see [Updating](#updating)).
 - The window is small on this screen and grows to nearly the whole screen when a folder is
   opened.
 
@@ -700,6 +701,39 @@ may then publish it again, to that repository or another.
 - **Never sent**: the scans, the Done ticks, the backups, your settings and your list of
   recent folders.
 
+## Updating
+
+Each time it starts, once its window is up, the app asks GitHub's API about the latest
+release of Reviewer
+([the releases](https://github.com/hedgehog-solutions-org/reviewer/releases)). That one
+request is all it sends: it names the app and its version, and nothing about you, your
+books or your computer. Without a network, or when GitHub does not answer, nothing is said
+and the app works as always. The check cannot be turned off, but nothing is ever installed
+unless you ask.
+
+When the release is newer than your copy, a dialog shows it on the home screen (never over
+another dialog or while you review), with what is new in it:
+
+- **Update** downloads the release's file for your system, showing how far it has got
+  (**Cancel** stops it), checks that it is exactly the file the release describes (its
+  size and its SHA-256), puts the new version in place of this one and starts it. The window
+  closes as it does when you close it, so nothing you are editing is lost. If anything goes
+  wrong, the dialog says what happened and offers the release page, where you can download
+  the new version yourself; your copy of the app is left as it was.
+- **Later** closes the dialog; it is shown again at the next start.
+- **Skip this version** keeps it from being offered again; a newer one is.
+
+The version at the bottom left of the home screen also shows that a newer version is out,
+skipped or not; click it to open the same dialog.
+
+The app replaces itself only where it can: not when it runs from source or in a browser,
+not on macOS while it runs from where macOS put it before it was moved (move it to
+Applications first) or from the dmg, and not from a folder you cannot write to. There the
+dialog offers the release page instead. While updating, it keeps beside itself, in the same
+folder, `.Reviewer.app.download` and `.Reviewer.app.update` (on Windows and Linux,
+`.Reviewer.download` and `.Reviewer.update`), and afterwards the old version as
+`.Reviewer.app.old` (`.Reviewer.old`); the next start removes them.
+
 ## What it writes
 
 Inside the book's own folder:
@@ -730,8 +764,8 @@ Inside the book's own folder:
 Outside the book folders, in `~/Library/Application Support/Reviewer/`:
 
 - `settings.json`, the app's own settings: the theme, the language, the list of recent
-  folders and where you stopped in each, the repositories you added, and which of their
-  messages to everyone you have seen.
+  folders and where you stopped in each, the repositories you added, which of their
+  messages to everyone you have seen, and the version of the app you chose to skip.
 - `tokens.json`: your sign-in sessions, one per repository. Only you can read it (the
   file's permissions allow no one else). Signing out removes the session from it.
 - `tokens.lock`: an empty file that two copies of the app open at once take turns on, so

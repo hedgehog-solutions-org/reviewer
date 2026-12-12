@@ -17,6 +17,7 @@ from reviewer.composition import (
     build_messages,
     build_session,
     build_syncing,
+    build_updating,
     load_settings,
 )
 from reviewer.interfaces.desktop.bridge import HOME_SIZE, Bridge
@@ -29,29 +30,32 @@ SMOKE_TEST = "REVIEWER_SMOKE_TEST"
 SMOKE_TIMEOUT = 60.0
 
 
-def create(settings_path: Path | None = None):
-    """The server (already serving) and the window (not yet shown)."""
+def create(settings_path: Path | None = None, updates: bool = True):
+    """The server (already serving), the window (not yet shown) and the app's updating (None
+    without `updates`: then nothing asks GitHub)."""
     settings = load_settings(settings_path)
     accounts = build_accounts(settings, settings_path)
-    session = build_session(settings, desktop=True, accounts=accounts)
+    updating = build_updating(settings) if updates else None
+    session = build_session(settings, desktop=True, accounts=accounts, updates=updating is not None)
     syncing = build_syncing(session, accounts)
     server = make_server(session, 0, accounts=accounts, syncing=syncing,
                          downloads=build_downloads(session, accounts, syncing.lock),
-                         messages=build_messages(accounts, settings))
+                         messages=build_messages(accounts, settings), updating=updating)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    bridge = Bridge()
+    bridge = Bridge(updating)
     window = webview.create_window(
         TITLE, f"http://127.0.0.1:{server.server_address[1]}/", js_api=bridge,
         width=HOME_SIZE[0], height=HOME_SIZE[1], min_size=MIN_SIZE, text_select=True)
     bridge._attach(window)
-    return server, window
+    return server, window, updating
 
 
 def smoke_test(log: str):
     """What a built app is tested with: it ends with 0 once the page has drawn itself in the
     window, which takes the server, the page carried in the build and the system's web view,
     and with 1 if that has not happened in a minute or the app failed before. A built app
-    has nowhere to print: what went wrong is written to the file `log`."""
+    has nowhere to print: what went wrong is written to the file `log`. It asks GitHub for
+    nothing: a build is tested before its release exists."""
     last = ["the page has not drawn itself"]
 
     def end(code, said=""):
@@ -74,7 +78,7 @@ def smoke_test(log: str):
     timer.daemon = True
     timer.start()
     try:
-        _, window = create()
+        _, window, _ = create(updates=False)
         webview.start(watch, (window,))
     except BaseException:
         end(1, traceback.format_exc())
@@ -84,10 +88,12 @@ def smoke_test(log: str):
 def main():
     if os.environ.get(SMOKE_TEST):
         smoke_test(os.environ[SMOKE_TEST])
-    server, _ = create()
+    server, _, updating = create()
     webview.start()
     server.shutdown()
     server.RequestHandlerClass.lock.acquire()  # let a write that is under way finish
+    if updating is not None:
+        updating.exiting()  # the new version, when the person asked for it, replaces this one once it has ended
     # Every edit was written before the window agreed to close. A call from the page that
     # was still in flight then would wait for the closed window for ever: do not wait.
     os._exit(0)

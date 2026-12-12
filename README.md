@@ -11,7 +11,10 @@ accept them one by one, and every edit is written straight to the transcript fil
 It was made for archive registers (parish books, civil registry acts) transcribed by AI,
 where the transcript is mostly right and a person has to settle the uncertain places.
 
-Everything stays on your computer: the app reads and writes only the folder you open.
+Your books stay on your computer: the app reads and writes only the folder you open, and
+sends a transcript only to a repository you choose (below). At each start it asks GitHub
+whether a newer version of the app is out, sending nothing about you or your books, and
+offers to update itself ([the manual](docs/manual.md#updating) says how).
 
 ## Install
 
@@ -124,7 +127,8 @@ npm run dev                                  # the page on localhost:5173, redra
 Vite sends `/api/…` and `/scans/…` on to the server (`vite.config.ts`), as from the
 server's own page, so the page under `npm run dev` reads and saves as the built one does.
 `--settings FILE` keeps the server's preferences in a file of your choice instead of your
-own.
+own, and `--no-update-check` keeps the page from asking GitHub for a newer release (the
+Playwright tests run it so, and the built app's smoke test asks nothing either).
 
 - In a browser the Open folder… button is disabled: pass the folder with `FOLDER=` (or to
   `server.py`).
@@ -150,8 +154,8 @@ infrastructure, interfaces):
 | Path | Role |
 |---|---|
 | `src/reviewer/domain/` | the rules, with no I/O: the transcript document and its edits, doubt marks, spec versions, done marks, preferences |
-| `src/reviewer/application/` | the use cases: the library of books, the session (open folder, position), the settings; `ports.py` says what they need from outside |
-| `src/reviewer/infrastructure/` | the ports on the file system: book folders, backups, `.done.json`, the settings file, the clock |
+| `src/reviewer/application/` | the use cases: the library of books, the session (open folder, position), the settings, updating the app; `ports.py` says what they need from outside |
+| `src/reviewer/infrastructure/` | the ports on the file system: book folders, backups, `.done.json`, the settings file, the clock; and on the network: a repository over HTTPS, the app's releases on GitHub, and the built app replacing itself on each system (`installers.py`, whose Windows helper is PowerShell) |
 | `src/reviewer/interfaces/` | the ways in: `http/` (the page's API and its files), `desktop/` (the window), `cli/` |
 | `src/reviewer/composition.py` | wires the file-system adapters into the use cases |
 | `src/reviewer/version.py` | the version number and spec version, shown in the app and written into the build |
@@ -167,8 +171,8 @@ make. Each folder has one job:
 | `domain/` | the enums and pure rules of books, records, doubt marks, repositories and their histories; imports nothing but `types/` |
 | `types/` | the interfaces and type aliases of a file that held only types, or whose type declarations ran to 20 lines or more, when they are used by more than one folder (the shapes of books, repositories, sync, histories and discussions, and the values of the contexts); such types used inside one folder are in that folder's own `types/` directory (`models/types/`, `contexts/types/`, `pages/<page>/types/`), and a smaller type stays beside its code. No code runs here, and a file imports other folders only with `import type` |
 | `api/` | one class per group of endpoints over `HttpClient`, each answer checked by a schema; only `contexts/` call it |
-| `contexts/` | the application: one Preact context per concern (the app, the repositories' messages, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
-| `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `find`, `history`, `search`, `sync`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
+| `contexts/` | the application: one Preact context per concern (the app, the repositories' messages, a book under review, editing, issues, find, sync, details, publish, commit, history, the log, the discussion, search, sign-in, the app's update); state and requests live here, and presentation calls their actions; they use `api/`, `domain/`, `models/`, `hooks/`, `platform/` and `i18n/`, never `components/` or `pages/` |
+| `models/`, `pages/<page>/models/` | pure view-models: what a page shows, in words; no Preact, DOM or requests. A model lives with the one page that uses it (`pages/<page>/models/`), or in `models/<area>/` (`commit`, `details`, `find`, `history`, `search`, `sync`, `update`) once a context, another model or a second page needs it; text helpers every area uses stay at the root of `models/` |
 | `pages/home/`, `pages/review/` | the two pages, each with its own `components/`, `hooks/` and `models/` |
 | `components/` | what several pages share: the dialog, icons, the sign-in dialog, the bell and the dialog of the repositories' messages, a book's summary, the spinner and the skeleton that show a wait, the tooltip |
 | `hooks/` | hooks and helpers without markup that pages and contexts share: a timer, whether the component is still mounted (`use-alive-ref`, for an answer that comes after it is gone), the stack of open dialogs, asking a dialog for its answer (`use-ask`), waiting until an element's animations have ended (`when-settled`), the copy that what closed leaves behind to fade out (`use-exit-copy`), the short time before a wait is shown (`use-delay`) |
@@ -398,7 +402,8 @@ on every run: start the server on fresh state for each run.
 3. On GitHub: Actions → **Release** → Run workflow. It tests, builds the app for macOS,
    Windows and Linux on a runner of each (`.github/workflows/build.yml`, which CI runs on
    every change too), tests that each build opens, tags `v<version>` and publishes a
-   release with the three files and the changelog section.
+   release with the three files and the changelog section. The app finds its update by
+   that tag and those file names (`src/reviewer/domain/updates.py`): keep them as they are.
 
 ## Licence
 

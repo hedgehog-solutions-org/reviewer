@@ -53,6 +53,7 @@ const STATE: AppState = {
   version: '1.0',
   spec: '1.0',
   desktop: true,
+  updates: false,
   recent: [],
 };
 

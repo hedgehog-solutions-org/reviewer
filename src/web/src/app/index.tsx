@@ -5,6 +5,7 @@ import { AppProvider, Page, useApp } from '@contexts/app';
 import { RepositoryMessagesProvider } from '@contexts/repository-messages';
 import { SignInProvider } from '@contexts/sign-in';
 import RepositoryMessagesDialog from '@components/repository-messages-dialog';
+import { UpdateProvider } from '@contexts/update';
 import Tooltip from '@components/tooltip';
 import { ServicesProvider } from '@contexts/services';
 import { I18nProvider } from '@i18n/provider';
@@ -33,13 +34,15 @@ export const AppProviders = ({
   <ServicesProvider http={http} desktop={desktop}>
     <AppProvider state={state}>
       <Localized>
-        <RepositoryMessagesProvider>
-          <SignInProvider>
-            {children}
-            <SignInQuestion />
-            <RepositoryMessagesDialog />
-          </SignInProvider>
-        </RepositoryMessagesProvider>
+        <UpdateProvider>
+          <RepositoryMessagesProvider>
+            <SignInProvider>
+              {children}
+              <SignInQuestion />
+              <RepositoryMessagesDialog />
+            </SignInProvider>
+          </RepositoryMessagesProvider>
+        </UpdateProvider>
       </Localized>
     </AppProvider>
   </ServicesProvider>

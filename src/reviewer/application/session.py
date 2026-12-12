@@ -15,11 +15,13 @@ LibraryFactory = Callable[[Path], Library]
 
 class Session:
     def __init__(self, settings: Settings, open_library: LibraryFactory, folders: Folders,
-                 desktop: bool = False, opened: Callable[[Library], None] | None = None):
+                 desktop: bool = False, opened: Callable[[Library], None] | None = None, updates: bool = False):
         """`opened` is given each library opened, before it is shown: what is to be put right
-        in its books first (a publication cut short) is its business, not the session's."""
+        in its books first (a publication cut short) is its business, not the session's.
+        `updates` says that the page may ask for a newer release (/api/update)."""
         self.settings = settings
         self.desktop = desktop  # running inside the app window, where the folder dialog exists
+        self.updates = updates
         self.library: Library | None = None
         self._open_library = open_library
         self._folders = folders
@@ -75,5 +77,6 @@ class Session:
             "version": VERSION,
             "spec": SPEC,
             "desktop": self.desktop,
+            "updates": self.updates,
             "recent": recent,
         }

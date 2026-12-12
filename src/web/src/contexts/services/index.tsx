@@ -10,6 +10,7 @@ import RepositoriesApi from '@api/repositories';
 import RepositoryMessagesApi from '@api/repository-messages';
 import SearchApi from '@api/search';
 import SyncApi from '@api/sync';
+import UpdateApi from '@api/update';
 import { DesktopBridge } from '@platform/desktop-bridge';
 
 export interface Services {
@@ -22,6 +23,7 @@ export interface Services {
   readonly sync: SyncApi;
   readonly history: HistoryApi;
   readonly discussion: DiscussionApi;
+  readonly update: UpdateApi;
   readonly desktop: DesktopBridge;
 }
 
@@ -47,6 +49,7 @@ export const ServicesProvider = ({ http, desktop, children }: Props) => {
       sync: new SyncApi(client),
       history: new HistoryApi(client),
       discussion: new DiscussionApi(client),
+      update: new UpdateApi(client),
       desktop: desktop ?? new DesktopBridge(),
     };
   }, [http, desktop]);

@@ -420,7 +420,8 @@ class SessionTest(ServerCase):
         status, state = self.json("GET", "/api/state")
         self.assertEqual(status, 200)
         self.assertEqual(state, {"folder": None, "name": None, "position": None, "theme": "system", "language": "", "split": 0.5,
-                                 "version": VERSION, "spec": SPEC, "desktop": False, "recent": []})
+                                 "version": VERSION, "spec": SPEC, "desktop": False, "updates": False,
+                                 "recent": []})
         self.assertRegex(SPEC, r"^\d+\.\d+$")
         self.assertRegex(VERSION, r"^\d+\.\d+\.\d+$")
         status, body = self.json("GET", "/api/books")

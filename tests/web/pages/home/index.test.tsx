@@ -9,13 +9,17 @@ import { Translator } from '@i18n/translator';
 import HomePage from '@pages/home';
 import { appState } from '../../support/app-state';
 import deferred from '../../support/deferred';
-import { allElements, getElement, queryElement } from '../../support/elements';
+import {
+  allElements, findElement, getElement, queryElement,
+} from '../../support/elements';
 import fakeHttp, { ok, callsBesidesMessages } from '../../support/fake-http';
+import flush from '../../support/flush';
 import renderApp from '../../support/render-app';
 import tipOf from '../../support/tips';
 import {
   MESSAGES, SEEN, message, served,
 } from '../../support/repository-messages';
+import { NEWER, noUpdateState, updateState } from '../../support/update-states';
 import { t, tc } from '../../support/words';
 
 const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
@@ -313,6 +317,25 @@ describe('<HomePage>', () => {
       expect(queryElement('.dialog.settings')).toBeNull();
       await user.click(settings);
       expect(getElement('.dialog.settings')).toBeInTheDocument();
+    });
+
+    it('says nothing of updates while no newer version is known', async () => {
+      const http = fakeHttp({ 'POST /api/update/check': ok(noUpdateState()) });
+      renderApp(<HomePage />, { state: appState({ updates: true }), http });
+      await flush();
+      expect(queryElement('.home-foot__update')).toBeNull();
+    });
+
+    it('shows a newer version, also a skipped one, as a control with its tip that opens the update dialog', async () => {
+      const http = fakeHttp({ 'POST /api/update/check': ok(updateState({ skipped: true })) });
+      const { user } = renderApp(<HomePage />, { state: appState({ updates: true }), http });
+      const update = await findElement('.home-foot__update');
+
+      expect(update.textContent).toBe(t('updateNewer', { version: NEWER }));
+      expect(tipOf(update)).toBe(t('updateOpenTitle'));
+      expect(queryElement('.dialog.update')).toBeNull();
+      await user.click(update);
+      expect(getElement('.dialog.update')).toBeInTheDocument();
     });
 
     it('speaks the language of the settings', () => {

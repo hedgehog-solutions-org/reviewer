@@ -4,6 +4,7 @@ that keep these promises with files on disk; tests may give their own.
 A book is addressed through these ports by its folder, a Path that the use cases pass
 back and never open themselves.
 """
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol
@@ -171,3 +172,46 @@ class Tokens(Protocol):
     def delete(self, address: str) -> bool:
         """Forget it. False when that could not be made lasting: it is forgotten while the
         app runs, but may be there again after a restart."""
+
+
+class ReleaseSource(Protocol):
+    """Where the app learns of its latest release (GitHub's API)."""
+
+    def latest(self) -> object:
+        """The latest release as parsed JSON, unchecked; None when it could not be asked, or did
+        not answer with JSON. Never raises: no network or a refusal is no answer."""
+
+
+class Downloader(Protocol):
+    def download(self, url: str, size: int, target: Path, progress: Callable[[int], None],
+                 cancelled: Callable[[], bool]) -> tuple[int, str]:
+        """The file at `url` written to `target`, at most `size` bytes of it: how many bytes it
+        had and their SHA-256 (hex). `progress` is told the bytes received as they come;
+        Cancelled (application/updating.py) when `cancelled()` says so; OSError when it could
+        not be fetched or written."""
+
+
+class Installer(Protocol):
+    """The running app, replacing itself by a newer copy of it."""
+
+    def obstacle(self) -> str | None:
+        """Why this copy cannot replace itself (an obstacle of application/updating.py), or None."""
+
+    def download_path(self, name: str) -> Path:
+        """Where the downloaded file `name` is to be put: beside the app, on its volume."""
+
+    def stage(self, archive: Path) -> None:
+        """The new app taken out of `archive` and put beside the running one, ready to take
+        its place. InstallFailed (application/updating.py) or OSError when it cannot be."""
+
+    def discard(self) -> None:
+        """What a download or a stage left beside the app, taken away."""
+
+    def launch(self) -> None:
+        """Start the helper that, once this process has ended, puts the staged app in the
+        running one's place (keeping the old one until then, and putting it back if that
+        fails) and starts it. Called as the app exits."""
+
+    def clean_leftovers(self) -> bool:
+        """Take away what an earlier update left beside the app. True when it left a staged
+        copy, which means it was not put in place."""

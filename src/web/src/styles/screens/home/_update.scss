@@ -1,0 +1,86 @@
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+.update {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: $settings-width;
+    max-height: calc(100vh - 40px);
+  }
+
+  &__versions {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: $text-md;
+  }
+
+  &__notes {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0 -22px 14px;
+    padding: 0 22px;
+    overflow-y: auto;
+    border-top: 1px solid var(--card-line);
+    border-bottom: 1px solid var(--card-line);
+  }
+
+  &__wait {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 14px;
+    font-size: $text-md;
+  }
+
+  &__progress {
+    flex: 1;
+  }
+
+  &__wait-words {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  &__said {
+    margin: 0 0 14px;
+    font-size: $text-md;
+  }
+}
+
+.release-notes {
+  padding: 4px 0 8px;
+  font: #{$text-md}/#{$line-height} $font-text;
+
+  &__heading {
+    margin: 12px 0 4px;
+    font: $weight-semibold #{$text-md} $font-ui;
+  }
+
+  &__paragraph {
+    margin: 6px 0;
+  }
+
+  &__list {
+    margin: 4px 0;
+    padding-left: 20px;
+  }
+
+  &__item + &__item {
+    margin-top: 4px;
+  }
+
+  &__code {
+    padding: 0 3px;
+    border-radius: $radius-xs;
+    background: var(--control-hover);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: .92em;
+  }
+
+  &__link {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}

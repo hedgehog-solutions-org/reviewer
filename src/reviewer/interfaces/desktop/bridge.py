@@ -1,5 +1,6 @@
 """What the page can ask of the app window, as window.pywebview.api, and what the window
-tells the page: a folder dropped on it, the close button."""
+tells the page: a folder dropped on it, the close button. Restarting into a new version is
+the window's too: it closes as the close button closes it."""
 import json
 import threading
 import webbrowser
@@ -16,7 +17,8 @@ ANSWER_TIMEOUT = 3.0  # seconds the page has to say it heard the close button
 
 
 class Bridge:
-    def __init__(self):
+    def __init__(self, updating=None):
+        self._updating = updating  # application/updating.py's Updating, or None
         self._window = None
         self._may_close = False
         self._asked = False
@@ -65,6 +67,14 @@ class Bridge:
             window.move(x, y)
         except Exception:  # sizing is a nicety: never let it break opening a folder
             pass
+
+    def restart(self):
+        """The new version is ready and the person wants it: close the window the way the close
+        button does (the page saves what it has first), and the app replaces itself as it ends
+        (app.py). Nothing happens when no update is ready."""
+        if self._updating is None or not self._updating.restart():
+            return
+        self._on_closing()
 
     def close_now(self):
         """The page has saved what there was to save: close the window."""

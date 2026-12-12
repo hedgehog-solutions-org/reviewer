@@ -1,6 +1,6 @@
 """Reviewer in a browser, for development; the app itself is started by app.py.
 
-    python3 server.py [folder] [--port 8765] [--no-open] [--settings FILE]
+    python3 server.py [folder] [--port 8765] [--no-open] [--settings FILE] [--no-update-check]
 
 `folder` is a folder of scans with a transcript (t.json) in it, or a folder that holds
 such folders anywhere beneath it; without it the page starts on its home screen. Serves
@@ -9,7 +9,9 @@ ticks to .done.json. Listens on localhost only.
 
 The page is the Vite build in build/web (`npm run build`). `--settings FILE` keeps the
 preferences (and the repositories' tokens, beside them) in FILE instead of the user's own; the
-end-to-end tests run the server with it.
+end-to-end tests run the server with it. The page asks GitHub once for a newer release of the
+app, and offers its page (from source, nothing is installed); `--no-update-check` tells it of
+none and asks nothing, for the Playwright tests, which must reach nothing outside.
 """
 import argparse
 import sys
@@ -22,6 +24,7 @@ from reviewer.composition import (
     build_messages,
     build_session,
     build_syncing,
+    build_updating,
     load_settings,
 )
 from reviewer.domain.errors import Invalid
@@ -38,11 +41,13 @@ def build_server(argv=None):
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-open", action="store_true", help="do not open the browser")
     parser.add_argument("--settings", type=Path, help="keep the preferences in this file, not the user's own")
+    parser.add_argument("--no-update-check", action="store_true", help="do not ask GitHub for a newer release")
     args = parser.parse_args(argv)
 
     settings = load_settings(args.settings)
     accounts = build_accounts(settings, args.settings)
-    session = build_session(settings, accounts=accounts)
+    updating = None if args.no_update_check else build_updating(settings)
+    session = build_session(settings, accounts=accounts, updates=updating is not None)
     if args.folder is not None:
         try:
             session.open(str(args.folder))
@@ -52,7 +57,7 @@ def build_server(argv=None):
     syncing = build_syncing(session, accounts)
     server = make_server(session, args.port, accounts=accounts, syncing=syncing,
                          downloads=build_downloads(session, accounts, syncing.lock),
-                         messages=build_messages(accounts, settings))
+                         messages=build_messages(accounts, settings), updating=updating)
     return server, not args.no_open
 
 
