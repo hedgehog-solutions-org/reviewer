@@ -321,8 +321,9 @@ class UpdateApiTest(UpdatingCase):
         self.installer = FakeInstaller(self.tmp)
         self.source = FakeSource(release_with())
         updating = build_updating(self.settings, self.source, self.downloader, self.installer)
-        # The release's Linux file is the one this system takes, whatever runs the test.
-        updating._system, updating._machine = LINUX, "x86_64"
+        # The release's Linux file is the one this system takes, whatever runs the test, and the
+        # release is newer than the app, whatever version the app has by now.
+        updating._system, updating._machine, updating._running = LINUX, "x86_64", RUNNING
         self.serve(build_session(self.settings, updates=True), updating)
 
     def serve(self, session: Session, updating: Updating | None):

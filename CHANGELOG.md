@@ -3,6 +3,25 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version
 is the one in `src/reviewer/version.py`.
 
+## [1.2.0] - 2026-12-12
+
+### Added
+
+- **Updates.** The app learns of a new version when it starts, shows what is new in it, and
+  on **Update** downloads it, puts it in place and starts again. **Later** and **Skip this
+  version** leave the app as it is. Where the app cannot replace itself, it opens the
+  download page.
+- **Commits.** **Push** asks what the push is, in a few words. The book's log lists what was
+  done a push or a decision at a time, newest first, and a click shows the changes in it.
+- **A repository's rules.** A **Rules** link beside each repository opens its rules, and
+  every sign-in asks you to accept them.
+- **Messages from a repository.** The bell shows what a repository's admin wrote to everyone
+  who uses it; a dot marks what you have not seen, and an important message opens by itself.
+- A **GitHub** button on the home screen opens the app's page.
+
+The commits, the rules and the messages need a repository of the Genealogical Repository
+Protocol 1.1; with an older one the app works as before.
+
 ## [1.1.0] - 2026-12-12
 
 ### Added
