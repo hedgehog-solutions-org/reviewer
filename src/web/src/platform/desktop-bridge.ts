@@ -8,6 +8,7 @@ export interface WindowApi {
   set_mode(mode: WindowMode): Promise<void>;
   close_pending(): Promise<void>;
   close_now(): Promise<void>;
+  open_url(url: string): Promise<void>;
 }
 
 declare global {
@@ -37,6 +38,16 @@ export class DesktopBridge {
     if (this.isDesktop) {
       this.api?.set_mode(mode).catch(() => {});
     }
+  }
+
+  openExternal(url: string): void {
+    if (this.isDesktop) {
+      this.api?.open_url(url).catch(() => {});
+
+      return;
+    }
+
+    this.host.open(url, '_blank', 'noopener');
   }
 
   onCloseRequest(mayClose: () => Promise<boolean>): void {

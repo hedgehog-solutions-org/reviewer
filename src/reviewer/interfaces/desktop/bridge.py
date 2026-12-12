@@ -2,6 +2,7 @@
 tells the page: a folder dropped on it, the close button."""
 import json
 import threading
+import webbrowser
 from pathlib import Path
 
 import webview
@@ -32,6 +33,12 @@ class Bridge:
         """The system's folder dialog: the chosen path, or None."""
         chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         return str(chosen[0]) if chosen else None
+
+    def open_url(self, url):
+        """A link of the page, opened in the person's browser: the window itself shows only
+        the app's page. Only a web address is opened, never a file or another program."""
+        if isinstance(url, str) and url.startswith(("https://", "http://")):
+            webbrowser.open(url)
 
     def set_mode(self, mode):
         """The page went to its home screen (a small window) or to reviewing (a large one:

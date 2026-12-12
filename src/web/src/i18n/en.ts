@@ -16,6 +16,7 @@ const en: Dictionary = {
   language: 'Language',
   settings: 'Settings',
   settingsOpenTitle: 'Theme, language and repositories',
+  githubOpenTitle: 'Reviewer on GitHub: the code, the releases, where to report a problem',
   settingsAppearance: 'Appearance',
   settingsInterfaceLanguage: 'Interface language',
   version: 'Version {version} · spec {spec}',

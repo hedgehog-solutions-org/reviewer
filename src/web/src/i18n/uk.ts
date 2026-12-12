@@ -16,6 +16,7 @@ const uk: Dictionary = {
   language: 'Мова',
   settings: 'Налаштування',
   settingsOpenTitle: 'Тема, мова і репозиторії',
+  githubOpenTitle: 'Reviewer на GitHub: код, випуски, де повідомити про проблему',
   settingsAppearance: 'Вигляд',
   settingsInterfaceLanguage: 'Мова інтерфейсу',
   version: 'Версія {version} · специфікація {spec}',

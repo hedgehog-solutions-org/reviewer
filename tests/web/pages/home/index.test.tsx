@@ -3,6 +3,7 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
+import GITHUB_URL from '@domain/github-url';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import HomePage from '@pages/home';
@@ -248,6 +249,18 @@ describe('<HomePage>', () => {
 
       expect(getElement('.home-foot__version').textContent)
         .toBe(t('version', { version: VERSION, spec: SPEC }));
+    });
+
+    it('has the GitHub button, named by its tip, which opens the app\'s page on GitHub in the browser', async () => {
+      const openUrl = vi.fn(async () => {});
+      const desktop = { open_url: openUrl };
+      const { user } = renderApp(<HomePage />, { state: appState(), desktop });
+      const github = getElement('.home-foot__github');
+
+      expect(tipOf(github)).toBe(t('githubOpenTitle'));
+      expect(github).toHaveAccessibleName(t('githubOpenTitle'));
+      await user.click(github);
+      expect(openUrl).toHaveBeenCalledWith(GITHUB_URL);
     });
 
     it('has the settings button with its tip, which opens the settings', async () => {

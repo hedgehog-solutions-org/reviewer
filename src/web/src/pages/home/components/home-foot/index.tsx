@@ -1,13 +1,15 @@
 import { useState } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import Gear from '@components/icons/gear';
+import GitHub from '@components/icons/github';
+import GITHUB_URL from '@domain/github-url';
 import { useTranslator } from '@i18n/provider';
-import { tip } from '@components/tooltip/tip';
+import { labelTip, tip } from '@components/tooltip/tip';
 import SettingsDialog from '../settings-dialog';
 
 const HomeFoot = () => {
   const i18n = useTranslator();
-  const { state } = useApp();
+  const { state, openExternal } = useApp();
   const [settingsShown, setSettingsShown] = useState(false);
 
   return (
@@ -17,6 +19,15 @@ const HomeFoot = () => {
       </span>
 
       <span className="home-foot__gap" />
+
+      <button
+        className="home-foot__github"
+        type="button"
+        {...labelTip(i18n.t('githubOpenTitle'))}
+        onClick={() => openExternal(GITHUB_URL)}
+      >
+        <GitHub className="home-foot__icon" />
+      </button>
 
       <button
         className="home-foot__settings"

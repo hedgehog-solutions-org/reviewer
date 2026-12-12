@@ -18,6 +18,7 @@
     flex: 1;
   }
 
+  &__github,
   &__settings {
     @include no-select;
     display: inline-flex;

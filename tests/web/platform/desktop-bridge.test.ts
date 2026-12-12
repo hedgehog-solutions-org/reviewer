@@ -6,6 +6,7 @@ import { DesktopBridge, WindowMode, type WindowApi } from '@platform/desktop-bri
 
 const FOLDER = '/books';
 const DROPPED = '/dropped';
+const LINK = 'https://example.org/page';
 
 const windowWith = (api?: Partial<WindowApi>): Window => (
   (api ? { pywebview: { api } } : {}) as unknown as Window
@@ -73,6 +74,18 @@ describe('DesktopBridge', () => {
     new DesktopBridge(host).onCloseRequest(async () => false);
     await host.reviewerRequestClose?.();
     expect(closeNow).not.toHaveBeenCalled();
+  });
+
+  it('inside the desktop window a link is opened by the app, in the browser', () => {
+    const openUrl = vi.fn(async () => {});
+    new DesktopBridge(windowWith({ open_url: openUrl })).openExternal(LINK);
+    expect(openUrl).toHaveBeenCalledWith(LINK);
+  });
+
+  it('outside the desktop window a link is opened in a new tab that cannot reach the page', () => {
+    const open = vi.fn();
+    new DesktopBridge({ open } as unknown as Window).openExternal(LINK);
+    expect(open).toHaveBeenCalledWith(LINK, '_blank', 'noopener');
   });
 
   it('a dropped folder is handed to the page by its path', () => {
