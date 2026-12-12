@@ -9,14 +9,14 @@ import UpdateButtons from './update-buttons';
 
 const UpdateDialog = () => {
   const i18n = useTranslator();
-  const { state, later } = useUpdate();
+  const { state, restarting, later } = useUpdate();
   const release = state?.release;
 
   if (!state || !release) {
     return null;
   }
 
-  const working = UpdateModel.working(state);
+  const working = UpdateModel.working(state, restarting);
   const said = UpdateModel.problem(state, i18n) ?? UpdateModel.obstacle(state, i18n);
 
   return (
@@ -47,13 +47,17 @@ const UpdateDialog = () => {
         </div>
       )}
 
-      {(state.status === UpdateStatus.Installing || state.status === UpdateStatus.Ready) && (
+      {working && state.status !== UpdateStatus.Downloading && (
         <p className="update__wait">
           <Spinner inline />
           <span className="update__wait-words">
             {i18n.t(state.status === UpdateStatus.Ready ? 'updateRestarting' : 'updateInstalling')}
           </span>
         </p>
+      )}
+
+      {!working && state.status === UpdateStatus.Ready && (
+        <p className="update__said">{i18n.t('updateReady')}</p>
       )}
 
       {!working && said && <p className="update__said">{said}</p>}

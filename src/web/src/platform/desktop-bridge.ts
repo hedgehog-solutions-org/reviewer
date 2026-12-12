@@ -9,7 +9,7 @@ export interface WindowApi {
   close_pending(): Promise<void>;
   close_now(): Promise<void>;
   open_url(url: string): Promise<void>;
-  restart(): Promise<void>;
+  restart(): Promise<boolean>;
 }
 
 declare global {
@@ -51,9 +51,15 @@ export class DesktopBridge {
     this.host.open(url, '_blank', 'noopener');
   }
 
-  restart(): void {
-    if (this.isDesktop) {
-      this.api?.restart().catch(() => {});
+  async restart(): Promise<boolean> {
+    if (!this.isDesktop) {
+      return false;
+    }
+
+    try {
+      return await this.api?.restart() === true;
+    } catch {
+      return false;
     }
   }
 

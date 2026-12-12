@@ -12,6 +12,9 @@ export enum UpdateObstacle {
   Translocated = 'translocated',
   ReadOnly = 'read_only',
   NoBuild = 'no_build',
+  NotAlone = 'not_alone',
+  InTheWay = 'in_the_way',
+  OtherCopy = 'other_copy',
 }
 
 export enum UpdateProblem {

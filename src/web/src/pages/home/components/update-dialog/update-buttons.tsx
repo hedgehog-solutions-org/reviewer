@@ -6,7 +6,7 @@ const UpdateButtons = () => {
   const i18n = useTranslator();
 
   const {
-    state, later, skip, install, cancel, openPage,
+    state, restarting, later, skip, install, cancel, restart, openPage,
   } = useUpdate();
 
   if (!state) {
@@ -23,8 +23,22 @@ const UpdateButtons = () => {
     );
   }
 
-  if (state.status === UpdateStatus.Installing || state.status === UpdateStatus.Ready) {
+  if (state.status === UpdateStatus.Installing || restarting) {
     return null;
+  }
+
+  if (state.status === UpdateStatus.Ready) {
+    return (
+      <div className="dialog__buttons update__buttons">
+        <button className="dialog__button update__later" type="button" onClick={later}>
+          {i18n.t('updateLater')}
+        </button>
+
+        <button className="dialog__button dialog__button--primary update__restart" type="button" onClick={restart}>
+          {i18n.t('updateRestart')}
+        </button>
+      </div>
+    );
   }
 
   const failed = state.status === UpdateStatus.Failed;

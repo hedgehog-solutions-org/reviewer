@@ -12,6 +12,7 @@ export interface AppValue extends AppActions {
   readonly error: string;
   readonly drops: number;
   setLeaveCheck(check: LeaveCheck | null): void;
+  confirmLeave(): Promise<boolean>;
   sayNotResponding(): void;
 }
 

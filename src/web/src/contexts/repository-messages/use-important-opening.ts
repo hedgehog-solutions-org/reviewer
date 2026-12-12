@@ -7,7 +7,7 @@ import { hasUnseenImportant } from '@models/repository-messages/message-rows';
 const QUIET_CHECK_MS = 500;
 
 // WHY: never over another dialog, and never while the person types: it waits for a quiet moment.
-const quiet = (): boolean => !dialogStack.anyShown && !isTyping();
+const openWhenQuiet = (open: () => void): boolean => !isTyping() && dialogStack.openIfFree(open);
 
 const useImportantOpening = (
   messages: readonly RepositoryMessage[],
@@ -21,16 +21,13 @@ const useImportantOpening = (
       return undefined;
     }
 
-    if (quiet()) {
-      open();
-
+    if (openWhenQuiet(open)) {
       return undefined;
     }
 
     const timer = window.setInterval(() => {
-      if (quiet()) {
+      if (openWhenQuiet(open)) {
         window.clearInterval(timer);
-        open();
       }
     }, QUIET_CHECK_MS);
 

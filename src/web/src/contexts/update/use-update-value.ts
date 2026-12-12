@@ -1,5 +1,5 @@
 import {
-  useCallback, useEffect, useMemo, useState,
+  useCallback, useEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import { UpdateStatus } from '@domain/update';
 import dialogStack from '@hooks/dialog-stack';
@@ -12,12 +12,13 @@ import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { Update } from './update-context';
+import useRestart from './use-restart';
 
 const POLL_MS = 500;
 const RETRY_MS = 1000;
 
 const useUpdateValue = (): Update => {
-  const { update: api, desktop } = useServices();
+  const { update: api } = useServices();
   const { state: app, page, openExternal } = useApp();
   const [state, setState] = useState<UpdateState | null>(null);
   const [shown, setShown] = useState(false);
@@ -33,6 +34,9 @@ const useUpdateValue = (): Update => {
   const { run: download } = useRequest(() => api.download());
   const { run: stop } = useRequest(() => api.cancel());
   const status = state?.status;
+  const { restarting, restart } = useRestart();
+  // WHY: a cancel the server could not take in time still means: do not restart.
+  const cancelledRef = useRef(false);
 
   const take = useCallback((answer: Answer<UpdateState> | null) => {
     if (answer?.ok) {
@@ -59,14 +63,14 @@ const useUpdateValue = (): Update => {
       return;
     }
 
-    if (page !== Page.Home || dialogStack.anyShown) {
+    const offer = () => {
+      setWaiting(false);
+      setShown(true);
+    };
+
+    if (page !== Page.Home || !dialogStack.openIfFree(offer)) {
       retry.set(RETRY_MS, () => setTries((count) => count + 1));
-
-      return;
     }
-
-    setWaiting(false);
-    setShown(true);
   }, [waiting, page, tries, retry]);
 
   useEffect(() => {
@@ -79,11 +83,17 @@ const useUpdateValue = (): Update => {
     });
   }, [status, polls, poll, get, take]);
 
+  const statusRef = useRef(status);
+
+  // WHY: it restarts by itself only as it becomes ready, in its open dialog on the home screen.
   useEffect(() => {
-    if (status === UpdateStatus.Ready) {
-      desktop.restart();
+    const became = status === UpdateStatus.Ready && statusRef.current !== UpdateStatus.Ready;
+    statusRef.current = status;
+
+    if (became && shown && page === Page.Home && !cancelledRef.current) {
+      restart();
     }
-  }, [status, desktop]);
+  }, [status, shown, page, restart]);
 
   const open = useCallback(() => setShown(true), []);
 
@@ -104,10 +114,12 @@ const useUpdateValue = (): Update => {
   }, [version, skipVersion, take]);
 
   const install = useCallback(() => {
+    cancelledRef.current = false;
     download().then((answer) => (answer?.ok ? take(answer) : get().then(take))).catch(reportBug);
   }, [download, get, take]);
 
   const cancel = useCallback(() => {
+    cancelledRef.current = true;
     stop().then(take).catch(reportBug);
   }, [stop, take]);
 
@@ -123,13 +135,15 @@ const useUpdateValue = (): Update => {
     state,
     newer: UpdateModel.newer(state),
     shown,
+    restarting,
     open,
     later,
     skip,
     install,
     cancel,
+    restart,
     openPage,
-  }), [state, shown, open, later, skip, install, cancel, openPage]);
+  }), [state, shown, restarting, open, later, skip, install, cancel, restart, openPage]);
 };
 
 export default useUpdateValue;

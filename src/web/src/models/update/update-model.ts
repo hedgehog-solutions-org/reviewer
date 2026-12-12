@@ -7,6 +7,9 @@ const OBSTACLE_WORDS: Readonly<Record<UpdateObstacle, string>> = {
   [UpdateObstacle.Translocated]: 'updateTranslocated',
   [UpdateObstacle.ReadOnly]: 'updateReadOnly',
   [UpdateObstacle.NoBuild]: 'updateNoBuild',
+  [UpdateObstacle.NotAlone]: 'updateNotAlone',
+  [UpdateObstacle.InTheWay]: 'updateInTheWay',
+  [UpdateObstacle.OtherCopy]: 'updateOtherCopy',
 };
 
 const PROBLEM_WORDS: Readonly<Record<UpdateProblem, string>> = {
@@ -26,8 +29,10 @@ const UpdateModel = {
 
   newer: (state: UpdateState | null): boolean => state?.release != null,
 
-  working: (state: UpdateState | null): boolean => state?.status === UpdateStatus.Downloading
-    || state?.status === UpdateStatus.Installing || state?.status === UpdateStatus.Ready,
+  working: (state: UpdateState | null, restarting: boolean): boolean => (
+    state?.status === UpdateStatus.Downloading || state?.status === UpdateStatus.Installing
+    || (state?.status === UpdateStatus.Ready && restarting)
+  ),
 
   obstacle: (state: UpdateState, i18n: Translator): string | null => (
     state.obstacle ? i18n.t(OBSTACLE_WORDS[state.obstacle]) : null

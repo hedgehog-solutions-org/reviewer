@@ -5,6 +5,7 @@ import {
 import type { RawAnswer } from '@api/answer';
 import { UpdateObstacle, UpdateProblem, UpdateStatus } from '@domain/update';
 import HomePage from '@pages/home';
+import type { WindowApi } from '@platform/desktop-bridge';
 import type { UpdateState } from '@typings/update';
 import { appState } from '../../../../support/app-state';
 import {
@@ -25,13 +26,19 @@ const LINKED_RELEASE = { version: NEWER, notes: NOTES_WITH_LINK, page: RELEASE_P
 
 type Routes = Record<string, RawAnswer>;
 
+const BECOMING_READY: Routes = {
+  'POST /api/update/download': ok(updateState({ status: UpdateStatus.Installing })),
+  'GET /api/update': ok(updateState({ status: UpdateStatus.Ready })),
+};
+
 const offering = async (
   state: UpdateState,
   routes: Routes = {},
-  openUrl = vi.fn(async () => {}),
+  window: Partial<WindowApi> = {},
 ) => {
+  const openUrl = vi.fn(async () => {});
   const http = fakeHttp({ 'POST /api/update/check': ok(state), ...routes });
-  const desktop = { open_url: openUrl };
+  const desktop = { open_url: openUrl, ...window };
   const view = renderApp(<HomePage />, { state: appState({ updates: true }), http, desktop });
   await findElement('.dialog.update');
 
@@ -113,15 +120,23 @@ describe('<UpdateDialog>', () => {
     });
 
     it('says it is getting the new version ready, and then that it restarts', async () => {
-      const { user } = await offering(updateState(), {
-        'POST /api/update/download': ok(updateState({ status: UpdateStatus.Installing })),
-        'GET /api/update': ok(updateState({ status: UpdateStatus.Ready })),
-      });
-
+      const { user } = await offering(updateState(), BECOMING_READY, { restart: async () => true });
       await user.click(button('install')!);
       await waitFor(() => expect(getElement('.update__wait-words').textContent).toBe(t('updateInstalling')));
       await waitFor(() => expect(getElement('.update__wait-words').textContent).toBe(t('updateRestarting')));
       expect(queryElement('.update__buttons')).toBeNull();
+    });
+
+    it('when the app does not close, says the new version is ready, to restart now or later', async () => {
+      const restart = vi.fn(async () => false);
+      const { user } = await offering(updateState(), BECOMING_READY, { restart });
+      await user.click(button('install')!);
+      await waitFor(() => expect(getElement('.update__said').textContent).toBe(t('updateReady')));
+      expect(button('restart')?.textContent).toBe(t('updateRestart'));
+      await user.click(button('restart')!);
+      expect(restart).toHaveBeenCalledTimes(2);
+      await user.click(button('later')!);
+      expect(queryElement('.dialog.update')).toBeNull();
     });
 
     it('a failure says what happened and offers the release page instead', async () => {

@@ -19,6 +19,7 @@ import {
 } from '../../support/update-states';
 
 const OTHER_DIALOG = 'Another dialog';
+const OFFER_DIALOG = 'The offer';
 
 const Probe = () => {
   const update = useUpdate();
@@ -34,14 +35,19 @@ const Probe = () => {
       <p className="probe__status">{update.state?.status ?? ''}</p>
       <p className="probe__shown">{update.shown ? 'yes' : 'no'}</p>
       <p className="probe__newer">{update.newer ? 'yes' : 'no'}</p>
+      <p className="probe__restarting">{update.restarting ? 'yes' : 'no'}</p>
       {act('open', update.open)}
       {act('later', update.later)}
       {act('skip', update.skip)}
       {act('install', update.install)}
       {act('cancel', update.cancel)}
       {act('page', update.openPage)}
+      {act('restart', update.restart)}
+      {act('stay', () => app.setLeaveCheck(async () => false))}
+      {act('agree', () => app.setLeaveCheck(null))}
       {act('back', app.backToFolders)}
       {act('dialog', () => setDialog(true))}
+      {update.shown && <Dialog title={OFFER_DIALOG} onCancel={update.later} />}
       {dialog && (
         <Dialog title={OTHER_DIALOG} onCancel={() => setDialog(false)}>
           <button type="button" className="probe__close-dialog" onClick={() => setDialog(false)}>x</button>
@@ -158,7 +164,7 @@ describe('<UpdateProvider>', () => {
   });
 
   it('updating follows the download until the new version is ready, then restarts the app', async () => {
-    const restart = vi.fn(async () => {});
+    const restart = vi.fn(async () => true);
 
     const http = fakeHttp({
       'POST /api/update/check': ok(updateState()),
@@ -179,6 +185,75 @@ describe('<UpdateProvider>', () => {
     // WHY: the state is asked for every half second until the new version is ready.
     await waitFor(() => expect(reading('status')).toBe(UpdateStatus.Ready), { timeout: 5000 });
     await waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+    await reads('restarting', 'yes');
+  });
+
+  describe('restarting into the new version', () => {
+    const readyOptions = (restart: () => Promise<boolean>) => ({
+      http: fakeHttp({
+        'POST /api/update/check': ok(updateState()),
+        'POST /api/update/download': ok(updateState({ status: UpdateStatus.Installing })),
+        'GET /api/update': ok(updateState({ status: UpdateStatus.Ready })),
+      }),
+      state: homeState(),
+      desktop: { restart },
+    });
+
+    it('a page that does not agree to leave keeps the window, and the restart is left to press', async () => {
+      const restart = vi.fn(async () => true);
+      const { user } = renderApp(<Probe />, readyOptions(restart));
+      await reads('shown', 'yes');
+      await user.click(getElement('.probe__stay'));
+      await user.click(getElement('.probe__install'));
+      await readsInTime('status', UpdateStatus.Ready);
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
+      expect(reading('restarting')).toBe('no');
+      await user.click(getElement('.probe__agree'));
+      await user.click(getElement('.probe__restart'));
+      await waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+    });
+
+    it('an app that does not close leaves the restart to press', async () => {
+      const restart = vi.fn(async () => false);
+      const { user } = renderApp(<Probe />, readyOptions(restart));
+      await reads('shown', 'yes');
+      await user.click(getElement('.probe__install'));
+      await waitFor(() => expect(restart).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      await reads('restarting', 'no');
+    });
+
+    it('nothing restarts by itself once the dialog is closed', async () => {
+      const restart = vi.fn(async () => true);
+      const { user } = renderApp(<Probe />, readyOptions(restart));
+      await reads('shown', 'yes');
+      await user.click(getElement('.probe__install'));
+      await user.click(getElement('.probe__later'));
+      await readsInTime('status', UpdateStatus.Ready);
+      await user.click(getElement('.probe__open'));
+      await flush();
+      expect(restart).not.toHaveBeenCalled();
+    });
+
+    it('a cancel pressed as the download ended is kept: no restart follows', async () => {
+      const restart = vi.fn(async () => true);
+      const stopped = deferred<RawAnswer>();
+
+      const http = fakeHttp({
+        'POST /api/update/check': ok(updateState({ status: UpdateStatus.Downloading })),
+        'GET /api/update': ok(updateState({ status: UpdateStatus.Ready })),
+        'POST /api/update/cancel': () => stopped.promise,
+      });
+
+      const { user } = renderApp(<Probe />, { http, state: homeState(), desktop: { restart } });
+      await reads('status', UpdateStatus.Downloading);
+      await user.click(getElement('.probe__open'));
+      await user.click(getElement('.probe__cancel'));
+      await readsInTime('status', UpdateStatus.Ready);
+      stopped.resolve(ok(updateState()));
+      await reads('status', UpdateStatus.Available);
+      expect(restart).not.toHaveBeenCalled();
+    });
   });
 
   it('a download that is cancelled is asked to stop', async () => {

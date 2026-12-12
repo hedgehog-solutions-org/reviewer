@@ -88,14 +88,23 @@ describe('DesktopBridge', () => {
     expect(open).toHaveBeenCalledWith(LINK, '_blank', 'noopener');
   });
 
-  it('inside the desktop window a restart is asked of the app', () => {
-    const restart = vi.fn(async () => {});
-    new DesktopBridge(windowWith({ restart })).restart();
+  it('inside the desktop window a restart is asked of the app, which says whether it closes', async () => {
+    const restart = vi.fn(async () => true);
+    expect(await new DesktopBridge(windowWith({ restart })).restart()).toBe(true);
     expect(restart).toHaveBeenCalledTimes(1);
+    const staying = windowWith({ restart: async () => false });
+    expect(await new DesktopBridge(staying).restart()).toBe(false);
   });
 
-  it('outside the desktop window there is no restart to ask for', () => {
-    expect(() => new DesktopBridge(windowWith()).restart()).not.toThrow();
+  it('a restart the app cannot be asked for, or outside the desktop window, does not happen', async () => {
+    const failing = windowWith({
+      restart: async () => {
+        throw new Error('gone');
+      },
+    });
+
+    expect(await new DesktopBridge(failing).restart()).toBe(false);
+    expect(await new DesktopBridge(windowWith()).restart()).toBe(false);
   });
 
   it('a dropped folder is handed to the page by its path', () => {

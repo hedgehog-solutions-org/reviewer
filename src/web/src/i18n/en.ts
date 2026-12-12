@@ -543,6 +543,11 @@ const en: Dictionary = {
   updateMismatch: 'The file downloaded is not the one the release describes, so nothing was installed: download it from the release page.',
   updateInstallFailed: 'The new version could not be got ready here: download it from the release page.',
   updateNotReplaced: 'The last update could not be put in place: download the new version from the release page.',
+  updateReady: 'The new version is ready. Reviewer restarts to put it in place.',
+  updateRestart: 'Restart now',
+  updateNotAlone: 'The app’s folder holds more than the app, and updating replaces the whole folder: download the new version from the release page.',
+  updateInTheWay: 'Beside the app is a hidden copy left by an earlier update (.Reviewer….old or .update) that could not be removed: delete it, then update again, or download the new version from the release page.',
+  updateOtherCopy: 'Another copy of Reviewer is open from the same place: close it and update again, or download the new version from the release page.',
 };
 
 export default en;

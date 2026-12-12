@@ -3,6 +3,7 @@ import {
   useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import type { AppState, SettingsChange } from '@typings/app';
+import dialogStack from '@hooks/dialog-stack';
 import translatorFor from '@i18n/translator-for';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
@@ -109,7 +110,8 @@ export const AppProvider = ({ state: given, children }: Props) => {
     desktop.onFolderDropped((path) => {
       setDrops((count) => count + 1);
 
-      if (page === Page.Home && path) {
+      // WHY: a dialog holds the page: what is dropped while one is shown opens nothing under it.
+      if (page === Page.Home && path && !dialogStack.anyShown) {
         openFolder(path).catch(reportBug);
       }
     });
@@ -119,6 +121,8 @@ export const AppProvider = ({ state: given, children }: Props) => {
     desktop.onCloseRequest(() => mayLeave(leaveCheckRef.current));
   }, [desktop]);
 
+  const confirmLeave = useCallback(() => mayLeave(leaveCheckRef.current), []);
+
   const value = useMemo(() => state && page && {
     state,
     page,
@@ -126,9 +130,10 @@ export const AppProvider = ({ state: given, children }: Props) => {
     error,
     drops,
     setLeaveCheck,
+    confirmLeave,
     sayNotResponding,
     ...actions,
-  }, [state, page, busy, error, drops, setLeaveCheck, sayNotResponding, actions]);
+  }, [state, page, busy, error, drops, setLeaveCheck, confirmLeave, sayNotResponding, actions]);
 
   if (!value) {
     return null;

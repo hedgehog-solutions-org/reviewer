@@ -43,12 +43,13 @@ describe('UpdateModel', () => {
     expect(UpdateModel.problem(failed, english)).toBe(t('updateMismatch'));
   });
 
-  it('is at work from the download until the restart', () => {
+  it('is at work from the download until the new version is ready, and while it restarts', () => {
     const working = [UpdateStatus.Downloading, UpdateStatus.Installing, UpdateStatus.Ready]
-      .map((status) => UpdateModel.working(updateState({ status })));
+      .map((status) => UpdateModel.working(updateState({ status }), false));
 
-    expect(working).toEqual([true, true, true]);
-    expect(UpdateModel.working(updateState())).toBe(false);
+    expect(working).toEqual([true, true, false]);
+    expect(UpdateModel.working(updateState({ status: UpdateStatus.Ready }), true)).toBe(true);
+    expect(UpdateModel.working(updateState(), false)).toBe(false);
   });
 
   it('says the download in megabytes', () => {

@@ -25,7 +25,7 @@ const fakeWindow = (desktop: Partial<WindowApi> | undefined): Window => {
     close_pending: async () => {},
     close_now: async () => {},
     open_url: async () => {},
-    restart: async () => {},
+    restart: async () => false,
     ...desktop,
   };
 

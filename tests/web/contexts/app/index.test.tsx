@@ -5,6 +5,7 @@ import {
 import type { RawAnswer } from '@api/answer';
 import Theme from '@domain/app';
 import { Page, useApp } from '@contexts/app';
+import dialogStack from '@hooks/dialog-stack';
 import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import { getElement } from '../../support/elements';
@@ -154,6 +155,21 @@ describe('<AppProvider>', () => {
     expect(callsBesidesMessages(http)).toEqual([
       { method: 'POST', path: '/api/open', body: { path: '/books/1946' } },
     ]);
+  });
+
+  it('a folder dropped on the window while a dialog is shown opens nothing under it', async () => {
+    const http = fakeHttp({ 'POST /api/open': ok(reviewingAppState()) });
+    const { host } = renderApp(<Probe />, { http, state: appState(), desktop: {} });
+
+    const leave = dialogStack.join({
+      root: () => null, cancel: () => {}, forceCancel: () => {}, cycle: () => {},
+    });
+
+    host.reviewerDropped?.('/books/1946');
+    await flush();
+    leave();
+    expect(callsBesidesMessages(http)).toEqual([]);
+    expect(reading('page')).toBe(Page.Home);
   });
 
   it('a bug while opening a dropped folder is reported, not swallowed', async () => {
