@@ -76,6 +76,7 @@ describe('<UpdateProvider>', () => {
     renderApp(<Probe />, { http, state: homeState() });
     await reads('status', UpdateStatus.Available);
     await flush();
+
     expect(callsBesidesMessages(http))
       .toEqual([{ method: 'POST', path: '/api/update/check', body: undefined }]);
   });
