@@ -4,6 +4,8 @@ import {
 } from 'preact/hooks';
 import useAsk from '@hooks/use-ask';
 import type { RepositoryRef } from '@typings/repository';
+import { useRepositoryMessagesSeams } from '../repository-messages';
+import reportBug from '../services/report-bug';
 
 export { SignInFormContext } from './sign-in-form';
 export { default as useSignInQuestion } from './use-sign-in-question';
@@ -27,6 +29,7 @@ export const SignInProvider = ({ children }: { children: ComponentChildren }) =>
   // WHY: `shown` lags a render behind, and asking twice in that time would make useAsk throw.
   const openRef = useRef(false);
   const { ask: openQuestion, answer } = asking;
+  const { refresh: refreshMessages } = useRepositoryMessagesSeams();
 
   const ask = useCallback((about: RepositoryRef): Promise<boolean> => {
     if (openRef.current) {
@@ -39,9 +42,13 @@ export const SignInProvider = ({ children }: { children: ComponentChildren }) =>
     return openQuestion().then((signedIn) => {
       openRef.current = false;
 
+      if (signedIn) {
+        refreshMessages().catch(reportBug);
+      }
+
       return signedIn;
     });
-  }, [openQuestion]);
+  }, [openQuestion, refreshMessages]);
 
   const value = useMemo(() => ({ ask }), [ask]);
   const shown = asking.shown && repository;

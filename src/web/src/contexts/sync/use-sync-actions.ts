@@ -8,8 +8,10 @@ import SyncReport from '@models/sync/sync-report';
 import WaitWords from '@models/sync/wait-words';
 import type { Publisher } from '@typings/sync-context';
 import { useNotice } from '../notice';
+import { useRepositoryMessagesSeams } from '../repository-messages';
 import { useReview } from '../review';
 import { useServices } from '../services';
+import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import { useSignIn } from '../sign-in';
 import { SyncAction } from './sync-context';
@@ -23,6 +25,7 @@ const useSyncActions = ({
   const { openNow, loadList } = useReview();
   const { sync, repositories } = useServices();
   const { ask } = useSignIn();
+  const { refresh: refreshMessages } = useRepositoryMessagesSeams();
   const { show } = useNotice();
   const i18n = useTranslator();
   const report = useMemo(() => new SyncReport(i18n), [i18n]);
@@ -89,6 +92,7 @@ const useSyncActions = ({
       return;
     }
 
+    refreshMessages().catch(reportBug);
     viewAnswered(answer.data);
     await takeFreshBook(bookId);
     const { pulled } = answer.data;
@@ -97,7 +101,7 @@ const useSyncActions = ({
       show(report.pulled(pulled, title), SyncReport.pulledTroubled(pulled));
     }
   }).then(() => undefined), [guarded, viewNow, sendPull, ask, unanswered, still, fail, viewAnswered,
-    takeFreshBook, show, report, title]);
+    takeFreshBook, show, report, title, refreshMessages]);
 
   const push = useCallback((only?: readonly string[]) => guarded(SyncAction.Push, async (
     bookId: string,

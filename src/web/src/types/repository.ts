@@ -19,6 +19,7 @@ export interface AccountRef {
 export interface Repository extends RepositoryRef {
   readonly builtIn: boolean;
   readonly account: Account | null;
+  readonly protocol: string | null;
 }
 
 export interface RepositoryList {
@@ -39,6 +40,7 @@ export interface SignInRequest {
   readonly code: string;
   readonly name?: string | undefined;
   readonly consent?: boolean | undefined;
+  readonly rules?: boolean | undefined;
 }
 
 export interface Archive {

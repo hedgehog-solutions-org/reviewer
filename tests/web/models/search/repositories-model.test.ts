@@ -23,6 +23,7 @@ const BUILT_IN: Repository = {
   name: 'Hedgehog Solutions Repository',
   builtIn: true,
   account: null,
+  protocol: '1.0',
 };
 
 const OTHER: Repository = {
@@ -30,6 +31,7 @@ const OTHER: Repository = {
   name: 'Домоткань transcripts',
   builtIn: false,
   account: { id: 'a1', name: 'Olena', role: 'moderator' },
+  protocol: '1.1',
 };
 
 const list = (...repositories: Repository[]): RepositoryList => ({ repositories });
@@ -42,6 +44,12 @@ const model = (...repositories: Repository[]): RepositoriesModel => {
 };
 
 describe('RepositoriesModel', () => {
+  it('a repository has rules to link to when it speaks 1.1, and not when it speaks 1.0 or is not known yet', () => {
+    const { rows } = model(BUILT_IN, OTHER, { ...OTHER, address: 'https://x.example.org', protocol: null });
+
+    expect(rows.map((row) => row.hasRules)).toEqual([false, true, false]);
+  });
+
   it('every repository is listed with its name, address and who is signed in', () => {
     const { rows } = model(BUILT_IN, OTHER);
 

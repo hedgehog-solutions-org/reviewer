@@ -10,11 +10,13 @@ export enum SignInField {
   Code = 'code',
   Name = 'name',
   Consent = 'consent',
+  Rules = 'rules',
 }
 
 export enum Complaint {
   NameMissing = 'signInNameMissing',
   ConsentMissing = 'signInConsentMissing',
+  RulesMissing = 'signInRulesMissing',
 }
 
 export interface Typed {
@@ -22,11 +24,13 @@ export interface Typed {
   readonly code: string;
   readonly name: string;
   readonly consent: boolean;
+  readonly rules: boolean;
 }
 
 export interface Asks {
   readonly name: boolean;
   readonly consent: boolean;
+  readonly rules: boolean;
 }
 
 export interface Problem {
@@ -42,6 +46,10 @@ export interface FocusRequest {
 export const checkSignIn = (typed: Typed, asks: Asks): Problem | null => {
   if (!typed.code.trim()) {
     return { field: SignInField.Code, complaint: null };
+  }
+
+  if (asks.rules && !typed.rules) {
+    return { field: SignInField.Rules, complaint: Complaint.RulesMissing };
   }
 
   if (asks.name && !typed.name.trim()) {
@@ -61,4 +69,5 @@ export const signInRequest = (address: string, typed: Typed, asks: Asks): SignIn
   code: typed.code.trim(),
   ...(asks.name ? { name: typed.name.trim() } : {}),
   ...(asks.consent ? { consent: true } : {}),
+  ...(asks.rules ? { rules: true } : {}),
 });

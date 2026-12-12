@@ -1,11 +1,12 @@
 """The page's requests about repositories: the list, signing in and out, searching one and
 downloading a book of it.
 
-    GET    /api/repositories                  the list, each with who is signed in
+    GET    /api/repositories                  the list, each with who is signed in and the protocol it
+                                              was last known to speak (null: not asked yet)
     POST   /api/repositories {address}        add one
     DELETE /api/repositories {address}        remove an added one
-    POST   /api/repositories/code {repository, email}
-    POST   /api/repositories/session {repository, email, code, name?, consent?}
+    POST   /api/repositories/code {repository, email}   (the repository's protocol is asked first: the list then has it)
+    POST   /api/repositories/session {repository, email, code, name?, consent?, rules?}
     DELETE /api/repositories/session {repository}   {sessionEnded}: false when the repository
                                                     could not be reached or refused (the session
                                                     is forgotten here either way)
@@ -122,11 +123,12 @@ class RepositoriesApi:
         return self._downloads.search_records(repository, text, cursor or None)
 
     def _sign_in(self, body: dict) -> dict:
-        name, consent = body.get("name"), body.get("consent")
-        if (name is not None and not isinstance(name, str)) or (consent is not None and not isinstance(consent, bool)):
+        name, consent, rules = body.get("name"), body.get("consent"), body.get("rules")
+        if (name is not None and not isinstance(name, str)) or any(
+                value is not None and not isinstance(value, bool) for value in (consent, rules)):
             raise TypeError
         return self._accounts.sign_in(self._text(body, "repository"), self._text(body, "email"),
-                                      self._text(body, "code"), name, consent)
+                                      self._text(body, "code"), name, consent, rules)
 
 
 FAILURES = (SignInNeeded, RepositoryError)

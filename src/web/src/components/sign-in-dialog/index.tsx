@@ -5,6 +5,7 @@ import Dialog, { Box } from '../dialog';
 import Spinner from '../spinner';
 import CodeStep from './code-step';
 import EmailStep from './email-step';
+import { RulesLink } from './rules-block';
 
 const SignInDialog = () => {
   const i18n = useTranslator();
@@ -31,6 +32,7 @@ const SignInDialog = () => {
         <span className="sign-in__name">{form.repository.name}</span>
         {' '}
         {form.showAddress && <span className="sign-in__address">{form.repository.address}</span>}
+        {form.hasRules && <RulesLink />}
       </p>
       <EmailStep />
       {!onEmailStep && <CodeStep />}

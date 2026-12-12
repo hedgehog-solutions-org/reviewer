@@ -2,7 +2,9 @@ import type { ComponentChildren } from 'preact';
 import type { HttpClient } from '@api/http-client';
 import type { AppState } from '@typings/app';
 import { AppProvider, Page, useApp } from '@contexts/app';
+import { RepositoryMessagesProvider } from '@contexts/repository-messages';
 import { SignInProvider } from '@contexts/sign-in';
+import RepositoryMessagesDialog from '@components/repository-messages-dialog';
 import Tooltip from '@components/tooltip';
 import { ServicesProvider } from '@contexts/services';
 import { I18nProvider } from '@i18n/provider';
@@ -31,10 +33,13 @@ export const AppProviders = ({
   <ServicesProvider http={http} desktop={desktop}>
     <AppProvider state={state}>
       <Localized>
-        <SignInProvider>
-          {children}
-          <SignInQuestion />
-        </SignInProvider>
+        <RepositoryMessagesProvider>
+          <SignInProvider>
+            {children}
+            <SignInQuestion />
+            <RepositoryMessagesDialog />
+          </SignInProvider>
+        </RepositoryMessagesProvider>
       </Localized>
     </AppProvider>
   </ServicesProvider>

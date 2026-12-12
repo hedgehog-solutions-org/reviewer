@@ -16,7 +16,14 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from reviewer.composition import build_accounts, build_downloads, build_session, build_syncing, load_settings
+from reviewer.composition import (
+    build_accounts,
+    build_downloads,
+    build_messages,
+    build_session,
+    build_syncing,
+    load_settings,
+)
 from reviewer.domain.errors import Invalid
 from reviewer.interfaces.http.server import make_server
 from reviewer.interfaces.http.static import NOT_BUILT, WEB
@@ -44,7 +51,8 @@ def build_server(argv=None):
         print(f"{len(session.library.folders)} book(s) under {session.library.root}")
     syncing = build_syncing(session, accounts)
     server = make_server(session, args.port, accounts=accounts, syncing=syncing,
-                         downloads=build_downloads(session, accounts, syncing.lock))
+                         downloads=build_downloads(session, accounts, syncing.lock),
+                         messages=build_messages(accounts, settings))
     return server, not args.no_open
 
 

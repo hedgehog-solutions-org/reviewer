@@ -16,6 +16,7 @@ const BUILT_IN: Repository = {
   name: NAME,
   builtIn: true,
   account: null,
+  protocol: null,
 };
 
 describe('RepositoryLabel', () => {

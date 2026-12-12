@@ -213,7 +213,7 @@ class RepositoryCase(unittest.TestCase):
 
 class ReadingTest(RepositoryCase):
     def test_info(self):
-        self.assertEqual(self.repo.info(), {"protocol": "1.0", "spec": "1.0", "name": self.fake.name})
+        self.assertEqual(self.repo.info(), {"protocol": "1.1", "spec": "1.0", "name": self.fake.name})
 
     def test_requests_say_what_they_are(self):
         self.repo.info()
@@ -483,7 +483,35 @@ class ReadingTest(RepositoryCase):
         self.assertEqual(self.fake.requests[-1]["path"].split("?")[1], "q=%D0%94%D1%83%D0%BD%D0%B0%D0%B9&book=a%2Fb&cursor=c%26d")
 
 
+class MessagesTest(RepositoryCase):
+    def test_the_messages_are_read_with_no_session(self):
+        first = self.fake.send_message("Maintenance", "On Saturday.", important=True)
+        self.assertEqual(self.repo.messages()["messages"], [
+            {"id": first, "at": self.repo.messages()["messages"][0]["at"], "by": "Admin", "title": "Maintenance",
+             "text": "On Saturday.", "important": True}])
+        asked = self.fake.requests[-1]
+        self.assertEqual((asked["method"], asked["path"]), ("GET", "/v1/messages"))
+        self.assertNotIn("Authorization", asked["headers"])
+
+    def test_a_repository_of_1_0_does_not_have_them(self):
+        self.fake.protocol = "1.0"
+        self.assertEqual(self.refused(self.repo.messages).code, "not_found")
+
+    def test_an_answer_without_a_list_is_not_a_repository_s(self):
+        self.fake.fail_next(200, {"messages": "none"})
+        self.assertEqual(self.refused(self.repo.messages).code, "not_a_repository")
+
+
 class SigningInTest(RepositoryCase):
+    def test_rules_are_sent_only_when_given(self):
+        self.repo.request_code(EMAIL)
+        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), "Olena", True)
+        self.assertNotIn(b"rules", self.fake.requests[-1]["body"])
+        self.repo.request_code(EMAIL)
+        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), None, None, True)
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
+        self.assertIn(EMAIL, self.fake.rules_confirmed)
+
     def test_a_first_sign_in_asks_for_a_name_then_consent(self):
         self.repo.request_code(EMAIL)
         code = self.fake.code_for(EMAIL)
@@ -898,8 +926,8 @@ class FailingTest(RepositoryCase):
     def test_a_proxy_in_the_environment_is_not_used_for_this_computer(self):
         with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "HTTP_PROXY": "http://127.0.0.1:1",
                                           "https_proxy": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1"}):
-            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.0")
-            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.0")
+            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.1")
+            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.1")
 
     def test_no_proxy_for_any_spelling_of_this_computer(self):
         for address, local in (("http://[::1]", True), ("https://[::1]", True), ("http://[::1]:8080", True),
@@ -939,7 +967,7 @@ class FailingTest(RepositoryCase):
         self.assertEqual((error.code, error.status, error.message), ("internal", 503, "Down."))
         self.fake.fail_next(500)
         self.assertEqual(self.refused(self.repo.info).code, "internal")
-        self.assertEqual(self.repo.info()["protocol"], "1.0")
+        self.assertEqual(self.repo.info()["protocol"], "1.1")
 
     def test_the_token_is_not_in_a_url(self):
         token = self.sign_in()["token"]

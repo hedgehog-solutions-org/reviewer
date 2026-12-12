@@ -6,6 +6,7 @@ from reviewer.application.accounts import Accounts
 from reviewer.application.downloads import Downloads
 from reviewer.application.library import Library
 from reviewer.application.publishing import finish_locally
+from reviewer.application.repository_messages import RepositoryMessages
 from reviewer.application.session import Session
 from reviewer.application.settings import Settings
 from reviewer.application.syncing import Syncing
@@ -66,3 +67,9 @@ def build_downloads(session: Session, accounts: Accounts, lock: threading.Lock) 
     """Searching repositories and downloading their books into folders, which `session` then
     opens. `lock` is the server's (the Syncing's), the one folder switches are made under."""
     return Downloads(accounts, session, FolderLookup(), NewBookFolders(), SyncFiles(), lock)
+
+
+def build_messages(accounts: Accounts, settings: Settings) -> RepositoryMessages:
+    """Reading the messages of the repositories `accounts` knows to everyone who uses them, and
+    keeping in `settings` which the person has seen."""
+    return RepositoryMessages(accounts, settings)

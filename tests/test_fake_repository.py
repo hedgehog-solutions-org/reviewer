@@ -53,6 +53,8 @@ class Client:
                 status, raw, headers = answer.status, answer.read(), answer.headers
         except urllib.error.HTTPError as error:
             status, raw, headers = error.code, error.read(), error.headers
+        if raw and "json" not in (headers.get("Content-Type") or ""):
+            return Answer(status, raw.decode("utf-8"), headers)
         return Answer(status, json.loads(raw) if raw else None, headers)
 
     def get(self, path, token=None):
@@ -841,7 +843,7 @@ class SwitchesTest(FakeCase):
     def test_the_switches_kept(self):
         self.fake.fail_next(503)
         self.assertEqual(self.http.get("/v1").status, 503)
-        self.assertEqual(self.http.get("/v1").body["protocol"], "1.0")
+        self.assertEqual(self.http.get("/v1").body["protocol"], "1.1")
         self.fake.expire(self.olena)
         self.assertEqual(self.http.get("/v1/account", self.olena).status, 401)
         self.assertEqual(self.fake.document_bytes(self.book).decode()[-2:], "}\n")
@@ -858,13 +860,63 @@ class SwitchesTest(FakeCase):
     def test_it_is_a_context_manager_and_its_address_is_local(self):
         with FakeRepository() as fake:
             self.assertRegex(fake.address, r"^http://127\.0\.0\.1:\d+$")
-            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.0")
+            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.1")
         with self.assertRaises(Exception):
             urllib.request.urlopen(fake.address + "/v1", timeout=1)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RulesAndMessagesTest(FakeCase):
+    def test_the_rules_are_a_page_for_people(self):
+        answer = self.http.get("/v1/rules")
+        self.assertEqual((answer.status, answer.headers["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertEqual(answer.body, self.fake.rules_page)
+
+    def test_the_messages_come_newest_first_and_a_message_taken_back_is_gone(self):
+        self.assertEqual(self.http.get("/v1/messages").body, {"messages": []})
+        first = self.fake.send_message("Maintenance", "On Saturday.\nReading works.", important=True)
+        second = self.fake.send_message("News", "A new release.")
+        messages = self.http.get("/v1/messages").body["messages"]
+        self.assertEqual([m["id"] for m in messages], [second, first])
+        self.assertEqual(messages[1], {"id": first, "at": messages[1]["at"], "by": "Admin", "title": "Maintenance",
+                                       "text": "On Saturday.\nReading works.", "important": True})
+        self.assertNotIn("important", messages[0])
+        self.assertRegex(messages[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+        self.fake.take_back_message(first)
+        self.assertEqual([m["id"] for m in self.http.get("/v1/messages").body["messages"]], [second])
+
+    def test_only_the_twenty_newest_are_served(self):
+        ids = [self.fake.send_message(f"Message {n}", "Text") for n in range(25)]
+        self.assertEqual([m["id"] for m in self.http.get("/v1/messages").body["messages"]], ids[:4:-1])
+
+    def test_a_repository_of_1_0_has_neither(self):
+        self.fake.protocol = "1.0"
+        self.assertEqual(self.http.get("/v1").body["protocol"], "1.0")
+        for path in ("/v1/rules", "/v1/messages"):
+            answer = self.http.get(path)
+            self.assertEqual((answer.status, answer.code), (404, "not_found"), path)
+
+    def test_a_sign_in_notes_when_the_rules_were_confirmed(self):
+        self.assertIn(OLENA, self.fake.rules_confirmed)  # a first sign-in's consent stands for it
+        del self.fake.rules_confirmed[OLENA]
+        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
+        self.http.call("POST", "/v1/auth/session", {"email": OLENA, "code": self.fake.code_for(OLENA)})
+        self.assertNotIn(OLENA, self.fake.rules_confirmed)  # none is refused for lacking it
+        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
+        answer = self.http.call("POST", "/v1/auth/session",
+                                {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
+        self.assertEqual(answer.status, 200)
+        self.assertRegex(self.fake.rules_confirmed[OLENA], r"^\d{4}-")
+
+    def test_a_repository_of_1_0_notes_nothing_of_the_rules(self):
+        self.fake.protocol = "1.0"
+        self.fake.rules_confirmed.clear()
+        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
+        self.http.call("POST", "/v1/auth/session", {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
+        self.assertEqual(self.fake.rules_confirmed, {})
 
 
 class PlacementTest(FakeCase):

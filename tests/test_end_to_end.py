@@ -267,7 +267,7 @@ class EndToEndTest(unittest.TestCase):
             self.assertEqual(self.repo("POST", "/v1/auth/code", {"email": ADMIN})[0], 204)
             code = self.log.code(ADMIN, mark)
             status, answer = self.repo("POST", "/v1/auth/session", {"email": ADMIN, "code": code, "name": "Admin",
-                                                                     "consent": True})
+                                                                     "consent": True, "rules": True})
             self.assertEqual(status, 200, answer)
             self.assertEqual(answer["account"]["role"], "admin")
             EndToEndTest.admin_token = answer["token"]
@@ -346,7 +346,7 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual(app.json("POST", "/api/repositories/code", {"repository": self.url, "email": email}),
                          (200, {}))
         code = self.log.code(email, mark)
-        body = {"repository": self.url, "email": email, "code": code}
+        body = {"repository": self.url, "email": email, "code": code, "rules": True}  # the box ticked, as the page sends it
         status, answer = app.json("POST", "/api/repositories/session", body)
         self.assertEqual((status, answer.get("need")), (422, "name"), answer)
         status, answer = app.json("POST", "/api/repositories/session", body | {"name": name})
@@ -366,6 +366,7 @@ class EndToEndTest(unittest.TestCase):
         for app, name in ((self.olena, "Олена"), (self.bohdan, "Богдан")):
             [entry] = [r for r in app.ok("GET", "/api/repositories")["repositories"] if r["address"] == self.url]
             self.assertEqual(entry["account"]["name"], name)
+            self.assertRegex(entry["protocol"], r"^1\.\d+$")
             tokens = app.settings_path.with_name("tokens.json")
             self.assertEqual(stat.S_IMODE(tokens.stat().st_mode), 0o600)
             token = app.accounts.token(self.url)

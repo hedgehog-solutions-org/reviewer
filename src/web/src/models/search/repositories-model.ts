@@ -1,4 +1,5 @@
 import Enums from '@domain/enums';
+import speaksRules from '@domain/protocol';
 import AccountRole from '@domain/repository';
 import type { Account, Repository, RepositoryList } from '@typings/repository';
 import type { Translator } from '@i18n/translator';
@@ -17,6 +18,7 @@ export interface RepositoryRow {
   readonly builtIn: boolean;
   readonly removable: boolean;
   readonly signedIn: boolean;
+  readonly hasRules: boolean;
   readonly account: string | null;
   readonly confirming: boolean;
   readonly busy: RepositoryAction | null;
@@ -68,6 +70,7 @@ class RepositoriesModel {
       builtIn: repository.builtIn,
       removable: !repository.builtIn,
       signedIn: repository.account !== null,
+      hasRules: speaksRules(repository.protocol),
       account: repository.account ? this.signedInAs(repository.account) : null,
       confirming: repository.address === this.confirming,
       busy: this.running?.address === repository.address ? this.running.action : null,

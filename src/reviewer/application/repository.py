@@ -122,12 +122,18 @@ class Repository(Protocol):
     def remove_comment(self, token: str, book: str, comment: str) -> None:
         ...
 
+    def messages(self) -> dict:
+        """`GET /v1/messages` (protocol 1.1): {messages: [Message]}, newest first. A repository of
+        1.0 answers `not_found`."""
+
     def request_code(self, email: str) -> None:
         """Have a sign-in code mailed to `email`."""
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None) -> dict:
+    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+                     rules: bool | None = None) -> dict:
         """Sign in: {token, expiresAt, account}. A first sign-in needs `name`, then `consent`;
-        without them the error is `name_required` or `consent_required`."""
+        without them the error is `name_required` or `consent_required`. `rules` (protocol 1.1) is
+        that the person confirmed the repository's rules just before: sent when given."""
 
     def close_session(self, token: str) -> None:
         ...

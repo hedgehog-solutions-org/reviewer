@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import Gear from '@components/icons/gear';
 import GitHub from '@components/icons/github';
+import RepositoryMessagesBell from '@components/repository-messages-bell';
 import GITHUB_URL from '@domain/github-url';
 import { useTranslator } from '@i18n/provider';
 import { labelTip, tip } from '@components/tooltip/tip';
@@ -19,6 +20,8 @@ const HomeFoot = () => {
       </span>
 
       <span className="home-foot__gap" />
+
+      <RepositoryMessagesBell className="home-foot__bell" />
 
       <button
         className="home-foot__github"

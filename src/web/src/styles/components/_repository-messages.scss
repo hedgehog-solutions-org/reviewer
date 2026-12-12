@@ -1,0 +1,93 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+.repository-messages {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: min(560px, 94vw);
+    max-height: calc(100vh - 40px);
+  }
+
+  &__none {
+    margin: 12px 0 18px;
+    color: var(--muted);
+    font-size: $text-md;
+  }
+
+  &__list {
+    min-height: 0;
+    margin: 6px -22px 14px;
+    padding: 0 22px;
+    overflow-y: auto;
+    list-style: none;
+    border-top: 1px solid var(--card-line);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__item {
+    padding: 10px 0;
+
+    & + & {
+      border-top: 1px solid var(--card-line);
+    }
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+    color: var(--muted);
+    font-size: $text-xs;
+  }
+
+  &__repository {
+    color: var(--text);
+    font-weight: $weight-semibold;
+    overflow-wrap: anywhere;
+  }
+
+  &__tag {
+    padding: 0 6px;
+    border-radius: $radius-pill;
+    background: var(--chip);
+    color: var(--muted);
+
+    &[hidden] {
+      display: none;
+    }
+
+    &--important {
+      background: var(--notice);
+      border: 1px solid var(--notice-line);
+      color: var(--text);
+    }
+
+    &--new {
+      background: var(--info-strong-line);
+      color: var(--page);
+    }
+  }
+
+  &__title {
+    margin: 4px 0 2px;
+    font-size: $text-md;
+    font-weight: $weight-semibold;
+    overflow-wrap: anywhere;
+  }
+
+  &__text {
+    margin: 0;
+    font-size: $text-sm;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  &__item--unseen &__title {
+    color: var(--info-text);
+  }
+}
