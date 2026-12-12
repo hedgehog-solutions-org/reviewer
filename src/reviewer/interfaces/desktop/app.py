@@ -35,7 +35,7 @@ def create(settings_path: Path | None = None, updates: bool = True):
     without `updates`: then nothing asks GitHub)."""
     settings = load_settings(settings_path)
     accounts = build_accounts(settings, settings_path)
-    updating = build_updating(settings) if updates else None
+    updating = build_updating(settings, settings_path) if updates else None
     session = build_session(settings, desktop=True, accounts=accounts, updates=updating is not None)
     syncing = build_syncing(session, accounts)
     server = make_server(session, 0, accounts=accounts, syncing=syncing,

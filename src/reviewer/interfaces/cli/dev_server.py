@@ -46,7 +46,7 @@ def build_server(argv=None):
 
     settings = load_settings(args.settings)
     accounts = build_accounts(settings, args.settings)
-    updating = None if args.no_update_check else build_updating(settings)
+    updating = None if args.no_update_check else build_updating(settings, args.settings)
     session = build_session(settings, accounts=accounts, updates=updating is not None)
     if args.folder is not None:
         try:

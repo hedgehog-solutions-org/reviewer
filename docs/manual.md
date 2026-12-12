@@ -716,10 +716,12 @@ another dialog or while you review), with what is new in it:
 
 - **Update** downloads the release's file for your system, showing how far it has got
   (**Cancel** stops it), checks that it is exactly the file the release describes (its
-  size and its SHA-256), puts the new version in place of this one and starts it. The window
-  closes as it does when you close it, so nothing you are editing is lost. If anything goes
-  wrong, the dialog says what happened and offers the release page, where you can download
-  the new version yourself; your copy of the app is left as it was.
+  size and its SHA-256), puts the new version in place of this one and starts it. **Cancel**
+  is taken until the new version is ready. The window closes as it does when you close it, so
+  nothing you are editing is lost; if it cannot close, the dialog offers **Restart now**, and
+  closing the dialog keeps your copy as it is. If anything goes wrong, the dialog says what
+  happened and offers the release page, where you can download the new version yourself; your
+  copy of the app is left as it was.
 - **Later** closes the dialog; it is shown again at the next start.
 - **Skip this version** keeps it from being offered again; a newer one is.
 
@@ -728,11 +730,30 @@ skipped or not; click it to open the same dialog.
 
 The app replaces itself only where it can: not when it runs from source or in a browser,
 not on macOS while it runs from where macOS put it before it was moved (move it to
-Applications first) or from the dmg, and not from a folder you cannot write to. There the
-dialog offers the release page instead. While updating, it keeps beside itself, in the same
-folder, `.Reviewer.app.download` and `.Reviewer.app.update` (on Windows and Linux,
-`.Reviewer.download` and `.Reviewer.update`), and afterwards the old version as
-`.Reviewer.app.old` (`.Reviewer.old`); the next start removes them.
+Applications first) or from the dmg, not from a folder you cannot write to, and not while
+another copy of it is open from the same place. On Windows and Linux an update replaces the
+whole folder the app is in, so the app replaces itself only when that folder holds the app
+alone, as it was extracted (`Reviewer` or `Reviewer.exe`, and `_internal`): keep your books
+elsewhere. Otherwise the dialog says why and offers the release page instead.
+
+While updating, it keeps beside itself, in the same folder, `.Reviewer.app.download` and
+`.Reviewer.app.update` (on Windows and Linux, `.Reviewer.download` and `.Reviewer.update`),
+and afterwards the old version as `.Reviewer.app.old` (`.Reviewer.old`). The first start of
+the new version removes them; it removes only what is recognisably the app, and if it
+cannot, the next update says so. These names start with a dot, so macOS and Linux hide them:
+in Finder press ⌘⇧. to see them.
+
+If the new version does not start, the old one is still there until a new version has
+started once:
+
+1. Quit Reviewer if it is open.
+2. Rename or delete the new `Reviewer.app` (on Windows and Linux, the folder `Reviewer`).
+3. Rename `.Reviewer.app.old` (`.Reviewer.old`), beside it, to `Reviewer.app` (`Reviewer`),
+   and open it.
+
+Then download the version you want from
+[the releases](https://github.com/hedgehog-solutions-org/reviewer/releases), and skip the
+new one in the dialog until a later version is out.
 
 ## What it writes
 

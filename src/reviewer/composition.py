@@ -83,12 +83,16 @@ def build_messages(accounts: Accounts, settings: Settings) -> RepositoryMessages
     return RepositoryMessages(accounts, settings)
 
 
-def build_updating(settings: Settings, source=None, downloader=None, installer=None) -> Updating:
+def build_updating(settings: Settings, settings_path: Path | None = None, source=None, downloader=None,
+                   installer=None) -> Updating:
     """Learning of a newer release on GitHub, and updating this app to it: the built app
-    replaces itself, one run from source only offers the release's page. A test gives its own
-    `source`, `downloader` and `installer`; where nothing may ask GitHub (the tests, the
-    Playwright server, the built app's smoke test) none is built at all."""
+    replaces itself, one run from source only offers the release's page. The files that tell
+    the running copies of the app apart are kept beside the settings file (`settings_path`, the
+    default one when None). A test gives its own `source`, `downloader` and `installer`; where
+    nothing may ask GitHub (the tests, the Playwright server, the built app's smoke test) none
+    is built at all."""
     system = this_system()
+    locks = (settings_path or default_path()).parent
     return Updating(source or GitHubReleases(), downloader or HttpDownloader(),
-                    installer or installer_for(getattr(sys, "frozen", False), sys.executable, system),
+                    installer or installer_for(getattr(sys, "frozen", False), sys.executable, system, locks),
                     settings, VERSION, system or "", platform.machine())

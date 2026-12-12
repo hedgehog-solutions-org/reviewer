@@ -24,6 +24,7 @@ from reviewer.application.updating import (
     NO_BUILD,
     NONE,
     NOT_REPLACED,
+    OTHER_COPY,
     READ_ONLY,
     READY,
     UNREACHABLE,
@@ -226,6 +227,20 @@ class DownloadTest(UpdatingCase):
         self.assertFalse(updating.begin())
         self.assertEqual(self.downloader.asked, [])
 
+    def test_an_update_asks_again_whether_this_copy_can_replace_itself(self):
+        updating = self.offered()
+        self.installer._obstacle = OTHER_COPY
+        self.assertFalse(updating.begin())
+        self.assertEqual(updating.state()["obstacle"], OTHER_COPY)
+        self.installer._obstacle = None
+        self.assertTrue(updating.begin())
+
+    def test_a_place_for_the_download_that_cannot_be_had_is_a_failure_to_install(self):
+        updating = self.offered()
+        self.installer.download_path = mock.Mock(side_effect=InstallFailed("not the app's"))
+        state = self.updated(updating)
+        self.assertEqual((state["status"], state["problem"]), (FAILED, INSTALL))
+
     def test_one_download_at_a_time(self):
         updating = self.offered()
         self.assertTrue(updating.begin())
@@ -297,15 +312,66 @@ class DownloadTest(UpdatingCase):
         self.assertEqual(seen, [INSTALLING])
 
 
+class CancelTest(UpdatingCase):
+    def staging_held(self) -> tuple[Updating, threading.Event, threading.Event, threading.Thread]:
+        """An update whose staging waits for the test: (updating, staging began, let it go on, worker)."""
+        updating = self.offered()
+        began, go_on = threading.Event(), threading.Event()
+
+        def stage(archive):
+            began.set()
+            go_on.wait(TIMEOUT)
+
+        self.installer.stage = stage
+        self.assertTrue(updating.begin())
+        worker = threading.Thread(target=updating.download)
+        worker.start()
+        self.assertTrue(began.wait(TIMEOUT))
+        return updating, began, go_on, worker
+
+    def test_a_cancel_after_the_download_ended_is_taken_until_the_new_app_is_ready(self):
+        updating, _, go_on, worker = self.staging_held()
+        self.assertEqual(updating.state()["status"], INSTALLING)
+        updating.cancel()
+        go_on.set()
+        worker.join(TIMEOUT)
+        self.assertEqual(updating.state()["status"], AVAILABLE)
+        self.assertEqual(self.installer.discarded, 1)
+
+    def test_a_new_app_ready_is_cancelled_until_the_app_is_asked_to_restart_into_it(self):
+        updating = self.offered()
+        self.updated(updating)
+        self.assertEqual(updating.cancel()["status"], AVAILABLE)
+        self.assertEqual(self.installer.discarded, 1)
+        self.assertFalse(updating.restart())
+        self.updated(updating)
+        self.assertTrue(updating.restart())
+        self.assertEqual(updating.cancel()["status"], READY)
+
+    def test_a_copy_that_can_no_longer_replace_itself_once_staged_offers_the_page_instead(self):
+        updating, _, go_on, worker = self.staging_held()
+        self.installer._obstacle = OTHER_COPY
+        go_on.set()
+        worker.join(TIMEOUT)
+        state = updating.state()
+        self.assertEqual((state["status"], state["obstacle"]), (AVAILABLE, OTHER_COPY))
+        self.assertEqual(self.installer.discarded, 1)
+        self.assertFalse(updating.begin())
+
+
 class RestartTest(UpdatingCase):
     def test_the_new_app_is_put_in_place_as_the_app_exits_when_the_person_asked(self):
         updating = self.offered()
         self.updated(updating)
-        updating.exiting()
-        self.assertEqual(self.installer.launched, 0)
         self.assertTrue(updating.restart())
         updating.exiting()
-        self.assertEqual(self.installer.launched, 1)
+        self.assertEqual((self.installer.launched, self.installer.discarded), (1, 0))
+
+    def test_a_new_app_the_person_did_not_restart_into_is_taken_away_as_the_app_exits(self):
+        updating = self.offered()
+        self.updated(updating)
+        updating.exiting()
+        self.assertEqual((self.installer.launched, self.installer.discarded), (0, 1))
 
     def test_there_is_no_restart_before_the_new_app_is_ready(self):
         updating = self.offered()
@@ -320,7 +386,7 @@ class UpdateApiTest(UpdatingCase):
         self.downloader = FakeDownloader()
         self.installer = FakeInstaller(self.tmp)
         self.source = FakeSource(release_with())
-        updating = build_updating(self.settings, self.source, self.downloader, self.installer)
+        updating = build_updating(self.settings, source=self.source, downloader=self.downloader, installer=self.installer)
         # The release's Linux file is the one this system takes, whatever runs the test, and the
         # release is newer than the app, whatever version the app has by now.
         updating._system, updating._machine, updating._running = LINUX, "x86_64", RUNNING
@@ -410,25 +476,24 @@ class BridgeRestartTest(UpdatingCase):
             from reviewer.interfaces.desktop.bridge import Bridge
             sys.modules.pop("reviewer.interfaces.desktop.bridge", None)
         bridge = Bridge(updating)
-        bridge._on_closing = mock.Mock(return_value=False)
+        bridge.close_now = mock.Mock()
         return bridge
 
-    def test_the_window_closes_its_usual_way_once_the_new_app_is_ready(self):
+    def test_the_window_closes_once_the_new_app_is_ready_and_says_so(self):
         updating = self.offered()
         bridge = self.bridge(updating)
-        bridge.restart()
-        bridge._on_closing.assert_not_called()
+        self.assertFalse(bridge.restart())
+        bridge.close_now.assert_not_called()
         self.updated(updating)
-        bridge.restart()
-        bridge._on_closing.assert_called_once_with()
+        self.assertTrue(bridge.restart())
+        bridge.close_now.assert_called_once_with()
         updating.exiting()
         self.assertEqual(self.installer.launched, 1)
 
     def test_a_window_without_updates_does_not_close(self):
         bridge = self.bridge(None)
-        bridge.restart()
-        bridge._on_closing.assert_not_called()
-
+        self.assertFalse(bridge.restart())
+        bridge.close_now.assert_not_called()
 
 if __name__ == "__main__":
     unittest.main()

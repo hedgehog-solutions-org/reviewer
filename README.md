@@ -322,7 +322,9 @@ tests are in `tests/eslint/`. Each test's name states one rule in plain words:
   repository; each spec puts back the folder, settings and book text it changed, so the
   specs pass in any order.
 - **Python** (`make test`, `tests/test_*.py`) tests the server, the domain and the use
-  cases; `tests/test_end_to_end.py` is below.
+  cases; `tests/test_end_to_end.py` is below. CI also runs the update's own tests on Windows,
+  where the PowerShell helper that swaps the app's folder really runs (the rest run on Linux
+  and macOS).
 
 | Path | Role |
 |---|---|

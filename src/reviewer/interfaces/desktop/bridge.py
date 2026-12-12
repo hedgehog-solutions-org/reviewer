@@ -69,12 +69,14 @@ class Bridge:
             pass
 
     def restart(self):
-        """The new version is ready and the person wants it: close the window the way the close
-        button does (the page saves what it has first), and the app replaces itself as it ends
-        (app.py). Nothing happens when no update is ready."""
+        """The new version is ready and the person wants it, and the page has saved what it had
+        (it asks its own leave check first, as for the close button): the window closes, and the
+        app replaces itself as it ends (app.py). False, and nothing happens, when no update is
+        ready; the page then still offers to restart."""
         if self._updating is None or not self._updating.restart():
-            return
-        self._on_closing()
+            return False
+        self.close_now()
+        return True
 
     def close_now(self):
         """The page has saved what there was to save: close the window."""
