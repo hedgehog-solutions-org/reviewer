@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { BookLog, ItemHistory } from '@typings/history';
+import type {
+  BookCommit, BookLog, CommitEntries, ItemHistory,
+} from '@typings/history';
 import { HistoryAction, HistoryItem } from '@domain/history';
+import { RefusalCode } from '@domain/sync';
 import HistoryApi from '@api/history';
 import fakeHttp, { ok } from '../../support/fake-http';
 
@@ -37,6 +40,18 @@ const LOG: BookLog = {
   }],
   next: 'cursor2',
 };
+
+const COMMIT: BookCommit = {
+  id: 'h4t8w2k9pd',
+  at: '2026-11-28T12:00:00.000Z',
+  by: 'Ivan',
+  email: 'ivan@example.org',
+  message: 'The January births,\nread again',
+  entries: 4,
+  counts: { record: { changed: 3, created: 1 } },
+};
+
+const COMMIT_ENTRIES: CommitEntries = { commit: COMMIT, entries: LOG.entries, next: 'cursor2' };
 
 describe('HistoryApi', () => {
   it('asks GET the record history with the record escaped and gives the entries', async () => {
@@ -109,5 +124,64 @@ describe('HistoryApi', () => {
     expect(answer.data.entries[0]?.item).toBe('portal');
     expect(answer.data.entries[0]?.diff).toEqual([{ path: 'p' }]);
     expect(answer.data.entries[0]).not.toHaveProperty('extra');
+  });
+
+  it('asks GET the first page of the commits with no query', async () => {
+    const page = { commits: [COMMIT], next: 'cursor2' };
+    const http = fakeHttp({ 'GET /api/books/b1/commits': ok(page) });
+    const answer = await new HistoryApi(http).getCommits('b1');
+    expect(http.calls[0]).toEqual({ method: 'GET', path: '/api/books/b1/commits', body: undefined });
+    expect(answer.data).toEqual(page);
+  });
+
+  it('asks GET the next page of the commits with the cursor escaped in before', async () => {
+    const path = '/api/books/b1/commits?before=a%2Fb%3D';
+    const http = fakeHttp({ [`GET ${path}`]: ok({ commits: [] }) });
+    const answer = await new HistoryApi(http).getCommits('b1', 'a/b=');
+    expect(http.calls[0]?.path).toBe(path);
+    expect(answer.data).toEqual({ commits: [], next: null });
+  });
+
+  it('a commit with no message, e-mail or counts to speak of is read as it came', async () => {
+    const bare = {
+      id: 'c', at: 'a', by: 'b', entries: 1, counts: {},
+    };
+
+    const page = ok({ commits: [bare], next: null });
+    const http = fakeHttp({ 'GET /api/books/b1/commits': page });
+    const answer = await new HistoryApi(http).getCommits('b1');
+    expect(answer.data.commits[0]).toEqual(bare);
+    expect(answer.data.commits[0]).not.toHaveProperty('message');
+  });
+
+  it('a commit with a key it does not know is accepted without it', async () => {
+    const more = { ...COMMIT, extra: 1 };
+    const http = fakeHttp({ 'GET /api/books/b1/commits': ok({ commits: [more], next: null }) });
+    const answer = await new HistoryApi(http).getCommits('b1');
+    expect(answer.data.commits[0]).toEqual(COMMIT);
+  });
+
+  it('a repository of protocol 1.0 refuses the commits with not_found', async () => {
+    const refusal = { error: 'There is nothing here.', code: 'not_found' };
+    const http = fakeHttp({ 'GET /api/books/b1/commits': { status: 404, payload: refusal } });
+    const answer = await new HistoryApi(http).getCommits('b1');
+    expect(answer.ok).toBe(false);
+    expect(answer.code).toBe(RefusalCode.NotFound);
+  });
+
+  it('asks GET one commit with its id escaped, and gives it with its entries', async () => {
+    const path = '/api/books/b%201/commits/c%2F1';
+    const http = fakeHttp({ [`GET ${path}`]: ok(COMMIT_ENTRIES) });
+    const answer = await new HistoryApi(http).getCommit('b 1', 'c/1');
+    expect(http.calls[0]).toEqual({ method: 'GET', path, body: undefined });
+    expect(answer.data).toEqual(COMMIT_ENTRIES);
+  });
+
+  it('asks GET the next page of a commit with the cursor escaped in cursor', async () => {
+    const path = '/api/books/b1/commits/c1?cursor=a%2Fb%3D';
+    const http = fakeHttp({ [`GET ${path}`]: ok({ ...COMMIT_ENTRIES, next: null }) });
+    const answer = await new HistoryApi(http).getCommit('b1', 'c1', 'a/b=');
+    expect(http.calls[0]?.path).toBe(path);
+    expect(answer.data.next).toBeNull();
   });
 });

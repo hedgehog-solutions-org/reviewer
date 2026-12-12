@@ -52,3 +52,10 @@ export const withChanges = (changes: readonly Change[], more: Partial<SyncView> 
 );
 
 export const TWO_EDITS = withChanges([edited('r1'), edited('r2')]);
+
+export const pushedWith = (view: SyncView, sent: number): SyncView => ({
+  ...view,
+  pushed: {
+    sent, refused: [], withdrawn: 0, needsPull: false,
+  },
+});

@@ -1020,6 +1020,57 @@ class EndToEndTest(unittest.TestCase):
         view = self.olena.ok("POST", f"/api/books/{olena}/pull")
         self.assertEqual(view["changes"], [])
 
+    def test_18b_a_push_with_a_message_and_the_books_commits(self):
+        olena, _ = self.ids()
+        said = "Звірено зі скановим зображенням,\nдругий рядок"
+        self.olena.edit(olena, R4, "Четвертий запис (з поясненням)")
+        view = self.olena.ok("POST", f"/api/books/{olena}/push", {"message": f"  {said}\n"})
+        self.assertEqual((view["pushed"]["sent"], view["pushed"]["applied"]), (1, 1), view["pushed"])
+        first = self.olena.ok("GET", f"/api/books/{olena}/commits")["commits"][0]
+        self.assertEqual((first["by"], first["email"], first["message"], first["entries"]),
+                         ("Олена", self.olena_email, said, 1))
+        self.assertEqual(first["counts"], {"record": {"changed": 1}})
+        status, straight = self.repo("GET", f"/v1/books/{self.book}/commits?limit=50")
+        self.assertEqual(status, 200, straight)
+        self.assertEqual(first, straight["commits"][0])
+        status, one = self.repo("GET", f"/v1/books/{self.book}/commits/{first['id']}")
+        self.assertEqual(status, 200, one)
+        answer = self.olena.ok("GET", f"/api/books/{olena}/commits/{first['id']}")
+        self.assertEqual((answer["commit"], answer["next"]), (first, None))
+        [entry] = answer["entries"]
+        self.assertEqual((entry["action"], entry["record"], entry["by"], entry["item"]), ("changed", R4, "Олена", "record"))
+        self.assertEqual(entry["diff"][0]["after"], "Четвертий запис (з поясненням)")
+        # A push that says nothing makes a commit that has no message.
+        self.olena.edit(olena, R4, "Четвертий запис (без пояснення)")
+        self.olena.ok("POST", f"/api/books/{olena}/push", {"message": "   "})
+        newest = self.olena.ok("GET", f"/api/books/{olena}/commits")["commits"][0]
+        self.assertNotIn("message", newest)
+        # The commits come newest first to the publication, a page at a time from the repository's cursor.
+        found, before = [], None
+        for _ in range(20):
+            page = self.olena.ok("GET", f"/api/books/{olena}/commits" + (f"?before={urllib.parse.quote(before)}" if before else ""))
+            found += page["commits"]
+            before = page["next"]
+            if not before:
+                break
+        self.assertEqual(len({c["id"] for c in found}), len(found))
+        self.assertEqual([c["at"] for c in found], sorted((c["at"] for c in found), reverse=True))
+        self.assertEqual((found[0]["id"], found[1]["id"]), (newest["id"], first["id"]))
+        publication = found[-1]
+        self.assertEqual((publication["by"], publication["email"], "message" in publication), ("Олена", self.olena_email, False))
+        self.assertIn("created", publication["counts"]["record"])
+        # A publication's commit holds an entry for every record: read from its cursor, a page at a time.
+        entries, cursor = [], None
+        for _ in range(20):
+            page = self.olena.ok("GET", f"/api/books/{olena}/commits/{publication['id']}"
+                                 + (f"?cursor={urllib.parse.quote(cursor)}" if cursor else ""))
+            entries += page["entries"]
+            cursor = page["next"]
+            if not cursor:
+                break
+        self.assertEqual(len(entries), publication["entries"])
+        self.assertEqual({e["action"] for e in entries}, {"created"})
+
     def test_19_a_push_past_the_limit_is_answered_429(self):
         _, bohdan = self.ids()
         token = self.bohdan.accounts.token(self.url)

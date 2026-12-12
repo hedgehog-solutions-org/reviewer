@@ -1134,6 +1134,159 @@ class LogTest(SyncCase):
         self.assertIsNotNone(self.syncing.view("0")["bookRemoved"])
 
 
+class CommitsTest(SyncCase):
+    def test_the_books_commits_newest_first(self):
+        self.approved(self.their_edit(R1, "Їхнє"))
+        answer = self.syncing.commits("0")
+        self.assertEqual(answer["next"], None)
+        [approved, suggested, created] = answer["commits"]
+        self.assertEqual((approved["by"], approved["email"], approved["entries"], approved["counts"]),
+                         ("Admin", "admin@example.org", 1, {"record": {"approved": 1}}))
+        self.assertEqual((suggested["by"], suggested["counts"]), ("Богдан", {"record": {"suggested": 1}}))
+        self.assertEqual((created["by"], created["entries"]), ("Seed", len(self.fake._order) - 2))
+        self.assertTrue(all("message" not in commit and isinstance(commit["at"], str) for commit in answer["commits"]))
+
+    def test_before_is_passed_as_it_came_and_the_token_goes_with_it(self):
+        self.sign_in()
+        self.fake.requests.clear()
+        self.fake.fail_next(200, {"commits": [], "next": "Y29tbWl0Mg"})
+        self.assertEqual(self.syncing.commits("0", before="b2xk"), {"commits": [], "next": "Y29tbWl0Mg"})
+        [asked] = self.fake.requests
+        self.assertIn("before=b2xk", asked["path"])
+        self.assertEqual(asked["headers"].get("Authorization"), f"Bearer {self.accounts.token(self.address)}")
+        with self.assertRaises(Invalid):
+            self.syncing.commits("0", before=5)
+
+    def test_only_the_protocols_keys_each_of_its_kind(self):
+        self.fake.fail_next(200, {"commits": [
+            {"id": "c1", "at": "x", "by": "B", "email": "b@example.org", "message": "Read again.", "entries": 3,
+             "counts": {"record": {"changed": 2, "created": 1}, "status": {"suggested": "1"}, "description": {},
+                        "other": 5}, "extra": 1},
+            {"id": "c2", "at": "x", "by": "B", "email": 3, "message": None, "entries": 1, "counts": "x"}],
+            "next": ""})
+        self.assertEqual(self.syncing.commits("0"), {"commits": [
+            {"id": "c1", "at": "x", "by": "B", "email": "b@example.org", "message": "Read again.", "entries": 3,
+             "counts": {"record": {"changed": 2, "created": 1}}},
+            {"id": "c2", "at": "x", "by": "B", "entries": 1, "counts": {}}], "next": None})
+
+    def test_a_page_is_capped_at_the_largest_the_protocol_has(self):
+        commits = [{"id": f"c{n}", "at": "x", "by": "B", "entries": 1} for n in range(150)]
+        self.fake.fail_next(200, {"commits": commits, "next": "Y29tbWl0Mg"})
+        answer = self.syncing.commits("0")
+        self.assertEqual((len(answer["commits"]), answer["commits"][-1]["id"], answer["next"]), (100, "c99", "Y29tbWl0Mg"))
+
+    def test_an_answer_that_is_not_a_page_of_commits_is_a_bad_answer(self):
+        for answer in ({"commits": [{"at": "x", "by": "B", "entries": 1}]}, {"commits": ["x"]},
+                       {"commits": [{"id": "c", "at": "x", "by": "B"}]},
+                       {"commits": [{"id": "c", "at": "x", "by": "B", "entries": True}]}):
+            self.fake.fail_next(200, answer | {"next": None})
+            with self.assertRaises(RepositoryError) as failed:
+                self.syncing.commits("0")
+            self.assertEqual(failed.exception.code, "bad_answer", answer)
+        for answer in ({"commits": "x", "next": None}, {"next": None}, {"commits": [], "next": 5}):
+            self.fake.fail_next(200, answer)
+            with self.assertRaises(RepositoryError) as failed:
+                self.syncing.commits("0")
+            self.assertEqual(failed.exception.code, "not_a_repository", answer)
+
+    def test_a_repository_of_protocol_1_0_answers_not_found_and_the_book_stays_listed(self):
+        self.fake.commits = False
+        for ask in (lambda: self.syncing.commits("0"), lambda: self.syncing.commit("0", "c1")):
+            with self.assertRaises(RepositoryError) as failed:
+                ask()
+            self.assertEqual((failed.exception.code, failed.exception.status), ("not_found", 404))
+        self.assertIsNone(self.syncing.view("0")["bookRemoved"])
+
+    def test_a_book_the_repository_removed_is_marked(self):
+        self.fake.remove_book(self.book, "Gone.")
+        with self.assertRaises(RepositoryError) as failed:
+            self.syncing.commits("0")
+        self.assertEqual(failed.exception.code, "book_removed")
+        self.assertIsNotNone(self.syncing.view("0")["bookRemoved"])
+
+    def test_a_commit_and_its_entries_oldest_first(self):
+        self.approved(self.their_edit(R1, "Їхнє"), self.their_edit(R2, "Їхнє друге"))
+        suggested = self.syncing.commits("0")["commits"][2]
+        answer = self.syncing.commit("0", suggested["id"])
+        self.assertEqual(answer["next"], None)
+        self.assertEqual(answer["commit"], suggested)
+        self.assertEqual([(e["item"], e["record"], e["action"]) for e in answer["entries"]],
+                         [("record", R1, "suggested"), ("record", R2, "suggested")])
+        self.assertEqual(answer["entries"][0]["diff"],
+                         [{"path": "fields.child", "before": "Дунай __Володя__", "after": "Їхнє"}])
+        self.assertEqual(answer["entries"][0]["title"], "Їхнє")
+
+    def test_the_cursor_and_the_token_go_with_a_commit_and_its_id_is_checked(self):
+        self.sign_in()
+        self.fake.requests.clear()
+        self.fake.fail_next(200, {"commit": {"id": "c/1", "at": "x", "by": "B", "entries": 1}, "entries": [],
+                                  "next": "ZW50cnky"})
+        self.assertEqual(self.syncing.commit("0", "c/1", cursor="b2xk")["next"], "ZW50cnky")
+        [asked] = self.fake.requests
+        self.assertIn("/commits/c%2F1?", asked["path"])
+        self.assertIn("cursor=b2xk", asked["path"])
+        self.assertEqual(asked["headers"].get("Authorization"), f"Bearer {self.accounts.token(self.address)}")
+        for commit, cursor in ((5, None), ("", None), ("c1", 5)):
+            with self.assertRaises(Invalid):
+                self.syncing.commit("0", commit, cursor)
+
+    def test_an_answer_that_is_not_a_commit_is_a_bad_answer(self):
+        valid = {"id": "c", "at": "x", "by": "B", "entries": 1}
+        for answer in ({"commit": {"id": "c"}, "entries": []}, {"commit": valid, "entries": [{"at": "x"}]}):
+            self.fake.fail_next(200, answer | {"next": None})
+            with self.assertRaises(RepositoryError) as failed:
+                self.syncing.commit("0", "c")
+            self.assertEqual(failed.exception.code, "bad_answer", answer)
+        for answer in ({"entries": [], "next": None}, {"commit": valid, "next": None}, {"commit": "x", "entries": []},
+                       {"commit": valid, "entries": [], "next": 5}):
+            self.fake.fail_next(200, answer)
+            with self.assertRaises(RepositoryError) as failed:
+                self.syncing.commit("0", "c")
+            self.assertEqual(failed.exception.code, "not_a_repository", answer)
+
+    def test_a_commit_the_book_does_not_have_is_not_found(self):
+        with self.assertRaises(RepositoryError) as failed:
+            self.syncing.commit("0", "nowhere")
+        self.assertEqual((failed.exception.code, failed.exception.status), ("not_found", 404))
+
+
+class PushMessageTest(SyncCase):
+    def messages(self) -> list:
+        """The `message` of every push the fake was sent, in order (None where it had none)."""
+        return [json.loads(r["body"]).get("message") for r in self.fake.requests
+                if r["method"] == "POST" and r["path"].endswith("/changes") and r["body"]]
+
+    def test_the_message_is_trimmed_and_becomes_the_commit_s(self):
+        self.sign_in()
+        self.edit(R1, "Дунай Володимир")
+        self.syncing.push("0", message="  Перевірено\nза скановим зображенням \n")
+        self.assertEqual(self.messages(), ["Перевірено\nза скановим зображенням"])
+        self.assertEqual(self.syncing.commits("0")["commits"][0]["message"], "Перевірено\nза скановим зображенням")
+
+    def test_no_message_or_an_empty_one_sends_none(self):
+        self.sign_in()
+        self.edit(R1, "Перший")
+        self.syncing.push("0")
+        self.edit(R2, "Другий")
+        self.syncing.push("0", message=" \n ")
+        self.assertEqual(self.messages(), [None, None])
+        self.assertTrue(all("message" not in c for c in self.syncing.commits("0")["commits"]))
+
+    def test_a_message_of_500_characters_goes_and_a_longer_one_or_not_text_sends_nothing(self):
+        self.sign_in()
+        self.edit(R1, "Перший")
+        for message in ("я" * 501, " " + "я" * 501, 5, ["a"]):
+            with self.assertRaises(Invalid):
+                self.syncing.push("0", message=message)
+        self.assertEqual(self.pushes(), [])
+        self.syncing.push("0", message=" " + "я" * 500)
+        self.assertEqual(self.messages(), ["я" * 500])
+
+    def test_a_push_that_sends_nothing_needs_a_session_all_the_same(self):
+        with self.assertRaises(SignInNeeded):
+            self.syncing.push("0", message="Nothing.")
+
+
 class HistoryTest(SyncCase):
     def test_a_records_history_oldest_first(self):
         self.approved(self.their_edit(R1, "Їхнє"))
@@ -2547,6 +2700,23 @@ class ExpiringBetweenBatchesTest(SyncCase):
         self.assertEqual(self.syncing.push("0")["pushed"]["sent"], 1)
         self.assertEqual([len(p) for p in self.pushes()], [500, 1, 1])
         self.assertEqual(len(self.waiting()), 501)
+
+
+    def test_every_request_of_a_push_carries_its_message(self):
+        self.sign_in()
+        self.syncing.pull("0")
+        book = self.doc()
+        for item in book["parts"][0]["records"]:
+            item["fields"]["child"] += " (перевірено)"
+        self.write_doc(book)
+        self.syncing.push("0", message="Звірено зі скановим зображенням")
+        requests = [json.loads(r["body"]) for r in self.fake.requests
+                    if r["method"] == "POST" and r["path"].endswith("/changes") and r["body"]]
+        self.assertEqual([(len(each["changes"]), each["message"]) for each in requests],
+                         [(500, "Звірено зі скановим зображенням"), (1, "Звірено зі скановим зображенням")])
+        commits = self.syncing.commits("0")["commits"]
+        self.assertEqual([(c["entries"], c["message"]) for c in commits[:2]],
+                         [(1, "Звірено зі скановим зображенням"), (500, "Звірено зі скановим зображенням")])
 
 
 class ChangedOnDiskTest(SyncCase):

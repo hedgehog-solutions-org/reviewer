@@ -25,8 +25,8 @@ class SyncApi {
     return this.view(HttpMethod.Post, bookPath(id, 'pull'));
   }
 
-  push(id: string, only?: readonly string[]): Promise<Answer<SyncView>> {
-    return this.view(HttpMethod.Post, bookPath(id, 'push'), serializePushToApi(only));
+  push(id: string, only?: readonly string[], message?: string): Promise<Answer<SyncView>> {
+    return this.view(HttpMethod.Post, bookPath(id, 'push'), serializePushToApi(only, message));
   }
 
   undo(id: string, target: UndoTarget): Promise<Answer<SyncView>> {

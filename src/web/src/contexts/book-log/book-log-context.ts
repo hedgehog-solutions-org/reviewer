@@ -1,7 +1,16 @@
 import { createContext } from 'preact';
-import type { LogEntry } from '@typings/history';
+import type { BookCommit, LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
 
+export interface CommitsSheet {
+  readonly commits: readonly BookCommit[];
+  readonly selected: number;
+  readonly loading: boolean;
+  readonly failure: string | null;
+  readonly empty: boolean;
+}
+
+// WHY: `entries` are the log's or an opened commit's, none while commits are first asked for.
 export interface BookLogSheet {
   readonly bookId: string;
   readonly entries: readonly LogEntry[];
@@ -9,6 +18,8 @@ export interface BookLogSheet {
   readonly loading: boolean;
   readonly failure: string | null;
   readonly empty: boolean;
+  readonly commits: CommitsSheet | null;
+  readonly opened: BookCommit | null;
 }
 
 export interface BookLog {
@@ -19,6 +30,8 @@ export interface BookLog {
   retry(): void;
   select(index: number): void;
   show(): void;
+  openCommit(): void;
+  closeCommit(): void;
 }
 
 export type BookLogOpen = () => void;

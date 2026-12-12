@@ -53,6 +53,11 @@ export interface ShownInBook {
   readonly tick: number;
 }
 
+export interface SaidMessage {
+  readonly bookId: string;
+  readonly text: string;
+}
+
 export interface Commit {
   readonly sheet: CommitSheet | null;
   readonly shown: boolean;
@@ -75,6 +80,8 @@ export interface Commit {
   show(key: string): void;
   edit(key: string): void;
   editDetails(): void;
+  message(): string;
+  setMessage(text: string): void;
   push(): void;
 }
 

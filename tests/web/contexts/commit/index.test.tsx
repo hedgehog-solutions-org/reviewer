@@ -13,7 +13,7 @@ import { SyncProvider, useSync } from '@contexts/sync';
 import { CommitProvider, useCommit, useCommitOpen } from '@contexts/commit';
 import { details } from '../../support/book-details';
 import {
-  TWO_EDITS, conflict, edited, statusChange, withChanges,
+  TWO_EDITS, conflict, edited, pushedWith, statusChange, withChanges,
 } from '../../support/commit-views';
 import deferred from '../../support/deferred';
 import { findElement, queryElement } from '../../support/elements';
@@ -35,6 +35,8 @@ const RESOLVE = 'POST /api/books/a/sync/resolve';
 const SEND_AGAIN = 'POST /api/books/a/sync/send-again';
 const REMOVE = 'POST /api/books/a/sync/remove';
 const BOOK = 'GET /api/books/a';
+const SAID = '  Read again,\nagainst the scans  ';
+const SENT = 'Read again,\nagainst the scans';
 const REFUSAL = 'not this one';
 const REFUSAL_SAID = 'Not this one.';
 const NOT_RESPONDING_SAID = `${t('notRespondingShort')}.`;
@@ -69,6 +71,7 @@ const CommitProbe = ({ handle }: { handle?: FakeHandle | undefined }) => {
   const { form } = useDetails();
   const { register } = useEditing();
   const [pending] = useState(handle);
+  const [said, setSaid] = useState('');
   useEffect(() => (pending ? register(pending) : undefined), [pending, register]);
   const { sheet, shownInBook } = commit;
 
@@ -96,6 +99,7 @@ const CommitProbe = ({ handle }: { handle?: FakeHandle | undefined }) => {
       <p>{`rejected open: ${sheet?.rejectedOpen ? 'yes' : 'no'}`}</p>
       <p>{`in book: ${shownInBook ? `${shownInBook.record ?? '-'} ${shownInBook.part ?? '-'} ${shownInBook.editing ? 'edit' : 'show'}` : '-'}`}</p>
       <p>{`details: ${form ? 'open' : 'closed'}`}</p>
+      <p>{`message: ${said || '-'}`}</p>
       <Act name="ask push" run={() => sync.askPush()} />
       <Act name="recheck" run={() => sync.recheck()} />
       <Act name="open commit" run={() => commit.open()} />
@@ -123,6 +127,8 @@ const CommitProbe = ({ handle }: { handle?: FakeHandle | undefined }) => {
       <Act name="edit rejected" run={() => commit.edit('rejected:r1')} />
       <Act name="edit details" run={() => commit.editDetails()} />
       <Act name="push ticked" run={() => commit.push()} />
+      <Act name="say" run={() => commit.setMessage(SAID)} />
+      <Act name="read message" run={() => setSaid(commit.message())} />
     </div>
   );
 };
@@ -671,6 +677,76 @@ describe('<CommitProvider>', () => {
       expect(probeReading('rejected open')).toBe('no');
       press('fold rejected');
       await findProbeReading('rejected open', 'yes');
+    });
+  });
+
+  describe('the message of a push', () => {
+    const PUSHED = pushedWith(TWO_EDITS, 1);
+    const NOTHING_SENT = pushedWith(TWO_EDITS, 0);
+
+    it('is sent with the push, without the white space around it, and nothing is sent without one', async () => {
+      const { http } = await opened({ [PUSH]: ok(PUSHED) });
+      press('say');
+      press('push ticked');
+      await findProbeReading('commit', 'closed');
+      await waitFor(() => expect(bodies(http, PUSH)).toEqual([{ only: ['record:r1', 'record:r2'], message: SENT }]));
+    });
+
+    it('is not sent when it is only white space', async () => {
+      const { http } = await opened({ [PUSH]: ok(PUSHED) });
+      press('push ticked');
+      await waitFor(() => expect(bodies(http, PUSH)).toEqual([{ only: ['record:r1', 'record:r2'] }]));
+    });
+
+    it('stays while the dialog is closed and opened again, as it was typed', async () => {
+      await opened();
+      press('say');
+      press('close commit');
+      await findProbeReading('commit', 'closed');
+      press('open commit');
+      await findProbeReading('loaded', 'yes');
+      press('read message');
+      await findProbeReading('message', SAID);
+    });
+
+    it('is gone once the repository took the push', async () => {
+      await opened({ [PUSH]: ok(PUSHED) });
+      press('say');
+      press('push ticked');
+      await findProbeReading('commit', 'closed');
+      await waitFor(() => expect(probeReading('busy')).toBe('no'));
+      press('open commit');
+      await findProbeReading('loaded', 'yes');
+      press('read message');
+      await flush();
+      expect(probeReading('message')).toBe('-');
+    });
+
+    it.each([
+      ['refused', refused('bad', REFUSAL)],
+      ['not answered', new Error('down')],
+      ['answered with nothing sent', ok(NOTHING_SENT)],
+    ])('stays where the push was %s, to send again', async (_, answer) => {
+      await opened({ [PUSH]: answer });
+      press('say');
+      press('push ticked');
+      await findProbeReading('commit', 'closed');
+      await waitFor(() => expect(probeReading('busy')).toBe('no'));
+      press('open commit');
+      await findProbeReading('loaded', 'yes');
+      press('read message');
+      await findProbeReading('message', SAID);
+    });
+
+    it('is not kept for another book', async () => {
+      await opened();
+      press('say');
+      press('close commit');
+      press('open b');
+      await findProbeReading('book', 'b at 1');
+      press('read message');
+      await flush();
+      expect(probeReading('message')).toBe('-');
     });
   });
 });

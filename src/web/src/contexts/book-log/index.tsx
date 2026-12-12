@@ -5,7 +5,9 @@ import BookLogContext, {
 } from './book-log-context';
 import useBookLogValue from './use-book-log-value';
 
-export { type BookLog, type BookLogOpen, type BookLogSheet } from './book-log-context';
+export {
+  type BookLog, type BookLogOpen, type BookLogSheet, type CommitsSheet,
+} from './book-log-context';
 
 export const BookLogProvider = ({ children }: { children: ComponentChildren }) => {
   const value = useBookLogValue();

@@ -193,6 +193,18 @@ describe('SyncApi', () => {
     expect(calls[0]?.body).toEqual({ only: ['record:r1', 'description'] });
   });
 
+  it('asks POST /api/books/<id>/push with the message of the push alone', async () => {
+    const { sync, calls } = api({ 'POST /api/books/b1/push': ok(FULL) });
+    await sync.push('b1', undefined, 'Read again');
+    expect(calls[0]?.body).toEqual({ message: 'Read again' });
+  });
+
+  it('asks POST /api/books/<id>/push with the keys chosen and the message', async () => {
+    const { sync, calls } = api({ 'POST /api/books/b1/push': ok(FULL) });
+    await sync.push('b1', ['record:r1'], 'Read again');
+    expect(calls[0]?.body).toEqual({ only: ['record:r1'], message: 'Read again' });
+  });
+
   it('asks POST /api/books/<id>/sync/undo with the target', async () => {
     const { sync, calls } = api({ 'POST /api/books/b1/sync/undo': ok(FULL) });
     await sync.undo('b1', { part: 'births' });

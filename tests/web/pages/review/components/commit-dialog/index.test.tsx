@@ -9,7 +9,7 @@ import { useReview } from '@contexts/review';
 import { ChangeState } from '@domain/sync';
 import CommitDialog from '@pages/review/components/commit-dialog';
 import {
-  TWO_EDITS, conflict, edited, heldChange, statusChange, withChanges,
+  TWO_EDITS, conflict, edited, heldChange, pushedWith, statusChange, withChanges,
 } from '../../../../support/commit-views';
 import deferred from '../../../../support/deferred';
 import {
@@ -283,6 +283,84 @@ describe('<CommitDialog>', () => {
       await mount(withChanges([edited('r1', { state: ChangeState.Waiting }), edited('r2')]));
       await openCommit();
       expect(rows().map((each) => each.dataset.row)).toEqual([HEAD, SECOND]);
+    });
+  });
+
+  describe('the message of the push', () => {
+    const PUSHED = pushedWith(TWO_EDITS, 1);
+    const field = () => getElement<HTMLTextAreaElement>('.commit__message');
+    const type = (text: string) => fireEvent.input(field(), { target: { value: text } });
+
+    it('is a field that says in its placeholder that it is optional, and takes at most 500 characters', async () => {
+      await mount();
+      await openCommit();
+      expect(field().placeholder).toBe(t('commitMessagePlaceholder'));
+      expect(field()).toHaveAccessibleName(t('commitMessagePlaceholder'));
+      expect(field().maxLength).toBe(500);
+      expect(field().value).toBe('');
+    });
+
+    it('goes with the push as it was typed, line feeds kept and the white space around it cut', async () => {
+      const { http } = await mount(TWO_EDITS, { [PUSH]: ok(PUSHED) });
+      await openCommit();
+      type('  Read again,\nagainst the scans \n');
+      fireEvent.click(pushButton());
+
+      await waitFor(() => expect(sentTo(http, PUSH)).toEqual([
+        { only: [FIRST, SECOND], message: 'Read again,\nagainst the scans' },
+      ]));
+    });
+
+    it('is not there to send when nothing was typed', async () => {
+      const { http } = await mount(TWO_EDITS, { [PUSH]: ok(PUSHED) });
+      await openCommit();
+      fireEvent.click(pushButton());
+      await waitFor(() => expect(sentTo(http, PUSH)).toEqual([{ only: [FIRST, SECOND] }]));
+    });
+
+    it('is still there when the dialog is opened again after it was cancelled', async () => {
+      await mount();
+      await openCommit();
+      type('Not yet');
+      fireEvent.click(getElement('.commit__cancel'));
+      await waitFor(() => expect(queryElement('.dialog.commit')).toBeNull());
+      await openCommit();
+      expect(field().value).toBe('Not yet');
+    });
+
+    it('is still there when the push was refused, and empty once it was taken', async () => {
+      let asks = 0;
+
+      await mount(TWO_EDITS, {
+        [PUSH]: () => {
+          asks += 1;
+
+          return asks === 1 ? { status: 422, payload: { error: 'no' } } : ok(PUSHED);
+        },
+      });
+
+      await openCommit();
+      type('Again');
+      fireEvent.click(pushButton());
+      await waitFor(() => expect(queryElement('.dialog.commit')).toBeNull());
+      await waitFor(() => expect(asks).toBe(1));
+      await openCommit();
+      expect(field().value).toBe('Again');
+      fireEvent.click(pushButton());
+      await waitFor(() => expect(asks).toBe(2));
+      await waitFor(() => expect(queryElement('.dialog.commit')).toBeNull());
+      await openCommit();
+      await waitFor(() => expect(field().value).toBe(''));
+    });
+
+    it('Enter in it makes a new line and does not push', async () => {
+      const { http } = await mount(TWO_EDITS, { [PUSH]: ok(PUSHED) });
+      await openCommit();
+      field().focus();
+      fireEvent.keyDown(field(), { key: 'Enter' });
+      fireEvent.keyDown(field(), { key: ' ' });
+      expect(sentTo(http, PUSH)).toEqual([]);
+      expect(queryElement('.dialog.commit')).not.toBeNull();
     });
   });
 });

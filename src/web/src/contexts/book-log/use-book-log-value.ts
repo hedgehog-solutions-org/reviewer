@@ -1,6 +1,7 @@
 import {
   useCallback, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
+import { RefusalCode } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';
 import BookLogModel, { type ScrollBox } from '@models/history/book-log-model';
 import historyFailure from '@models/history/history-failure';
@@ -9,7 +10,7 @@ import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { BookLog, BookLogSheet } from './book-log-context';
-import LogListing from './log-listing';
+import LogSession, { LogStage } from './log-session';
 
 const useBookLogValue = (): BookLog => {
   const { history: api } = useServices();
@@ -19,8 +20,21 @@ const useBookLogValue = (): BookLog => {
     landed, locked, openNow, showRecord,
   } = useReview();
 
-  const { run } = useRequest((bookId: string, before: string | null) => api.getLog(bookId, before));
-  const listingRef = useRef<LogListing | null>(null);
+  const { run: readLog } = useRequest((bookId: string, before: string | null) => (
+    api.getLog(bookId, before)
+  ));
+
+  const { run: readCommits } = useRequest((bookId: string, before: string | null) => (
+    api.getCommits(bookId, before)
+  ));
+
+  const { run: readCommit } = useRequest((
+    bookId: string,
+    commit: string,
+    cursor: string | null,
+  ) => api.getCommit(bookId, commit, cursor));
+
+  const sessionRef = useRef<LogSession | null>(null);
   const [sheet, setSheet] = useState<BookLogSheet | null>(null);
   const lockedRef = useRef(locked);
 
@@ -28,79 +42,166 @@ const useBookLogValue = (): BookLog => {
     lockedRef.current = locked;
   });
 
-  const draw = useCallback((listing: LogListing) => {
-    if (listingRef.current === listing) {
-      setSheet(listing.sheet());
+  const draw = useCallback((session: LogSession) => {
+    if (sessionRef.current === session) {
+      setSheet(session.sheet());
     }
   }, []);
 
   const close = useCallback(() => {
-    listingRef.current = null;
+    sessionRef.current = null;
     setSheet(null);
   }, []);
 
-  const page = useCallback(async (listing: LogListing) => {
-    if (listingRef.current !== listing || !listing.wanted) {
-      return;
-    }
+  const pageLog = useCallback(async (session: LogSession) => {
+    const asked = session.log.ask();
+    draw(session);
+    const answer = await readLog(session.bookId, asked);
 
-    const asked = listing.ask();
-    draw(listing);
-    const answer = await run(listing.bookId, asked);
-
-    if (listingRef.current !== listing) {
+    if (sessionRef.current !== session) {
       return;
     }
 
     if (answer?.ok) {
-      listing.add(answer.data, asked);
+      session.log.add(answer.data.entries, answer.data.next, asked);
     } else {
-      listing.fail(historyFailure(answer, 'logBookRemoved', i18n));
+      session.log.fail(historyFailure(answer, 'logBookRemoved', i18n));
     }
 
-    draw(listing);
-  }, [run, draw, i18n]);
+    draw(session);
+  }, [readLog, draw, i18n]);
+
+  const pageCommits = useCallback(async (session: LogSession) => {
+    const asked = session.commits.ask();
+    const first = session.stage === LogStage.Asking;
+    draw(session);
+    const answer = await readCommits(session.bookId, asked);
+
+    if (sessionRef.current !== session) {
+      return;
+    }
+
+    if (answer?.ok) {
+      session.commits.add(answer.data.commits, answer.data.next, asked);
+    } else if (first && answer?.code === RefusalCode.NotFound) {
+      // WHY: a repository of protocol 1.0 has no commits: its log of single changes is shown.
+      session.fallBack();
+      await pageLog(session);
+
+      return;
+    } else {
+      session.commits.fail(historyFailure(answer, 'logBookRemoved', i18n));
+    }
+
+    draw(session);
+  }, [readCommits, pageLog, draw, i18n]);
+
+  const pageCommit = useCallback(async (session: LogSession) => {
+    const { opened } = session;
+
+    if (!opened) {
+      return;
+    }
+
+    const asked = opened.entries.ask();
+    draw(session);
+    const answer = await readCommit(session.bookId, opened.commit.id, asked);
+
+    // WHY: the person may have gone back, and opened another commit, while this one was read.
+    if (sessionRef.current !== session || session.opened !== opened) {
+      return;
+    }
+
+    if (answer?.ok) {
+      opened.entries.add(answer.data.entries, answer.data.next, asked);
+    } else {
+      opened.entries.fail(historyFailure(answer, 'logBookRemoved', i18n));
+    }
+
+    draw(session);
+  }, [readCommit, draw, i18n]);
+
+  const page = useCallback(async (session: LogSession) => {
+    if (sessionRef.current !== session || !session.listing.wanted) {
+      return;
+    }
+
+    switch (session.stage) {
+      case LogStage.Entries:
+        await pageLog(session);
+        break;
+
+      case LogStage.CommitEntries:
+        await pageCommit(session);
+        break;
+
+      default:
+        await pageCommits(session);
+    }
+  }, [pageLog, pageCommit, pageCommits]);
 
   const open = useCallback(() => {
-    const listing = new LogListing(openNow().bookId);
-    listingRef.current = listing;
-    page(listing).catch(reportBug);
+    const session = new LogSession(openNow().bookId);
+    sessionRef.current = session;
+    page(session).catch(reportBug);
   }, [openNow, page]);
 
   const loadMore = useCallback((box: ScrollBox) => {
-    const listing = listingRef.current;
+    const session = sessionRef.current;
 
-    if (!listing || !BookLogModel.wantsMore(box, listing.cursor)) {
+    if (!session || !BookLogModel.wantsMore(box, session.listing.cursor)) {
       return;
     }
 
-    page(listing).catch(reportBug);
+    page(session).catch(reportBug);
   }, [page]);
 
   const retry = useCallback(() => {
-    const listing = listingRef.current;
+    const session = sessionRef.current;
 
-    if (!listing) {
+    if (!session) {
       return;
     }
 
-    listing.retry();
-    page(listing).catch(reportBug);
+    session.listing.retry();
+    page(session).catch(reportBug);
   }, [page]);
 
   const select = useCallback((index: number) => {
-    const listing = listingRef.current;
+    const session = sessionRef.current;
 
-    if (!listing) {
+    if (!session) {
       return;
     }
 
-    listing.select(index);
-    draw(listing);
+    session.listing.select(index);
+    draw(session);
+  }, [draw]);
+
+  const openCommit = useCallback(() => {
+    const session = sessionRef.current;
+
+    if (!session || !session.openSelected()) {
+      return;
+    }
+
+    draw(session);
+    page(session).catch(reportBug);
+  }, [draw, page]);
+
+  const closeCommit = useCallback(() => {
+    const session = sessionRef.current;
+
+    if (!session) {
+      return;
+    }
+
+    session.closeCommit();
+    draw(session);
   }, [draw]);
 
   const show = useCallback(() => {
-    const record = listingRef.current?.selectedEntry?.record;
+    const record = sessionRef.current?.selectedEntry?.record;
 
     if (lockedRef.current || record === undefined) {
       return;
@@ -129,8 +230,8 @@ const useBookLogValue = (): BookLog => {
   }, [tick, close]);
 
   return useMemo(() => ({
-    sheet, open, close, loadMore, retry, select, show,
-  }), [sheet, open, close, loadMore, retry, select, show]);
+    sheet, open, close, loadMore, retry, select, show, openCommit, closeCommit,
+  }), [sheet, open, close, loadMore, retry, select, show, openCommit, closeCommit]);
 };
 
 export default useBookLogValue;

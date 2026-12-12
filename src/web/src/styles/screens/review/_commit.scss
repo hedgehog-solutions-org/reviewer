@@ -234,6 +234,34 @@
     font-size: $text-sm;
   }
 
+  &__message {
+    flex: none;
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 3em;
+    max-height: 30vh;
+    margin-top: 10px;
+    padding: 6px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font-family: $font-text;
+    font-size: $text-md;
+    line-height: $line-height;
+    resize: vertical;
+
+    &::placeholder {
+      color: var(--placeholder);
+    }
+
+    &:focus {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -1px;
+    }
+  }
+
   &__foot {
     flex: none;
     display: flex;

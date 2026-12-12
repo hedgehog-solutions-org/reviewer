@@ -33,7 +33,7 @@ from pathlib import Path
 
 from reviewer.application import discussion as discussing
 from reviewer.application.accounts import Accounts, SignInNeeded
-from reviewer.application.histories import entries, log_entries
+from reviewer.application.histories import commit_page, commits_page, entries, log_entries
 from reviewer.application.library import WORKING, Library
 from reviewer.application.ports import Clock
 from reviewer.application.publishing import Publishing
@@ -83,6 +83,8 @@ NOT_A_RECORD = "that is not a record's id"
 NOT_A_PART = "that is not a part of this book"
 HISTORY_ONE = "name one record, one part or the description"
 NOT_A_CURSOR = "that is not a cursor"
+NOT_A_COMMIT = "that is not a commit's id"
+NOT_A_MESSAGE = "a message is text of at most 500 characters"
 NOT_REJECTED = "that is not a rejected record of yours"
 SEND_AGAIN_ONE = "name one record, one part or the description to send again"
 NOT_REMOVED = "this book is still in its repository"
@@ -90,6 +92,7 @@ WORKING_TAKEN = "a file named t.json is already in this folder"
 # What a withdrawal may be answered that leaves nothing to do: the suggestion was decided, or
 # is gone. Either way the state forgets it, and the next pull says what became of it.
 HARMLESS = ("not_waiting", "not_found")
+MESSAGE_LIMIT = 500  # characters of a push's message, as the protocol takes it
 # In the state's unknown keys: the revision at which the book's rejected records were last read
 # to the end and an own rejected text was still lacking; they are not read again at it.
 REJECTED_READ = "rejectedRead"
@@ -178,19 +181,22 @@ class Syncing:
         more = {} if pulled is None else {"pulled": pulled_view(pulled)}
         return self._view(self._read(library, book_id), **more)
 
-    def push(self, book_id: str, only: list[str] | None = None) -> dict:
+    def push(self, book_id: str, only: list[str] | None = None, message: str | None = None) -> dict:
         """Send the local changes: the item's own waiting (or rejected) ones and every add go in
         at once, the rest as suggestions; then a pull, when anything went in. The view, with
         `pushed` (and `pulled`). Needs a session even with nothing to send.
 
         `only` names the changes to send (`change_key`), None for all; the others stay local
-        changes, as before. What was undone is withdrawn whatever `only` says.
+        changes, as before. What was undone is withdrawn whatever `only` says. `message` is what
+        the person says the push is: trimmed, at most MESSAGE_LIMIT characters, and sent with
+        every request of the push; empty or None, none is sent.
 
         A push that finished a publication cut short, or pulled first (a state of format 1,
         another account signed in, a pull cut short), wrote the book before sending: `pushed`
         says so (`reread`, for the page to read it again whatever went in), and `pulledFirst`
         what that pull brought, as a pull says it. A conflict it found stops the push there. A
         push that ends in an error once it wrote the book says so on the error (`written`)."""
+        said = _message(message)
         library = self._open()
         throttled = None
         pulled = None
@@ -221,7 +227,7 @@ class Syncing:
                     state = self._listed_state(read)
                     if state.conflicts:
                         return self._view(read, pushed=pushed_view(reread=True), **more)
-                pushed, throttled = self._send(read, state, account, only)
+                pushed, throttled = self._send(read, state, account, only, said)
                 pushed["reread"] = reread
                 if pushed["applied"]:
                     try:
@@ -449,6 +455,27 @@ class Syncing:
         state = self._listed_state(read)
         return log_entries(self._asked(read, state, lambda r, t: r.log(state.book, before, t)))
 
+    def commits(self, book_id: str, before: str | None = None) -> dict:
+        """{commits, next}: a page of the book's commits, newest first; `before` as the log's. A
+        repository of protocol 1.0 has none: its `not_found` is raised as it comes. Reading writes
+        nothing."""
+        if before is not None and not isinstance(before, str):
+            raise Invalid(NOT_A_CURSOR)
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        return commits_page(self._asked(read, state, lambda r, t: r.commits(state.book, before, t)))
+
+    def commit(self, book_id: str, commit: str, cursor: str | None = None) -> dict:
+        """{commit, entries, next}: one commit of the book and a page of its entries, the oldest
+        first; `cursor` is the `next` of the page before. Reading writes nothing."""
+        if not isinstance(commit, str) or not commit:
+            raise Invalid(NOT_A_COMMIT)
+        if cursor is not None and not isinstance(cursor, str):
+            raise Invalid(NOT_A_CURSOR)
+        read = self._read(self._open(), book_id)
+        state = self._listed_state(read)
+        return commit_page(self._asked(read, state, lambda r, t: r.commit(state.book, commit, cursor, t)))
+
     # The discussion
 
     def discussion(self, book_id: str) -> dict:
@@ -620,7 +647,8 @@ class Syncing:
                 break
         state.extra[REJECTED_READ] = state.revision
 
-    def _send(self, read: _Read, state: SyncState, account: str, only: list[str] | None = None) -> tuple[dict, int | None]:
+    def _send(self, read: _Read, state: SyncState, account: str, only: list[str] | None = None,
+              message: str | None = None) -> tuple[dict, int | None]:
         """Withdraw what was undone, then send the inputs a batch at a time: each batch noted in
         the state before it goes, and the state written after each answer, so that a
         connection lost on the way loses nothing taken, and pushing again sends nothing twice.
@@ -646,7 +674,7 @@ class Syncing:
             for batch in push_rules.batches(round_.inputs):
                 self._save_state(read, awaiting(state, batch))
                 try:
-                    answer = self._accounts.call(state.repository, lambda r, t, b=batch: r.push(t, state.book, b))
+                    answer = self._accounts.call(state.repository, lambda r, t, b=batch: r.push(t, state.book, b, message))
                 except SignInNeeded:
                     self._save_state(read, state)  # refused at the door: nothing of it was stored
                     raise
@@ -819,6 +847,19 @@ class Syncing:
         signed = self._accounts.signed_in(state.repository) if entry is not None else None
         return book_view(read.library, read.book_id, read.book, state, entry, signed,
                          self._incoming.get(read.folder)) | more
+
+
+def _message(message) -> str | None:
+    """What a push is, as the protocol takes it: the text trimmed, None when there is none; Invalid
+    when it is not text or is over MESSAGE_LIMIT characters."""
+    if message is None:
+        return None
+    if not isinstance(message, str):
+        raise Invalid(NOT_A_MESSAGE)
+    said = message.strip()
+    if len(said) > MESSAGE_LIMIT:
+        raise Invalid(NOT_A_MESSAGE)
+    return said or None
 
 
 def _minutes(problem: RepositoryError) -> int:

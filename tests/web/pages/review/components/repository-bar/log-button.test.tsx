@@ -7,13 +7,13 @@ import { SyncProvider } from '@contexts/sync';
 import BookLogDialog from '@pages/review/components/book-log-dialog';
 import RepositoryBar from '@pages/review/components/repository-bar';
 import { findElement, getElement } from '../../../../support/elements';
+import { COMMITS, commitsPage } from '../../../../support/commit-routes';
 import { ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { linked } from '../../../../support/sync-views';
 import { t } from '../../../../support/words';
 
 const BOOK_TITLE = 'Births 1946';
-const LOG = 'GET /api/books/a/log';
 
 const mount = () => mountReview(
   <SyncProvider>
@@ -27,7 +27,7 @@ const mount = () => mountReview(
       'GET /api/books/a/sync': ok(linked()),
       'POST /api/books/a/sync/check': ok(linked()),
       'GET /api/repositories': ok({ repositories: [] }),
-      [LOG]: ok({ entries: [], next: null }),
+      [COMMITS]: commitsPage([]),
     },
   },
 );
@@ -45,7 +45,7 @@ describe('<RepositoryBar>', () => {
       fireEvent.click(await findElement('.repository-bar__button--log'));
       const dialog = await findElement('.dialog.book-log');
       expect(getElement('.book-log__title', dialog).textContent).toBe(t('logTitle', { book: BOOK_TITLE }));
-      expect(http.calls.filter((call) => call.path === '/api/books/a/log')).toHaveLength(1);
+      expect(http.calls.filter((call) => call.path === '/api/books/a/commits')).toHaveLength(1);
       fireEvent.click(getElement('.book-log__close', dialog));
     });
   });

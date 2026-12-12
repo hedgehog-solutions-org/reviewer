@@ -1253,6 +1253,63 @@ class ItemRoutesTest(SyncRoutesCase):
         self.assertEqual(self.json("GET", "/api/books/9/log"), (404, {"error": "no such book"}))
         self.assertEqual(self.json("POST", "/api/books/0/log")[0], 404)
 
+    def test_the_books_commits_and_one_commit(self):
+        self.their_edit_approved("Їхнє")
+        status, answer = self.json("GET", "/api/books/0/commits")
+        self.assertEqual((status, sorted(answer), answer["next"]), (200, ["commits", "next"], None))
+        top = answer["commits"][0]
+        self.assertEqual((top["by"], top["email"], top["entries"], top["counts"]),
+                         ("Admin", "admin@example.org", 1, {"record": {"approved": 1}}))
+        self.fake.fail_next(200, {"commits": [], "next": "Y29tbWl0Mg"})
+        self.assertEqual(self.json("GET", "/api/books/0/commits?before=b2xk"), (200, {"commits": [], "next": "Y29tbWl0Mg"}))
+        self.assertIn("before=b2xk", self.fake.requests[-1]["path"])
+        self.assertEqual(self.json("GET", "/api/books/0/commits?before=nowhere")[0], 400)
+        status, one = self.json("GET", f"/api/books/0/commits/{top['id']}")
+        self.assertEqual((status, sorted(one), one["commit"], one["next"]), (200, ["commit", "entries", "next"], top, None))
+        self.assertEqual([(e["action"], e["record"], e["title"]) for e in one["entries"]], [("approved", R2, "Їхнє")])
+        self.fake.fail_next(200, {"commit": top, "entries": [], "next": "ZW50cnky"})
+        self.assertEqual(self.json("GET", f"/api/books/0/commits/{top['id']}?cursor=b2xk")[1]["next"], "ZW50cnky")
+        self.assertIn("cursor=b2xk", self.fake.requests[-1]["path"])
+        self.assertEqual(self.json("GET", f"/api/books/0/commits/{top['id']}?cursor=nowhere")[0], 400)
+
+    def test_a_repository_of_protocol_1_0_answers_not_found_with_its_code(self):
+        self.fake.commits = False
+        for path in ("/api/books/0/commits", "/api/books/0/commits/c1"):
+            status, answer = self.json("GET", path)
+            self.assertEqual((status, answer["code"]), (404, "not_found"), path)
+        self.assertEqual(self.json("GET", "/api/books/0/log")[0], 200)
+
+    def test_commits_ask_with_the_token_and_refuse_a_local_book(self):
+        self.sign_in()
+        self.json("GET", "/api/books/0/commits")
+        self.assertEqual(self.fake.requests[-1]["headers"].get("Authorization"),
+                         f"Bearer {self.repositories.token(self.address)}")
+        for path in ("/api/books/1/commits", "/api/books/1/commits/c1"):
+            self.assertEqual(self.json("GET", path), (409, {"error": "this book does not belong to a repository"}), path)
+        self.assertEqual(self.json("GET", "/api/books/9/commits"), (404, {"error": "no such book"}))
+        self.assertEqual(self.json("POST", "/api/books/0/commits")[0], 404)
+        self.assertEqual(self.json("GET", "/api/books/0/commits/c1/entries")[0], 404)
+
+    def test_a_push_takes_a_message_and_sends_it_with_the_push(self):
+        self.sign_in()
+        self.edit("Дунай Володимир")
+        status, view = self.json("POST", "/api/books/0/push", {"message": " Звірено зі скановим зображенням\n"})
+        self.assertEqual((status, view["pushed"]["sent"]), (200, 1))
+        [pushed] = [r for r in self.fake.requests if r["method"] == "POST" and r["path"].endswith("/changes")]
+        self.assertEqual(json.loads(pushed["body"])["message"], "Звірено зі скановим зображенням")
+        self.assertEqual(self.json("GET", "/api/books/0/commits")[1]["commits"][0]["message"], "Звірено зі скановим зображенням")
+
+    def test_a_message_that_is_not_text_or_is_too_long_is_refused_before_anything_is_sent(self):
+        self.sign_in()
+        self.edit("Дунай Володимир")
+        sent = len(self.fake.requests)
+        for body in ({"message": 5}, {"message": None}, {"message": ["a"]}):
+            self.assertEqual(self.json("POST", "/api/books/0/push", body), (400, {"error": "malformed request"}), body)
+        self.assertEqual(self.json("POST", "/api/books/0/push", {"message": "я" * 501}),
+                         (400, {"error": "a message is text of at most 500 characters"}))
+        self.assertEqual(len(self.fake.requests), sent)
+        self.assertEqual(self.json("POST", "/api/books/0/push", {"only": [], "message": "я" * 500})[0], 200)
+
     def test_their_refusals(self):
         for part in ("nopart", "..", "a%2Fb"):
             self.assertEqual(self.json("GET", f"/api/books/0/parts/{part}/history"),
@@ -1424,7 +1481,7 @@ class PublishRoutesTest(SyncRoutesCase):
 
         def failing(problem):
             class Failing:
-                def push(self, book, only=None):
+                def push(self, book, only=None, message=None):
                     problem.written = {"reread": True, "pulledFirst": pulled}
                     raise problem
             return SyncApi(Failing()).answer("POST", Request(["api", "books", "0", "push"], dict))

@@ -4,7 +4,7 @@ import type { RepositoryViewState } from './use-repository-view';
 
 export interface SyncActions {
   pull(): Promise<void>;
-  push(only?: readonly string[]): Promise<void>;
+  push(only?: readonly string[], message?: string): Promise<boolean>;
   keepLocal(): Promise<void>;
   publish(): Promise<void>;
   signInFirst(): Promise<boolean>;

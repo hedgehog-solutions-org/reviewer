@@ -38,3 +38,26 @@ export interface BookLog {
   readonly entries: readonly LogEntry[];
   readonly next: string | null;
 }
+
+export type CommitCounts = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+export interface BookCommit {
+  readonly id: string;
+  readonly at: string;
+  readonly by: string;
+  readonly email?: string | undefined;
+  readonly message?: string | undefined;
+  readonly entries: number;
+  readonly counts: CommitCounts;
+}
+
+export interface BookCommits {
+  readonly commits: readonly BookCommit[];
+  readonly next: string | null;
+}
+
+export interface CommitEntries {
+  readonly commit: BookCommit;
+  readonly entries: readonly LogEntry[];
+  readonly next: string | null;
+}

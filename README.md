@@ -75,10 +75,10 @@ record by record: what you wrote stays yours to correct, going in at once, until
 accepts it; a change of anything accepted or written by someone else is a suggestion for a
 moderator. Every record shows a line (when, what was done, who wrote it),
 its whole history one click away, and the document icon in the top bar opens the book's
-log, everything anyone did in it; the speech bubble beside it opens the book's discussion,
+log, everything anyone did in it, a push or a decision (a commit) at a time; the speech bubble beside it opens the book's discussion,
 comments in threads that tag people with `@` and reach them by e-mail; the bar counts what a pull would bring (↓) and what a push
 would send (↑). **Push** opens a commit dialog, where you see every local change and choose
-which to send. Names and e-mail addresses are public beside what people did, as in a public
+which to send, and may say in a few words what the push is. Names and e-mail addresses are public beside what people did, as in a public
 repository. The app knows the Hedgehog
 Solutions Repository from the start; others are added by address in **Settings**. Only
 transcripts travel: the scans stay on your computer. What the app keeps beside a book from a
@@ -354,7 +354,7 @@ consent), edit a book's details and publish it, correct their own records (in at
 accepted ones (suggestions), add, move and remove records, mark a part done, have records
 and suggestions accepted, approved and rejected by the admin, rework, send again and remove
 a rejected record, settle conflicts both ways, read the histories of a record, a part's
-status and the description, change the description, find records by name (a spelling
+status and the description, push with a message and read the book's commits, change the description, find records by name (a spelling
 variant, a word with a doubt mark) and download or open a book at one, meet the push limit,
 keep a book the admin removed as a local one, and sign out. Each scenario checks the files
 on disk as well as the answers. It is skipped unless `REPOSITORY_URL` is set, and refuses an

@@ -488,6 +488,11 @@ for that record, part or description. Arrow keys move through the rows, Space ti
   says how many suggestions were sent from **another copy** of this book (on another computer,
   or a download of it into another folder): this copy neither withdraws them nor counts them
   as its own.
+- Under the list is a box for **what this push is**: a few words, at most 500 characters,
+  new lines allowed, never required. It goes to the repository with the push, and everyone who
+  reads the book's log sees it, with your name and address. What you typed and did not send
+  (you closed the dialog, or the push failed) is there when you open the dialog again, until
+  you leave the book; once the repository has taken the push the box is empty.
 - **Cancel** closes the dialog and sends nothing. **Push N changes** sends exactly what is
   ticked.
 
@@ -525,7 +530,19 @@ changes** and the book's name, with how many records are accepted («212 of 340 
 It is what anyone did in the book, newest first, like `git log`. It is open to anyone who can
 read the book, signed in or not.
 
-Each row is one thing done: the date, what happened (created, changed, suggested, accepted,
+Each row is one **commit**: what one push, or one decision of a moderator, wrote in the book,
+newest first. It shows when, who (with the address; a click on it copies it), the message
+that was written with the push or, where there is none, what was done in words («accepted 12
+records», «changed 3 records, added 1», «published the book: 340 records»), and how many
+changes it holds. Click a row, or move with the arrow keys (Home and End go to the ends), to
+see below the list who and when, the whole message and what was done. **Show the changes**
+(or Enter, or a double click) opens the commit: its changes are listed oldest first, as the
+log of a repository without commits lists them (below), and **‹ Back to the list** (or Esc)
+returns to the commits as you left them. A publication's commit has a change for every record,
+so its list loads in pages as you scroll.
+
+A repository that does not keep commits yet (one of protocol 1.0) shows the log as it was:
+each row is one thing done, the date, what happened (created, changed, suggested, accepted,
 approved, rejected and so on), what it is about («14 · Дунай Володимир» for a record, with
 the number its card shows and its doubtful readings marked as on the card; **A record not in
 this copy** when your copy does not hold it;
@@ -538,7 +555,7 @@ below the list: the whole line, the version, the moderator's note, and what the 
 changed. **Show in the book** closes the log and selects that record in the transcript; it is
 offered only for a record this copy holds.
 
-The list loads in pages: more rows come as you scroll near the end, until the whole history
+The lists load in pages: more rows come as you scroll near the end, until the whole history
 is read. Close the log with Esc or ×. A book that a moderator removed has no log.
 
 ### The book's discussion

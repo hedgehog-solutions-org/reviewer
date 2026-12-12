@@ -213,7 +213,7 @@ class RepositoryCase(unittest.TestCase):
 
 class ReadingTest(RepositoryCase):
     def test_info(self):
-        self.assertEqual(self.repo.info(), {"protocol": "1.0", "spec": "1.0", "name": self.fake.name})
+        self.assertEqual(self.repo.info(), {"protocol": "1.1", "spec": "1.0", "name": self.fake.name})
 
     def test_requests_say_what_they_are(self):
         self.repo.info()
@@ -293,6 +293,50 @@ class ReadingTest(RepositoryCase):
             self.assertEqual(self.refused(self.repo.log, book).code, "not_a_repository", answer)
         self.fake.fail_next(200, {"entries": [{"at": "x"}]})
         self.assertEqual(self.repo.log(book), {"entries": [{"at": "x"}]})  # the use case checks the entries
+
+    def test_the_commits_are_asked_a_page_at_a_time_with_the_cursor_and_the_token(self):
+        book = self.fake.seed(book_copy())
+        first = self.repo.commits(book)
+        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/commits?limit=50")
+        self.assertNotIn("Authorization", self.fake.requests[-1]["headers"])
+        self.assertEqual((first["commits"][0]["by"], first["commits"][0]["email"], first["next"]),
+                         ("Seed", "seed@fake.invalid", None))
+        self.fake.fail_next(200, {"commits": [], "next": None})
+        self.repo.commits(book, before="c1", token="tok")
+        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/commits?limit=50&before=c1")
+        self.assertEqual(self.fake.requests[-1]["headers"]["Authorization"], "Bearer tok")
+        self.assertEqual(self.refused(self.repo.commits, book, "nowhere").code, "invalid_request")
+        self.assertEqual(self.refused(self.repo.commits, "nobook").code, "not_found")
+        for answer in ({"commits": {}}, {"next": None}, {"commits": [], "next": 5}):
+            self.fake.fail_next(200, answer)
+            self.assertEqual(self.refused(self.repo.commits, book).code, "not_a_repository", answer)
+        self.fake.fail_next(200, {"commits": [{"id": "c"}], "next": None})
+        self.assertEqual(self.repo.commits(book), {"commits": [{"id": "c"}], "next": None})  # the use case checks them
+
+    def test_one_commit_is_asked_with_its_cursor_and_the_token(self):
+        book = self.fake.seed(book_copy())
+        [commit] = self.repo.commits(book)["commits"]
+        answer = self.repo.commit(book, commit["id"])
+        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/commits/{commit['id']}?limit=50")
+        self.assertEqual((answer["commit"], answer["next"], len(answer["entries"])), (commit, None, commit["entries"]))
+        self.fake.fail_next(200, {"commit": {}, "entries": [], "next": None})
+        self.repo.commit(book, "c/1", cursor="b2xk", token="tok")
+        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/commits/c%2F1?limit=50&cursor=b2xk")
+        self.assertEqual(self.fake.requests[-1]["headers"]["Authorization"], "Bearer tok")
+        self.assertEqual(self.refused(self.repo.commit, book, "nowhere").code, "not_found")
+        self.assertEqual(self.refused(self.repo.commit, book, commit["id"], "nowhere").code, "invalid_request")
+        for answer in ({"commit": {}, "entries": {}, "next": None}, {"entries": [], "next": None},
+                       {"commit": {}, "next": None}, {"commit": {}, "entries": [], "next": 5}):
+            self.fake.fail_next(200, answer)
+            self.assertEqual(self.refused(self.repo.commit, book, commit["id"]).code, "not_a_repository", answer)
+        with self.assertRaises(ValueError):
+            self.repo.commit(book, "..")
+
+    def test_a_repository_of_protocol_1_0_answers_not_found_to_both_commit_requests(self):
+        book = self.fake.seed(book_copy())
+        self.fake.commits = False
+        self.assertEqual(self.refused(self.repo.commits, book).code, "not_found")
+        self.assertEqual(self.refused(self.repo.commit, book, "c1").code, "not_found")
 
     def test_the_discussion_is_read_and_written(self):
         book = self.fake.seed(book_copy())
@@ -608,6 +652,15 @@ class PushingTest(RepositoryCase):
         self.assertEqual(json.loads(sent["body"]), {"changes": inputs})
         self.assertEqual(sent["headers"]["Authorization"], f"Bearer {self.uploader}")
 
+    def test_a_message_goes_in_the_body_with_the_changes_and_the_commit_is_answered(self):
+        inputs = [self.edit(child="Нове")]
+        answer = self.repo.push(self.uploader, self.book, inputs, "Звірено\nзі сканом")
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"]), {"changes": inputs, "message": "Звірено\nзі сканом"})
+        [pushed, _] = self.repo.commits(self.book)["commits"]
+        self.assertEqual((answer["commit"], pushed["message"]), (pushed["id"], "Звірено\nзі сканом"))
+        self.repo.push(self.uploader, self.book, [self.edit(version=2, child="Ще")], None)
+        self.assertEqual(json.loads(self.fake.requests[-1]["body"]).keys(), {"changes"})
+
     def test_the_author_s_own_waiting_items_are_applied_and_adds_always(self):
         added = {"id": "newrecord001", "type": "birth", "year": 1946, "scans": [], "fields": {"child": "Петро"}}
         answer = self.repo.push(self.uploader, self.book, [
@@ -615,10 +668,12 @@ class PushingTest(RepositoryCase):
             {"kind": "add", "part": "births", "after": R1, "content": added},
             {"kind": "remove", "record": R2, "version": 1},
         ])
+        self.assertIsInstance(answer.pop("commit"), str)
         self.assertEqual(answer, {"revision": 2, "results": [{"applied": {"version": 2}}, {"applied": {"version": 1}},
                                                              {"applied": {"version": 2}}]})
         other = {"id": "newrecord002", "type": "birth", "year": 1946, "scans": [], "fields": {"child": "Марія"}}
         answer = self.repo.push(self.token, self.book, [{"kind": "add", "part": "births", "after": None, "content": other}])
+        self.assertIsInstance(answer.pop("commit"), str)
         self.assertEqual(answer, {"revision": 3, "results": [{"applied": {"version": 1}}]})
 
     def test_another_s_change_is_a_suggestion_and_each_input_is_answered_in_its_place(self):
@@ -898,8 +953,8 @@ class FailingTest(RepositoryCase):
     def test_a_proxy_in_the_environment_is_not_used_for_this_computer(self):
         with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "HTTP_PROXY": "http://127.0.0.1:1",
                                           "https_proxy": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1"}):
-            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.0")
-            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.0")
+            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.1")
+            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.1")
 
     def test_no_proxy_for_any_spelling_of_this_computer(self):
         for address, local in (("http://[::1]", True), ("https://[::1]", True), ("http://[::1]:8080", True),
@@ -939,7 +994,7 @@ class FailingTest(RepositoryCase):
         self.assertEqual((error.code, error.status, error.message), ("internal", 503, "Down."))
         self.fake.fail_next(500)
         self.assertEqual(self.refused(self.repo.info).code, "internal")
-        self.assertEqual(self.repo.info()["protocol"], "1.0")
+        self.assertEqual(self.repo.info()["protocol"], "1.1")
 
     def test_the_token_is_not_in_a_url(self):
         token = self.sign_in()["token"]

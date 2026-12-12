@@ -4,6 +4,9 @@ import type { LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
 import { SyncProvider } from '@contexts/sync';
 import { BookLogProvider, useBookLog, useBookLogOpen } from '@contexts/book-log';
+import {
+  COMMITS, NO_COMMITS, commit, commitPath, commitsPage,
+} from '../../support/commit-routes';
 import deferred from '../../support/deferred';
 import { type Call, type Route, ok } from '../../support/fake-http';
 import mountReview from '../../support/mount-review';
@@ -26,13 +29,19 @@ const row = (by: string, record = 'r1'): LogEntry => ({
 
 const page = (entries: readonly LogEntry[], next: string | null = null) => ok({ entries, next });
 
+const COMMITS_PAGE_2 = `${COMMITS}?before=k1`;
+
+const commitEntries = (id: string, entries: readonly LogEntry[], next: string | null = null) => ok({
+  commit: commit(id), entries, next,
+});
+
 const refused = (code: string, error: string): RawAnswer => ({
   status: 422, payload: { code, error },
 });
 
 const Probe = () => {
   const {
-    sheet, close, loadMore, retry, select, show,
+    sheet, close, loadMore, retry, select, show, openCommit, closeCommit,
   } = useBookLog();
 
   const open = useBookLogOpen();
@@ -45,6 +54,12 @@ const Probe = () => {
       <p>{`loading: ${sheet?.loading ? 'yes' : 'no'}`}</p>
       <p>{`failure: ${sheet?.failure ?? '-'}`}</p>
       <p>{`empty: ${sheet?.empty ? 'yes' : 'no'}`}</p>
+      <p>{`commits: ${sheet?.commits?.commits.map((each) => each.id).join(', ') ?? '-'}`}</p>
+      <p>{`commit selected: ${sheet?.commits?.selected ?? '-'}`}</p>
+      <p>{`commits loading: ${sheet?.commits?.loading ? 'yes' : 'no'}`}</p>
+      <p>{`commits failure: ${sheet?.commits?.failure ?? '-'}`}</p>
+      <p>{`commits empty: ${sheet?.commits?.empty ? 'yes' : 'no'}`}</p>
+      <p>{`opened: ${sheet?.opened?.id ?? '-'}`}</p>
       <button type="button" onClick={open}>open log</button>
       <button type="button" onClick={close}>close log</button>
       <button type="button" onClick={() => loadMore(NEAR_END)}>near the end</button>
@@ -52,6 +67,8 @@ const Probe = () => {
       <button type="button" onClick={retry}>retry</button>
       <button type="button" onClick={() => select(1)}>select row 2</button>
       <button type="button" onClick={show}>show in book</button>
+      <button type="button" onClick={openCommit}>open commit</button>
+      <button type="button" onClick={closeCommit}>back to commits</button>
     </div>
   );
 };
@@ -67,6 +84,7 @@ const mount = (routes: Readonly<Record<string, Route>> = {}) => mountReview(
       'GET /api/books/a/sync': ok(linked()),
       'POST /api/books/a/sync/check': ok(linked()),
       'GET /api/repositories': ok({ repositories: [] }),
+      [COMMITS]: NO_COMMITS,
       [LOG]: page([row('Ivan'), row('Olena', 'r3')], 'c1'),
       ...routes,
     },
@@ -215,6 +233,7 @@ describe('<BookLogProvider>', () => {
       });
 
       press('open log');
+      await flush();
       press('close log');
       press('open log');
       await findProbeReading('rows', 'Olena');
@@ -285,6 +304,325 @@ describe('<BookLogProvider>', () => {
       press('show in book');
       await flush();
       expect(probeReading('log')).toBe('of a');
+    });
+  });
+
+  describe('the book\'s commits', () => {
+    const THREE = [commit('c1'), commit('c2')];
+
+    const withCommits = (more: Readonly<Record<string, Route>> = {}) => mount({
+      [COMMITS]: commitsPage(THREE, 'k1'), ...more,
+    });
+
+    it('reads the first page of the commits when opened, selects the first, and asks no log', async () => {
+      const { http } = await withCommits();
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      expect(probeReading('commit selected')).toBe('0');
+      expect(probeReading('rows')).toBe('');
+      expect(probeReading('opened')).toBe('-');
+      expect(asked(http, COMMITS)).toBe(1);
+      expect(asked(http, LOG)).toBe(0);
+    });
+
+    it('says it is loading while the first page is asked for, with no commits yet', async () => {
+      const held = deferred<RawAnswer>();
+      await withCommits({ [COMMITS]: () => held.promise });
+      press('open log');
+      await findProbeReading('loading', 'yes');
+      expect(probeReading('commits')).toBe('-');
+      held.resolve(commitsPage(THREE));
+      await findProbeReading('commits', 'c1, c2');
+      expect(probeReading('loading')).toBe('no');
+    });
+
+    it('says there is nothing once an empty page has ended the list', async () => {
+      await withCommits({ [COMMITS]: commitsPage([]) });
+      press('open log');
+      await findProbeReading('commits empty', 'yes');
+    });
+
+    it('asks for the log of single changes where the repository answers not found, and has no commits', async () => {
+      const { http } = await mount();
+      press('open log');
+      await findProbeReading('rows', 'Ivan, Olena');
+      expect(probeReading('commits')).toBe('-');
+      expect(asked(http, COMMITS)).toBe(1);
+      expect(asked(http, LOG)).toBe(1);
+    });
+
+    it('says why where the first page is refused otherwise, asks no log, and Retry asks the commits again', async () => {
+      let answers = 0;
+
+      const { http } = await withCommits({
+        [COMMITS]: () => {
+          answers += 1;
+
+          return answers === 1 ? refused('unavailable', 'down') : commitsPage(THREE);
+        },
+      });
+
+      press('open log');
+      await findProbeReading('failure', 'Down.');
+      expect(asked(http, LOG)).toBe(0);
+      press('retry');
+      await findProbeReading('commits', 'c1, c2');
+      expect(asked(http, COMMITS)).toBe(2);
+      expect(probeReading('failure')).toBe('-');
+    });
+
+    it('says Reviewer is not responding when the first page gets no answer', async () => {
+      const { http } = await withCommits({ [COMMITS]: new Error('down') });
+      press('open log');
+      await findProbeReading('failure', NOT_RESPONDING);
+      expect(asked(http, LOG)).toBe(0);
+    });
+
+    it('says the book was removed when the repository no longer has it', async () => {
+      await withCommits({ [COMMITS]: refused('book_removed', 'gone') });
+      press('open log');
+      await findProbeReading('failure', REMOVED);
+    });
+
+    it('asks for the page after the last one when scrolled near its end, one at a time', async () => {
+      const held = deferred<RawAnswer>();
+      const { http } = await withCommits({ [COMMITS_PAGE_2]: () => held.promise });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('far from the end');
+      await flush();
+      expect(asked(http, COMMITS_PAGE_2)).toBe(0);
+      press('near the end');
+      press('near the end');
+      await findProbeReading('commits loading', 'yes');
+      expect(asked(http, COMMITS_PAGE_2)).toBe(1);
+      held.resolve(commitsPage([commit('c3')]));
+      await findProbeReading('commits', 'c1, c2, c3');
+      press('near the end');
+      await flush();
+      expect(asked(http, COMMITS_PAGE_2)).toBe(1);
+    });
+
+    it('a refused later page says why on the commits, keeps them, and Retry asks for it again', async () => {
+      let answers = 0;
+
+      const { http } = await withCommits({
+        [COMMITS_PAGE_2]: () => {
+          answers += 1;
+
+          return answers === 1 ? refused('unavailable', 'down') : commitsPage([commit('c3')]);
+        },
+      });
+
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('near the end');
+      await findProbeReading('commits failure', 'Down.');
+      expect(probeReading('commits')).toBe('c1, c2');
+      press('retry');
+      await findProbeReading('commits', 'c1, c2, c3');
+      expect(asked(http, COMMITS_PAGE_2)).toBe(2);
+    });
+
+    it('opening a commit asks its entries, which come in place of the log\'s', async () => {
+      const { http } = await withCommits({ [commitPath('c1')]: commitEntries('c1', [row('Ivan'), row('Olena', 'r3')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan, Olena');
+      expect(probeReading('opened')).toBe('c1');
+      expect(probeReading('selected')).toBe('0');
+      expect(asked(http, commitPath('c1'))).toBe(1);
+    });
+
+    it('opens the commit that is selected', async () => {
+      const { http } = await withCommits({ [commitPath('c2')]: commitEntries('c2', [row('Taras')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('select row 2');
+      await findProbeReading('commit selected', '1');
+      press('open commit');
+      await findProbeReading('rows', 'Taras');
+      expect(probeReading('opened')).toBe('c2');
+      expect(asked(http, commitPath('c1'))).toBe(0);
+    });
+
+    it('says it is loading while the entries are asked for, and the commits stay', async () => {
+      const held = deferred<RawAnswer>();
+      await withCommits({ [commitPath('c1')]: () => held.promise });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('loading', 'yes');
+      expect(probeReading('rows')).toBe('');
+      expect(probeReading('commits')).toBe('c1, c2');
+      held.resolve(commitEntries('c1', [row('Ivan')]));
+      await findProbeReading('rows', 'Ivan');
+      expect(probeReading('loading')).toBe('no');
+    });
+
+    it('reads the entries of a commit a page at a time from the cursor of the page before', async () => {
+      const { http } = await withCommits({
+        [commitPath('c1')]: commitEntries('c1', [row('Ivan')], 'e2'),
+        [commitPath('c1', 'e2')]: commitEntries('c1', [row('Olena')]),
+      });
+
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan');
+      press('near the end');
+      await findProbeReading('rows', 'Ivan, Olena');
+      press('near the end');
+      await flush();
+      expect(asked(http, commitPath('c1', 'e2'))).toBe(1);
+    });
+
+    it('says why where the entries are refused, and Retry asks for them again', async () => {
+      let answers = 0;
+
+      await withCommits({
+        [commitPath('c1')]: () => {
+          answers += 1;
+
+          return answers === 1 ? refused('unavailable', 'down') : commitEntries('c1', [row('Ivan')]);
+        },
+      });
+
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('failure', 'Down.');
+      press('retry');
+      await findProbeReading('rows', 'Ivan');
+      expect(probeReading('failure')).toBe('-');
+    });
+
+    it('going back shows the commits as they were, with the same one selected, and asks nothing', async () => {
+      const { http } = await withCommits({ [commitPath('c2')]: commitEntries('c2', [row('Taras')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('select row 2');
+      await findProbeReading('commit selected', '1');
+      press('open commit');
+      await findProbeReading('rows', 'Taras');
+      const before = http.calls.length;
+      press('back to commits');
+      await findProbeReading('opened', '-');
+      expect(probeReading('commits')).toBe('c1, c2');
+      expect(probeReading('commit selected')).toBe('1');
+      expect(probeReading('rows')).toBe('');
+      expect(http.calls).toHaveLength(before);
+    });
+
+    it('opening a commit again reads its entries again, from the first page', async () => {
+      const { http } = await withCommits({ [commitPath('c1')]: commitEntries('c1', [row('Ivan')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan');
+      press('back to commits');
+      await findProbeReading('opened', '-');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan');
+      expect(asked(http, commitPath('c1'))).toBe(2);
+    });
+
+    it('an answer of a commit gone back from does not join the next one opened', async () => {
+      const first = deferred<RawAnswer>();
+
+      await withCommits({
+        [commitPath('c1')]: () => first.promise,
+        [commitPath('c2')]: commitEntries('c2', [row('Taras')]),
+      });
+
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('opened', 'c1');
+      press('back to commits');
+      press('select row 2');
+      press('open commit');
+      await findProbeReading('rows', 'Taras');
+      first.resolve(commitEntries('c1', [row('Ivan')]));
+      await flush();
+      expect(probeReading('rows')).toBe('Taras');
+      expect(probeReading('opened')).toBe('c2');
+    });
+
+    it('an answer after the log was closed is dropped, of the commits and of a commit', async () => {
+      const commits = deferred<RawAnswer>();
+      await withCommits({ [COMMITS]: () => commits.promise });
+      press('open log');
+      press('close log');
+      commits.resolve(commitsPage(THREE));
+      await flush();
+      expect(probeReading('log')).toBe('-');
+    });
+
+    it('an answer of a commit after another book was opened is dropped', async () => {
+      const held = deferred<RawAnswer>();
+      await withCommits({ [commitPath('c1')]: () => held.promise });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      press('open b');
+      await findProbeReading('book', 'b at 1');
+      held.resolve(commitEntries('c1', [row('Ivan')]));
+      await flush();
+      expect(probeReading('log')).toBe('-');
+    });
+
+    it('opening a commit with none selected asks nothing', async () => {
+      const { http } = await withCommits({ [COMMITS]: commitsPage([]) });
+      press('open log');
+      await findProbeReading('commits empty', 'yes');
+      press('open commit');
+      await flush();
+      expect(probeReading('opened')).toBe('-');
+      expect(http.calls.filter((each) => each.path.includes('/commits/'))).toHaveLength(0);
+    });
+
+    it('opening a commit where the repository has none asks nothing', async () => {
+      const { http } = await mount();
+      press('open log');
+      await findProbeReading('rows', 'Ivan, Olena');
+      press('open commit');
+      await flush();
+      expect(probeReading('opened')).toBe('-');
+      expect(http.calls.filter((each) => each.path.includes('/commits/'))).toHaveLength(0);
+    });
+
+    it('a commit\'s entry shows its record in the transcript, as the log\'s does', async () => {
+      await withCommits({ [commitPath('c1')]: commitEntries('c1', [row('Ivan'), row('Olena', 'r3')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan, Olena');
+      press('select row 2');
+      await findProbeReading('selected', '1');
+      press('show in book');
+      await findProbeReading('record', 'r3');
+      expect(probeReading('log')).toBe('-');
+    });
+
+    it('shows nothing while the commits are listed', async () => {
+      await withCommits();
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('show in book');
+      await flush();
+      expect(probeReading('log')).toBe('of a');
+    });
+
+    it('closes when the book is read again, with a commit open or not', async () => {
+      await withCommits({ [commitPath('c1')]: commitEntries('c1', [row('Ivan')]) });
+      press('open log');
+      await findProbeReading('commits', 'c1, c2');
+      press('open commit');
+      await findProbeReading('rows', 'Ivan');
+      press('reopen');
+      await findProbeReading('log', '-');
     });
   });
 });

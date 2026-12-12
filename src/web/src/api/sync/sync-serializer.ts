@@ -9,9 +9,19 @@ export const serializeDuplicatesToApi = (id: string, repository: string): string
   return `${bookPath(id, 'duplicates')}?${query.toString()}`;
 };
 
-export const serializePushToApi = (only?: readonly string[]): object | undefined => (
-  only === undefined ? undefined : { only }
-);
+export const serializePushToApi = (
+  only?: readonly string[],
+  message?: string,
+): object | undefined => {
+  if (only === undefined && message === undefined) {
+    return undefined;
+  }
+
+  return {
+    ...(only === undefined ? {} : { only }),
+    ...(message === undefined ? {} : { message }),
+  };
+};
 
 export const serializeUndoTargetToApi = (target: UndoTarget): UndoTarget => (
   undoTargetSchema.parse(target)
