@@ -33,6 +33,16 @@ class Settings:
         """The repositories the person added, as {address, name}; not the built-in one."""
         return [dict(r) for r in self._preferences.repositories]
 
+    @property
+    def skipped(self) -> str:
+        """The version whose update the person skipped, or ""."""
+        return self._preferences.skipped
+
+    def skip(self, version: str) -> None:
+        with self._lock:
+            self._preferences.skip(version)
+            self._save()
+
     def add_repository(self, address: str, name: str) -> None:
         with self._lock:
             self._preferences.add_repository(address, name)

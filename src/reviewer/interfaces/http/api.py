@@ -40,6 +40,7 @@ Messages are English and fixed: the page translates them by their exact text
     GET    /api/books/<id>/discussion, .../summary    the book's discussion in its repository: sync_api.py
     POST   /api/books/<id>/discussion, .../read       a comment written, the comments read: the same
     DELETE /api/books/<id>/discussion/<comment>       a comment removed: the same
+    /api/update...                        a newer release of the app, and updating to it: update_api.py
 """
 import threading
 from collections.abc import Callable
@@ -124,10 +125,11 @@ class Request:
 
 
 class Api:
-    def __init__(self, session: Session, lock: threading.Lock, repositories=None, sync=None):
+    def __init__(self, session: Session, lock: threading.Lock, repositories=None, sync=None, update=None):
         self.session = session
         self.repositories = repositories  # answers /api/repositories...: owns(parts), answer(method, request)
         self.sync = sync  # answers a book's /sync, /pull and /push routes, as `repositories` does
+        self.update = update  # answers /api/update..., as `repositories` does
         self.lock = lock  # one change at a time, also across a folder switch
 
     def get(self, request: Request) -> Response:
@@ -136,6 +138,8 @@ class Api:
             return self.repositories.answer("GET", request)
         if self._is_sync(request):
             return self.sync.answer("GET", request)
+        if self._is_update(request):
+            return self.update.answer("GET", request)
         if parts == ["api", "state"]:
             return Json(200, self.session.state())
         library = self.session.library  # read once: a folder switch cannot split a request in two
@@ -158,6 +162,8 @@ class Api:
             return self.repositories.answer("POST", request)
         if self._is_sync(request):
             return self.sync.answer("POST", request)
+        if self._is_update(request):
+            return self.update.answer("POST", request)
         if request.parts == ["api", "close"]:
             with self.lock:
                 self.session.close()
@@ -218,6 +224,9 @@ class Api:
 
     def _is_sync(self, request: Request) -> bool:
         return self.sync is not None and self.sync.owns(request.parts)
+
+    def _is_update(self, request: Request) -> bool:
+        return self.update is not None and self.update.owns(request.parts)
 
     @staticmethod
     def _needs_library(parts: list[str]) -> bool:

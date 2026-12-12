@@ -1,12 +1,14 @@
 """What Reviewer remembers between launches: the theme, the language, the share of the
 review screen given to the scan, the recently opened folders and where the reviewer
-stopped in each of them.
+stopped in each of them, and the version of the app whose update the person skipped.
 
 Read from whatever was stored, a value that is missing or wrong means its default: the
 app must open either way.
 """
 import math
 from dataclasses import dataclass, field
+
+from reviewer.domain.updates import parse_version
 
 THEMES = ("system", "light", "dark")
 LANGUAGES = ("en", "uk")
@@ -46,6 +48,7 @@ class Preferences:
     recent: list[str] = field(default_factory=list)
     positions: dict[str, dict] = field(default_factory=dict)  # folder -> {"book": name, "record": id}
     repositories: list[dict] = field(default_factory=list)  # {"address", "name"}: the added ones only
+    skipped: str = ""  # the version whose update the person chose to skip; "" when none
 
     @classmethod
     def from_dict(cls, data) -> "Preferences":
@@ -75,13 +78,15 @@ class Preferences:
             for entry in repositories:
                 if is_repository(entry) and entry["address"] not in [r["address"] for r in preferences.repositories]:
                     preferences.repositories.append({"address": entry["address"], "name": entry["name"]})
+        if parse_version(data.get("skipped")) is not None:
+            preferences.skipped = data["skipped"]
         return preferences
 
     def to_dict(self) -> dict:
         self._forget_positions_of_gone_folders()
         return {"theme": self.theme, "language": self.language, "split": self.split,
                 "recent": self.recent, "positions": self.positions,
-                "repositories": self.repositories}
+                "repositories": self.repositories, "skipped": self.skipped}
 
     def set_theme(self, theme: str) -> None:
         if theme not in THEMES:
@@ -129,6 +134,11 @@ class Preferences:
 
     def remove_repository(self, address: str) -> None:
         self.repositories = [r for r in self.repositories if r["address"] != address]
+
+    def skip(self, version: str) -> None:
+        if parse_version(version) is None:
+            raise ValueError("a version is three numbers: 1.2.0")
+        self.skipped = version
 
     def _forget_positions_of_gone_folders(self) -> None:
         self.positions = {f: p for f, p in self.positions.items() if f in self.recent}
