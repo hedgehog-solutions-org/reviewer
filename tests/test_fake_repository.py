@@ -77,7 +77,7 @@ class FakeCase(unittest.TestCase):
     def sign_in(self, email, name):
         self.assertEqual(self.http.call("POST", "/v1/auth/code", {"email": email}).status, 204)
         answer = self.http.call("POST", "/v1/auth/session",
-                                {"email": email, "code": self.fake.code_for(email), "name": name, "consent": True})
+                                {"email": email, "code": self.fake.code_for(email), "name": name, "consent": True, "rules": True})
         return answer.body["token"]
 
     def changes(self, since=0, token=None):
@@ -1048,23 +1048,61 @@ class RulesAndMessagesTest(FakeCase):
             answer = self.http.get(path)
             self.assertEqual((answer.status, answer.code), (404, "not_found"), path)
 
-    def test_a_sign_in_notes_when_the_rules_were_confirmed(self):
-        self.assertIn(OLENA, self.fake.rules_confirmed)  # a first sign-in's consent stands for it
-        del self.fake.rules_confirmed[OLENA]
+    def test_a_first_sign_in_requires_rules_even_at_the_admin_address(self):
+        for email, role in (("new@example.org", "contributor"), (self.fake.admin_email, "admin")):
+            with self.subTest(role=role):
+                self.http.call("POST", "/v1/auth/code", {"email": email})
+                body = {"email": email, "code": self.fake.code_for(email), "name": "New account", "consent": True}
+                for rules in ({}, {"rules": False}, {"rules": 1}, {"rules": "true"}):
+                    answer = self.http.call("POST", "/v1/auth/session", body | rules)
+                    self.assertEqual((answer.status, answer.code), (422, "rules_required"), rules)
+                    self.assertNotIn(email, self.fake.rules_confirmed)
+                    with self.assertRaises(KeyError):
+                        self.fake.account_id(email)
+                answer = self.http.call("POST", "/v1/auth/session", body | {"rules": True})
+                self.assertEqual(answer.status, 200)
+                self.assertEqual(answer.body["account"]["role"], role)
+                self.assertRegex(self.fake.rules_confirmed[email], r"^\d{4}-")
+
+    def test_a_returning_contributor_must_confirm_again_regardless_of_a_claimed_role(self):
+        confirmed = self.fake.rules_confirmed[OLENA]
         self.http.call("POST", "/v1/auth/code", {"email": OLENA})
-        self.http.call("POST", "/v1/auth/session", {"email": OLENA, "code": self.fake.code_for(OLENA)})
-        self.assertNotIn(OLENA, self.fake.rules_confirmed)  # none is refused for lacking it
-        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
-        answer = self.http.call("POST", "/v1/auth/session",
-                                {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
+        body = {"email": OLENA, "code": self.fake.code_for(OLENA)}
+        for fields in ({}, {"role": "admin", "rules": False}, {"role": "moderator"}):
+            answer = self.http.call("POST", "/v1/auth/session", body | fields)
+            self.assertEqual((answer.status, answer.code), (422, "rules_required"), fields)
+            self.assertEqual(self.fake.rules_confirmed[OLENA], confirmed)
+        answer = self.http.call("POST", "/v1/auth/session", body | {"rules": True})
         self.assertEqual(answer.status, 200)
-        self.assertRegex(self.fake.rules_confirmed[OLENA], r"^\d{4}-")
+        self.assertGreater(self.fake.rules_confirmed[OLENA], confirmed)
+
+    def test_an_existing_moderator_or_admin_can_sign_in_without_recording_unconfirmed_rules(self):
+        self.sign_in(self.fake.admin_email, "Admin")
+        for email, role in ((MARIA, "moderator"), (self.fake.admin_email, "admin")):
+            with self.subTest(role=role):
+                del self.fake.rules_confirmed[email]
+                confirmed = None
+                for rules in ({}, {"rules": False}, {"rules": True}, {}):
+                    self.http.call("POST", "/v1/auth/code", {"email": email})
+                    answer = self.http.call("POST", "/v1/auth/session",
+                                            {"email": email, "code": self.fake.code_for(email)} | rules)
+                    self.assertEqual(answer.status, 200)
+                    self.assertEqual(answer.body["account"]["role"], role)
+                    if rules.get("rules") is True:
+                        confirmed = self.fake.rules_confirmed[email]
+                        self.assertRegex(confirmed, r"^\d{4}-")
+                    elif confirmed is None:
+                        self.assertNotIn(email, self.fake.rules_confirmed)
+                    else:
+                        self.assertEqual(self.fake.rules_confirmed[email], confirmed)
 
     def test_a_repository_of_1_0_notes_nothing_of_the_rules(self):
         self.fake.protocol = "1.0"
         self.fake.rules_confirmed.clear()
         self.http.call("POST", "/v1/auth/code", {"email": OLENA})
-        self.http.call("POST", "/v1/auth/session", {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
+        answer = self.http.call("POST", "/v1/auth/session",
+                                {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
+        self.assertEqual(answer.status, 200)
         self.assertEqual(self.fake.rules_confirmed, {})
 
 
@@ -1202,7 +1240,7 @@ class DeterminismTest(unittest.TestCase):
         http = Client(fake.start())
         http.call("POST", "/v1/auth/code", {"email": OLENA})
         token = http.call("POST", "/v1/auth/session", {"email": OLENA, "code": fake.code_for(OLENA), "name": "Olena",
-                                                       "consent": True}).body["token"]
+                                                       "consent": True, "rules": True}).body["token"]
         book = http.call("POST", "/v1/books", document(), token).body["id"]
         self.assertTrue(book.startswith("id"))
         adds = [{"kind": "add", "part": "births", "after": None, "content": record(f"newrecord000{n}", "Х")} for n in (1, 2)]

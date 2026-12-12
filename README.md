@@ -84,9 +84,10 @@ would send (↑). **Push** opens a commit dialog, where you see every local chan
 which to send, and may say in a few words what the push is. Names and e-mail addresses are public beside what people did, as in a public
 repository. The app knows the Hedgehog
 Solutions Repository from the start; others are added by address in **Settings**. A repository
-of protocol 1.1 has rules, linked from Settings and from the sign-in, which you accept by a tick
-before every sign-in, and may send messages to everyone who uses it: the bell on the home screen
-and in the review top bar opens them. Only
+of protocol 1.1 has rules, linked from Settings and from the sign-in. Reviewer asks everyone to
+accept them before every sign-in; the repository requires the confirmation unless the account
+is already a moderator or admin. The repository may also send messages to everyone who uses it:
+the bell on the home screen and in the review top bar opens them. Only
 transcripts travel: the scans stay on your computer. What the app keeps beside a book from a
 repository is `.repository.json`; the sign-in sessions are in `tokens.json`, readable only
 by you.
@@ -358,8 +359,10 @@ refuses test ids) for every test under `tests/web`; the Playwright tests follow 
 ### The end-to-end test
 
 `tests/test_end_to_end.py` runs the app against a real repository server on this computer:
-two people, each with an app of their own, sign in for the first time (the rules, a name, then
-consent), edit a book's details and publish it, correct their own records (in at once) and
+two contributors, each with an app of their own, sign in (name and consent on the first
+sign-in; explicit rules confirmation on both the first and later sign-ins). The existing
+admin can sign in directly without confirming again. The contributors edit a book's details
+and publish it, correct their own records (in at once) and
 accepted ones (suggestions), add, move and remove records, mark a part done, have records
 and suggestions accepted, approved and rejected by the admin, rework, send again and remove
 a rejected record, settle conflicts both ways, read the histories of a record, a part's

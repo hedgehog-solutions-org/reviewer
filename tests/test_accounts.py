@@ -60,7 +60,7 @@ class AccountsCase(unittest.TestCase):
             accounts.sign_in(address, EMAIL, code, "Олена")
         self.assertEqual(asked.exception.code, "consent_required")
         accounts.request_code(address, EMAIL)
-        return accounts.sign_in(address, EMAIL, fake.code_for(EMAIL), "Олена", True)
+        return accounts.sign_in(address, EMAIL, fake.code_for(EMAIL), "Олена", True, rules=True)
 
 
 class ListTest(AccountsCase):
@@ -208,8 +208,11 @@ class SignInTest(AccountsCase):
         self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
         self.accounts.sign_out(self.address)
         self.accounts.request_code(self.address, EMAIL)
-        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+        with self.assertRaises(RepositoryError) as refused:
+            self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+        self.assertEqual((refused.exception.status, refused.exception.code), (422, "rules_required"))
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
+        self.assertIsNone(self.accounts.token(self.address))
 
     def test_a_first_sign_in_needs_a_name_then_consent(self):
         account = self.sign_in()
@@ -222,7 +225,8 @@ class SignInTest(AccountsCase):
         self.fake.refuse_connections = True
         self.assertEqual(self.accounts.list()[0]["account"]["name"], "Олена")
 
-    def test_a_later_sign_in_needs_only_the_code(self):
+    def test_a_later_sign_in_to_a_repository_of_1_0_needs_only_the_code(self):
+        self.fake.protocol = "1.0"
         self.sign_in()
         self.accounts.sign_out(self.address)
         self.accounts.request_code(self.address, EMAIL)
@@ -600,7 +604,7 @@ class RemovedMeanwhileTest(AccountsCase):
             other.request_code = None
             real.request_code(EMAIL)
             with self.assertRaises(Invalid) as refused:
-                accounts.sign_in(other.address, EMAIL, other.code_for(EMAIL), "Олена", True)
+                accounts.sign_in(other.address, EMAIL, other.code_for(EMAIL), "Олена", True, rules=True)
             self.assertEqual(str(refused.exception), "no such repository")
             self.assertEqual(len(racing.closed), 1)
             self.assertNotIn(other.address, self.tokens_path.read_text() if self.tokens_path.exists() else "")
@@ -614,7 +618,7 @@ class NewerSessionTest(AccountsCase):
 
         def action(repository, token):
             self.accounts.request_code(self.address, EMAIL)  # meanwhile the person signs in again
-            self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+            self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), rules=True)
             raise RepositoryError("unauthorized", "Your session has ended.", 401)
         with self.assertRaises(SignInNeeded):
             self.accounts.call(self.address, action)
@@ -629,7 +633,7 @@ class NewerSessionTest(AccountsCase):
             tried.append(token)
             if token is not None:
                 self.accounts.request_code(self.address, EMAIL)
-                self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+                self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), rules=True)
                 raise RepositoryError("unauthorized", "Your session has ended.", 401)
             return "done"
         self.assertEqual(self.accounts.call_open(self.address, action), "done")
@@ -676,5 +680,5 @@ class TimestampTest(unittest.TestCase):
                                       factory=lambda address: HttpRepository(address, timeout=5),
                                       built_in_address=fake.address)
             accounts.request_code(fake.address, EMAIL)
-            accounts.sign_in(fake.address, EMAIL, fake.code_for(EMAIL), "Олена", True)
+            accounts.sign_in(fake.address, EMAIL, fake.code_for(EMAIL), "Олена", True, rules=True)
             self.assertIsNotNone(accounts.token(fake.address))

@@ -265,10 +265,11 @@ minutes, and a repository mails at most a few codes an hour to one address. **Se
 code** asks for another; **Use another address** goes back.
 
 A repository of protocol 1.1 has **rules**, a page of its own that **Rules** (beside its name in
-the sign-in and in Settings) opens in your browser. Before every sign-in, the first and each
-later one, you tick **I have read the rules of … and accept them**, beside the same link; the
-tick is asked again each time and is not kept. A repository of 1.0 has no rules page, no link
-and no box.
+the sign-in and in Settings) opens in your browser. Reviewer asks everyone to tick **I have
+read the rules of … and accept them** before every sign-in. The repository records when you
+explicitly confirm the rules. It rejects a sign-in without confirmation unless your account
+already has the moderator or admin role, but Reviewer still asks for the tick each time and
+never remembers it. A repository of 1.0 has no rules page, no link and no box.
 
 The first time you sign in to a repository it asks two things more:
 

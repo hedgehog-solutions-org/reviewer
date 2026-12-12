@@ -199,7 +199,7 @@ class RepositoryCase(unittest.TestCase):
 
     def sign_in(self, email=EMAIL, name="Olena"):
         self.repo.request_code(email)
-        return self.repo.open_session(email, self.fake.code_for(email), name, True)
+        return self.repo.open_session(email, self.fake.code_for(email), name, True, rules=True)
 
     def publish(self, token=None, book=None):
         token = token or self.sign_in()["token"]
@@ -549,11 +549,12 @@ class MessagesTest(RepositoryCase):
 class SigningInTest(RepositoryCase):
     def test_rules_are_sent_only_when_given(self):
         self.repo.request_code(EMAIL)
-        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), "Olena", True)
-        self.assertNotIn(b"rules", self.fake.requests[-1]["body"])
-        self.repo.request_code(EMAIL)
-        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), None, None, True)
-        self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
+        code = self.fake.code_for(EMAIL)
+        error = self.refused(self.repo.open_session, EMAIL, code, "Olena", True)
+        self.assertEqual((error.status, error.code), (422, "rules_required"))
+        self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
+        self.repo.open_session(EMAIL, code, "Olena", True, rules=True)
+        self.assertIs(json.loads(self.fake.requests[-1]["body"])["rules"], True)
         self.assertIn(EMAIL, self.fake.rules_confirmed)
 
     def test_a_first_sign_in_asks_for_a_name_then_consent(self):
@@ -563,17 +564,20 @@ class SigningInTest(RepositoryCase):
         self.assertEqual((error.code, error.status), ("name_required", 422))
         error = self.refused(self.repo.open_session, EMAIL, code, "Olena")
         self.assertEqual(error.code, "consent_required")
-        session = self.repo.open_session(EMAIL, code, "Olena", True)
+        session = self.repo.open_session(EMAIL, code, "Olena", True, rules=True)
         self.assertEqual(session["account"]["name"], "Olena")
         self.assertEqual(session["account"]["role"], "contributor")
         self.assertRegex(session["expiresAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
         self.assertEqual(self.repo.account(session["token"]), session["account"])
 
-    def test_a_later_sign_in_needs_only_the_code(self):
-        self.sign_in()
+    def test_a_later_sign_in_to_a_repository_of_1_0_needs_only_the_code(self):
+        self.fake.protocol = "1.0"
+        self.repo.request_code(EMAIL)
+        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), "Olena", True)
         self.repo.request_code(EMAIL)
         session = self.repo.open_session(EMAIL, self.fake.code_for(EMAIL))
         self.assertEqual(session["account"]["name"], "Olena")
+        self.assertEqual(self.fake.rules_confirmed, {})
 
     def test_a_wrong_code(self):
         self.repo.request_code(EMAIL)

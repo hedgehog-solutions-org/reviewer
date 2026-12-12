@@ -840,7 +840,8 @@ class RepositoriesTest(ServerCase):
         self.assertEqual(body["error"], "A first sign-in needs a name.")
         status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена"))
         self.assertEqual((status, body["need"]), (422, "consent"))
-        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        status, body = self.json("POST", "/api/repositories/session",
+                                 self.session_body(name="Олена", consent=True, rules=True))
         self.assertEqual(status, 200)
         self.assertEqual(set(body), {"account"})
         self.assertEqual(set(body["account"]), {"id", "name", "role"})
@@ -855,7 +856,8 @@ class RepositoriesTest(ServerCase):
         self.assertIn(self.email, self.fake.rules_confirmed)
 
     def test_the_rules_are_sent_only_when_the_page_sends_them(self):
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.assertEqual((status, body["code"]), (422, "rules_required"))
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
 
     def test_the_list_knows_the_protocol_once_the_repository_has_been_asked(self):
@@ -876,14 +878,14 @@ class RepositoriesTest(ServerCase):
         self.assertEqual((status, body["code"]), (401, "wrong_code"))
 
     def test_sign_out(self):
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True, rules=True))
+        self.json("POST", "/api/repositories/session", self.session_body(rules=True))
         self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
                          (200, {"sessionEnded": True}))
         self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["account"])
 
     def test_sign_out_when_the_repository_is_gone(self):
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True, rules=True))
         self.fake.refuse_connections = True
         self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
                          (200, {"sessionEnded": False}))
@@ -922,7 +924,8 @@ class RepositoriesTest(ServerCase):
         answers.append(self.call("POST", "/api/repositories/code", {"repository": self.address, "email": self.email}))
         code = self.fake.code_for(self.email)
         answers.append(self.call("POST", "/api/repositories/session", {
-            "repository": self.address, "email": self.email, "code": code, "name": "Олена", "consent": True}))
+            "repository": self.address, "email": self.email, "code": code, "name": "Олена", "consent": True,
+            "rules": True}))
         answers.append(self.call("GET", "/api/repositories"))
         answers.append(self.call("GET", "/api/state"))
         with FakeRepository() as other:
@@ -1041,7 +1044,7 @@ class SyncRoutesCase(ServerCase):
     def sign_in(self):
         self.repositories.request_code(self.address, "olena@example.org")
         self.repositories.sign_in(self.address, "olena@example.org", self.fake.code_for("olena@example.org"),
-                                  "Олена", True)
+                                  "Олена", True, rules=True)
 
     def edit(self, child):
         version = json.loads(self.call("GET", "/api/books/0")[2])["version"]
@@ -1050,7 +1053,8 @@ class SyncRoutesCase(ServerCase):
     def their_edit_approved(self, child):
         repo = HttpRepository(self.address, timeout=5)
         repo.request_code("bohdan@example.org")
-        token = repo.open_session("bohdan@example.org", self.fake.code_for("bohdan@example.org"), "Богдан", True)["token"]
+        token = repo.open_session("bohdan@example.org", self.fake.code_for("bohdan@example.org"),
+                                  "Богдан", True, rules=True)["token"]
         row = next(r for r in repo.changes(self.book, 0, None)["records"] if r["id"] == R2)
         content = row["content"] | {"fields": {"child": child}}
         [taken] = repo.push(token, self.book, [{"kind": "edit", "record": R2, "version": row["version"],

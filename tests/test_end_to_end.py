@@ -14,9 +14,9 @@ REPOSITORY_ADMIN is the server's ADMIN_EMAIL (admin@example.org by default, as t
 wrangler.jsonc has it). Record search needs the server's indexing job: the test runs it once
 through `/__scheduled`, which `wrangler dev --test-scheduled` answers.
 
-Everything the people do goes through the Reviewer's own local API, as the page sends it;
-only the moderation (accept, reject, approve, remove) goes straight to the repository, with
-the admin's token. The scenarios run in order, each on what the one before left; each checks
+Everything the contributors do goes through the Reviewer's own local API, as the page sends it;
+the admin signs in and moderates (accept, reject, approve, remove) straight through the repository.
+The scenarios run in order, each on what the one before left; each checks
 the documents and sync files on disk as well as the answers.
 
 Every run needs fresh server state: an address may ask for 5 sign-in codes an hour, and an
@@ -263,13 +263,14 @@ class EndToEndTest(unittest.TestCase):
 
     def admin(self) -> str:
         if EndToEndTest.admin_token is None:
-            mark = self.log.mark()
-            self.assertEqual(self.repo("POST", "/v1/auth/code", {"email": ADMIN})[0], 204)
-            code = self.log.code(ADMIN, mark)
-            status, answer = self.repo("POST", "/v1/auth/session", {"email": ADMIN, "code": code, "name": "Admin",
-                                                                     "consent": True, "rules": True})
-            self.assertEqual(status, 200, answer)
-            self.assertEqual(answer["account"]["role"], "admin")
+            # Bootstrap with a confirmation, then sign in as an existing admin without one.
+            for fields in ({"name": "Admin", "consent": True, "rules": True}, {}):
+                mark = self.log.mark()
+                self.assertEqual(self.repo("POST", "/v1/auth/code", {"email": ADMIN})[0], 204)
+                code = self.log.code(ADMIN, mark)
+                status, answer = self.repo("POST", "/v1/auth/session", {"email": ADMIN, "code": code} | fields)
+                self.assertEqual(status, 200, answer)
+                self.assertEqual(answer["account"]["role"], "admin")
             EndToEndTest.admin_token = answer["token"]
         return EndToEndTest.admin_token
 
@@ -341,28 +342,41 @@ class EndToEndTest(unittest.TestCase):
         olena, bohdan = self.ids()
         return self.olena.ok("POST", f"/api/books/{olena}/pull"), self.bohdan.ok("POST", f"/api/books/{bohdan}/pull")
 
-    def sign_in(self, app: App, email: str, name: str):
+    def sign_in_body(self, app: App, email: str) -> dict:
         mark = self.log.mark()
         self.assertEqual(app.json("POST", "/api/repositories/code", {"repository": self.url, "email": email}),
                          (200, {}))
-        code = self.log.code(email, mark)
-        body = {"repository": self.url, "email": email, "code": code, "rules": True}  # the box ticked, as the page sends it
-        status, answer = app.json("POST", "/api/repositories/session", body)
+        return {"repository": self.url, "email": email, "code": self.log.code(email, mark)}
+
+    def sign_in(self, app: App, email: str, name: str):
+        body = self.sign_in_body(app, email)
+        # The page sends the tick with each step of the first sign-in.
+        status, answer = app.json("POST", "/api/repositories/session", body | {"rules": True})
         self.assertEqual((status, answer.get("need")), (422, "name"), answer)
-        status, answer = app.json("POST", "/api/repositories/session", body | {"name": name})
+        status, answer = app.json("POST", "/api/repositories/session", body | {"rules": True, "name": name})
         self.assertEqual((status, answer.get("need")), (422, "consent"), answer)
-        status, answer = app.json("POST", "/api/repositories/session", body | {"name": name, "consent": True})
+        body |= {"name": name, "consent": True}
+        status, answer = app.json("POST", "/api/repositories/session", body)
+        self.assertEqual((status, answer.get("code")), (422, "rules_required"), answer)
+        self.assertIsNone(app.accounts.token(self.url))
+        status, answer = app.json("POST", "/api/repositories/session", body | {"rules": True})
         self.assertEqual(status, 200, answer)
         self.assertEqual((answer["account"]["name"], answer["account"]["role"]), (name, "contributor"))
         self.assertNotIn(email, json.dumps(answer))
 
-    def test_01_first_sign_in_asks_a_name_and_consent(self):
+    def test_01_contributors_need_rules_at_every_sign_in(self):
         for app in (self.olena, self.bohdan, self.reader):
             listed = app.ok("POST", "/api/repositories", {"address": self.url})["repositories"]
             self.assertEqual([(r["address"], r["name"]) for r in listed if not r["builtIn"]],
                              [(self.url, "Local repository")])
         self.sign_in(self.olena, self.olena_email, "Олена")
         self.sign_in(self.bohdan, self.bohdan_email, "Богдан")
+        self.olena.ok("DELETE", "/api/repositories/session", {"repository": self.url})
+        body = self.sign_in_body(self.olena, self.olena_email)
+        status, answer = self.olena.json("POST", "/api/repositories/session", body)
+        self.assertEqual((status, answer.get("code")), (422, "rules_required"), answer)
+        self.assertIsNone(self.olena.accounts.token(self.url))
+        self.olena.ok("POST", "/api/repositories/session", body | {"rules": True})
         for app, name in ((self.olena, "Олена"), (self.bohdan, "Богдан")):
             [entry] = [r for r in app.ok("GET", "/api/repositories")["repositories"] if r["address"] == self.url]
             self.assertEqual(entry["account"]["name"], name)

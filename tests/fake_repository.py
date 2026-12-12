@@ -5,7 +5,7 @@ meets it. Every later test runs against it, so it follows that file rule by rule
     with FakeRepository() as fake:               # or fake.start() ... fake.stop()
         repo = HttpRepository(fake.address)      # fake.start() returns the address too
         repo.request_code("olena@example.org")
-        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True)
+        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True, rules=True)
 
 What it answers: `GET /v1`; `GET /v1/books` (`q`, the exact `archive` with `fonds`/`inventory`/`file`,
 `page_size` books a page); a book's summary, document (with `Revision`), `changes?since=`, records
@@ -15,9 +15,10 @@ word the start of a word of the values, 20 hits a page and 200 a query); sign-in
 `code_for`, a first sign-in asking for `name` and `consent`, 5 attempts a code, 5 codes an hour,
 `expiresAt`), sign-out, `GET /v1/account`; `POST /v1/books`; `POST /v1/books/{id}/changes`; withdrawing.
 Protocol 1.1: `GET /v1/rules` (a page for people, `text/html`) and `GET /v1/messages` (the 20 newest messages
-not taken back, newest first), and a sign-in's `rules: true`, noted in `rules_confirmed` (an account's e-mail,
-then when; a first sign-in's `consent` stands for it too). Set `protocol = "1.0"` and a repository of 1.0 is
-played: `GET /v1` says so, the two new requests are `404 not_found` and `rules` is not read.
+not taken back, newest first). A sign-in without `rules: true` is `422 rules_required` unless the account
+already has the moderator or admin role. Only an explicit confirmation is noted in `rules_confirmed`
+(an account's e-mail, then when). Set `protocol = "1.0"` and a repository of 1.0 is played:
+`GET /v1` says so, the two new requests are `404 not_found` and `rules` is not read.
 A removed book answers `410 book_removed` with its note on every path that names it. HEAD is
 answered as GET, and any path or method the protocol does not list is `404 not_found`
 (`PUT /v1/books/{id}` and `POST /v1/books/{id}/suggestions` among them).
@@ -120,7 +121,7 @@ EMAIL = re.compile(r"\S+@\S+\.\S+")
 ID_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
 STATUS = {"invalid_request": 400, "unauthorized": 401, "wrong_code": 401, "forbidden": 403, "not_found": 404,
           "behind": 409, "not_waiting": 409, "book_removed": 410, "invalid_document": 422, "name_required": 422,
-          "consent_required": 422, "too_many_requests": 429}
+          "consent_required": 422, "rules_required": 422, "too_many_requests": 429}
 WAITING, ACCEPTED, REJECTED = "waiting", "accepted", "rejected"
 # The actions that can be an item's last line (a `rejected` only of the item itself).
 BLAME_ACTIONS = ("created", "changed", "approved", "accepted", "rejected", "removed")
@@ -1230,9 +1231,13 @@ class FakeRepository:
                 raise Refusal("invalid_request", "The name must be 1 to 80 characters.")
             if data.get("consent") is not True:
                 raise Refusal("consent_required", "A first sign-in needs consent.")
+        confirms_rules = self.speaks_1_1 and data.get("rules") is True
+        if self.speaks_1_1 and not confirms_rules and (account is None or account["role"] not in ("moderator", "admin")):
+            raise Refusal("rules_required",
+                          "This sign-in requires confirmation of the repository rules: use an up-to-date client that shows them.")
+        if account is None:
             account = self._made(email, name.strip())
-            data["rules"] = True  # a first sign-in's consent stands for the confirmation
-        if self.speaks_1_1 and data.get("rules") is True:
+        if confirms_rules:
             self.rules_confirmed[email] = self._now()
         del self._codes[email]
         token = secrets.token_urlsafe(32)
