@@ -3,7 +3,7 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version
 is the one in `src/reviewer/version.py`.
 
-## [1.1.0] - 2026-12-10
+## [1.1.0] - 2026-12-12
 
 ### Added
 
