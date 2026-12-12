@@ -6,7 +6,6 @@ import LogRow from './log-row';
 
 interface Props {
   readonly sheet: BookLogSheet;
-  readonly commits: boolean;
   readonly selected: number;
   readonly rows: readonly Row[];
   readonly commitRows: readonly Commit[];
@@ -15,12 +14,12 @@ interface Props {
 }
 
 const LogRows = ({
-  sheet, commits, selected, rows, commitRows, onPress, onOpen,
+  sheet, selected, rows, commitRows, onPress, onOpen,
 }: Props) => {
-  if (commits) {
+  if (!sheet.opened) {
     return (
       <>
-        {sheet.commits?.commits.map((commit, index) => (
+        {sheet.commits.items.map((commit, index) => (
           <CommitRow
             key={commit.id}
             at={commit.at}
@@ -37,7 +36,7 @@ const LogRows = ({
 
   return (
     <>
-      {sheet.entries.map((entry, index) => (
+      {sheet.opened.entries.items.map((entry, index) => (
         <LogRow
           // eslint-disable-next-line react/no-array-index-key
           key={index}

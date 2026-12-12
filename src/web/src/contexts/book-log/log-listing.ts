@@ -33,14 +33,6 @@ class LogListing<T> {
     return !this.loaded || this.next !== null;
   }
 
-  get isLoaded(): boolean {
-    return this.loaded;
-  }
-
-  get isBusy(): boolean {
-    return this.busy;
-  }
-
   get selectedItem(): T | undefined {
     return this.items[this.selected];
   }

@@ -66,7 +66,8 @@ class AccountsCase(unittest.TestCase):
 class ListTest(AccountsCase):
     def test_starts_with_the_built_in_one(self):
         self.assertEqual(self.accounts.list(), [
-            {"address": self.address, "name": BUILT_IN_NAME, "builtIn": True, "account": None, "protocol": None}])
+            {"address": self.address, "name": BUILT_IN_NAME, "builtIn": True, "account": None}])
+        self.assertEqual(self.fake.requests, [])
 
     def test_the_real_built_in_address_is_the_default(self):
         self.assertEqual(BUILT_IN_ADDRESS, "https://ged.hedgehogsolutions.org")
@@ -79,10 +80,11 @@ class ListTest(AccountsCase):
             listed = self.accounts.add(other.address + "/")
             self.assertEqual([r["address"] for r in listed], [self.address, other.address])
             self.assertEqual(listed[1], {"address": other.address, "name": "Другий репозиторій",
-                                         "builtIn": False, "account": None, "protocol": "1.1"})
+                                         "builtIn": False, "account": None})
             again = build_accounts(make_settings(self.settings_path), self.settings_path, self.clock,
                                    built_in_address=self.address)
-            self.assertEqual(again.list()[1]["name"], "Другий репозиторій")
+            self.assertEqual(again.list(), listed)
+            self.assertEqual([(r["method"], r["path"]) for r in other.requests], [("GET", "/v1")])
 
     def test_the_address_is_normalised(self):
         with FakeRepository() as other:
@@ -110,16 +112,20 @@ class ListTest(AccountsCase):
             self.accounts.add("not an address")
         self.assertEqual(len(self.accounts.list()), 1)
 
-    def test_a_repository_of_another_protocol_is_refused(self):
-        class Odd:
-            def info(self):
-                return {"protocol": "2.0", "name": "X"}
+    def test_add_refuses_unsupported_or_malformed_protocols(self):
+        with FakeRepository() as other:
+            for protocol in ("1.0", "2.0", "1.x", "1.1.1", None):
+                with self.subTest(protocol=protocol):
+                    other.fail_next(200, {"protocol": protocol, "name": other.name})
+                    with self.assertRaises(RepositoryError) as refused:
+                        self.accounts.add(other.address)
+                    self.assertEqual(refused.exception.code, "not_a_repository")
+            self.assertEqual(len(self.accounts.list()), 1)
 
-        accounts = Accounts(self.settings, lambda _: Odd(), TokensFile(self.tokens_path),
-                            self.clock, normalise_address, self.address)
-        with self.assertRaises(RepositoryError) as refused:
-            accounts.add("http://127.0.0.1:9")
-        self.assertEqual(refused.exception.code, "not_a_repository")
+    def test_add_accepts_a_later_minor_version(self):
+        with FakeRepository() as other:
+            other.fail_next(200, {"protocol": "1.10", "name": other.name})
+            self.assertEqual(self.accounts.add(other.address)[1]["address"], other.address)
 
     def test_remove(self):
         with FakeRepository() as other:
@@ -150,58 +156,19 @@ class ListTest(AccountsCase):
             self.assertEqual(other.requests, [])
 
 
-class ProtocolTest(AccountsCase):
-    def test_it_is_not_known_until_the_repository_has_been_asked(self):
-        self.assertIsNone(self.accounts.list()[0]["protocol"])
-        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
-        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
-
-    def test_a_repository_added_has_its_protocol_known(self):
-        with FakeRepository() as other:
-            other.protocol = "1.0"
-            self.assertEqual(self.accounts.add(other.address)[1]["protocol"], "1.0")
-
-    def test_a_repository_upgraded_is_known_so_when_it_is_asked_again(self):
-        self.fake.protocol = "1.0"
-        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.0")
-        self.fake.protocol = "1.1"
-        self.assertEqual(self.accounts.list()[0]["protocol"], "1.0")  # the list never asks
-        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
-        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
-
-    def test_a_repository_that_cannot_be_asked_keeps_what_was_known(self):
-        self.accounts.refresh_protocol(self.address)
-        self.fake.refuse_connections = True
-        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
-        self.fake.refuse_connections = False
-        self.fake.answer_html = True
-        self.assertEqual(self.accounts.refresh_protocol(self.address), "1.1")
-
-    def test_one_that_was_never_reached_stays_unknown(self):
-        self.fake.refuse_connections = True
-        self.assertIsNone(self.accounts.refresh_protocol(self.address))
-        self.assertIsNone(self.accounts.list()[0]["protocol"])
-
-    def test_only_a_listed_repository_is_asked(self):
-        with FakeRepository() as other:
-            with self.assertRaises(Invalid):
-                self.accounts.refresh_protocol(other.address)
-            self.assertEqual(other.requests, [])
-
-    def test_asking_for_a_code_asks_the_protocol_first(self):
-        self.accounts.request_code(self.address, EMAIL)
-        self.assertEqual([(r["method"], r["path"]) for r in self.fake.requests],
-                         [("GET", "/v1"), ("POST", "/v1/auth/code")])
-        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
-
-    def test_a_code_is_asked_of_a_repository_that_does_not_answer_the_protocol_too(self):
-        self.fake.fail_next(500)
-        self.accounts.request_code(self.address, EMAIL)
-        self.assertTrue(self.fake.code_for(EMAIL))
-        self.assertIsNone(self.accounts.list()[0]["protocol"])
-
-
 class SignInTest(AccountsCase):
+    def test_asking_for_a_code_does_not_probe_the_repository(self):
+        self.accounts.request_code(self.address, EMAIL)
+        self.assertEqual([(r["method"], r["path"]) for r in self.fake.requests], [("POST", "/v1/auth/code")])
+        self.assertTrue(self.fake.code_for(EMAIL))
+
+    def test_a_refused_code_request_is_not_retried(self):
+        self.fake.fail_next(503, {"error": {"code": "unavailable", "message": "Temporarily unavailable."}})
+        with self.assertRaises(RepositoryError) as refused:
+            self.accounts.request_code(self.address, EMAIL)
+        self.assertEqual((refused.exception.code, refused.exception.status), ("unavailable", 503))
+        self.assertEqual([r["path"] for r in self.fake.requests], ["/v1/auth/code"])
+
     def test_the_rules_confirmed_are_sent_with_the_sign_in(self):
         self.accounts.request_code(self.address, EMAIL)
         self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", True, True)
@@ -225,12 +192,11 @@ class SignInTest(AccountsCase):
         self.fake.refuse_connections = True
         self.assertEqual(self.accounts.list()[0]["account"]["name"], "Олена")
 
-    def test_a_later_sign_in_to_a_repository_of_1_0_needs_only_the_code(self):
-        self.fake.protocol = "1.0"
+    def test_a_later_sign_in_needs_no_name_or_consent(self):
         self.sign_in()
         self.accounts.sign_out(self.address)
         self.accounts.request_code(self.address, EMAIL)
-        account = self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL))
+        account = self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), rules=True)
         self.assertEqual(account["name"], "Олена")
 
     def test_a_wrong_code_passes_through(self):

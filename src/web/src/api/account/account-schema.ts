@@ -17,5 +17,5 @@ export const signInRequestSchema = shape({
   code: z.string(),
   name: z.string().optional(),
   consent: z.boolean().optional(),
-  rules: z.boolean().optional(),
+  rules: z.literal(true),
 }) satisfies z.ZodType<SignInRequest>;

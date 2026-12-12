@@ -14,11 +14,10 @@ description; `GET /v1/records` (record search: the protocol's fold, doubt marks 
 word the start of a word of the values, 20 hits a page and 200 a query); sign-in (codes through
 `code_for`, a first sign-in asking for `name` and `consent`, 5 attempts a code, 5 codes an hour,
 `expiresAt`), sign-out, `GET /v1/account`; `POST /v1/books`; `POST /v1/books/{id}/changes`; withdrawing.
-Protocol 1.1: `GET /v1/rules` (a page for people, `text/html`) and `GET /v1/messages` (the 20 newest messages
-not taken back, newest first). A sign-in without `rules: true` is `422 rules_required` unless the account
-already has the moderator or admin role. Only an explicit confirmation is noted in `rules_confirmed`
-(an account's e-mail, then when). Set `protocol = "1.0"` and a repository of 1.0 is played:
-`GET /v1` says so, the two new requests are `404 not_found` and `rules` is not read.
+`GET /v1/rules` answers a page for people (`text/html`); `GET /v1/messages` answers the 20 newest
+messages not taken back, newest first. A sign-in without `rules: true` is `422 rules_required`
+unless the account already has the moderator or admin role. Only an explicit confirmation is
+noted in `rules_confirmed` (an account's e-mail, then when).
 A removed book answers `410 book_removed` with its note on every path that names it. HEAD is
 answered as GET, and any path or method the protocol does not list is `404 not_found`
 (`PUT /v1/books/{id}` and `POST /v1/books/{id}/suggestions` among them).
@@ -41,16 +40,14 @@ the protocol says), marking read, and removing one's own comment (or any, as a m
 reference server sends are not imitated. `comment_as(email, book, text, parent=None, via="app")` writes a
 comment as another account would, and `comments` holds them all.
 
-Commits (protocol 1.1): what one request writes in a book is kept together as a commit, and every
+What one request writes in a book is kept together as a commit, and every
 history entry has its `commit`. Publishing (`POST /v1/books`, and `seed`), a push, withdrawing a
 suggestion and each of the moderator's helpers below make one when they write an entry; a push has
 the `message` it was sent (a string of at most 500 characters after trimming, else `invalid_request`;
 empty after trimming: none) and answers the commit's id as `commit`. `GET /v1/books/{id}/commits`
 (`limit` default 50, `before` the `next` of the page before) answers the book's commits newest first,
 with `entries` and `counts`, and `GET /v1/books/{id}/commits/{commit}` the commit and a page of its
-entries (`limit`, `cursor`) as the log has them, oldest first. `commits = False` makes it a repository
-of protocol 1.0: those two requests answer `404 not_found`, no entry has a `commit`, and a push's
-`message` is ignored.
+entries (`limit`, `cursor`) as the log has them, oldest first.
 
 The moderator is played by the test, in memory, with no request (each raises ValueError, the
 protocol's code first in the message, where the protocol answers an error):
@@ -353,13 +350,11 @@ class FakeRepository:
         self._last_at = None
         self.strict_roles = False  # True: a helper's `by` must be a moderator's or an admin's
         self.name = "Fake Repository"
-        self.protocol = PROTOCOL  # what `GET /v1` says; "1.0" has no rules page and no messages
         self.rules_page = "<!DOCTYPE html><html><body><h1>The rules of the Fake Repository</h1></body></html>"
         self.rules_confirmed: dict[str, str] = {}  # an account's e-mail -> when it last confirmed the rules
         self.messages: list[dict] = []             # every message sent and not taken back, oldest first
         self.admin_email = "admin@example.org"
         self.page_size = 50
-        self.commits = True  # False: speaks protocol 1.0, which has no commits
         self.refuse_connections = False
         self.delay = 0.0
         self.answer_html = False
@@ -386,10 +381,6 @@ class FakeRepository:
         self._server = None
         self._thread = None
         self.address = None
-
-    @property
-    def speaks_1_1(self) -> bool:
-        return self.protocol != "1.0"
 
     # Running
 
@@ -708,10 +699,10 @@ class FakeRepository:
             return self._book_request(method, path, query, headers, body, extra)
         match (method, size, first):
             case ("GET", 0, _):
-                return {"protocol": self.protocol, "spec": SPEC, "name": self.name}
-            case ("GET", 1, "rules") if self.speaks_1_1:
+                return {"protocol": PROTOCOL, "spec": SPEC, "name": self.name}
+            case ("GET", 1, "rules"):
                 return 200, self.rules_page.encode("utf-8"), {"Content-Type": "text/html; charset=utf-8"}
-            case ("GET", 1, "messages") if self.speaks_1_1:
+            case ("GET", 1, "messages"):
                 return {"messages": list(reversed(self.messages))[:MESSAGES_SERVED]}
             case ("GET", 1, "books"):
                 return self._search(query)
@@ -736,14 +727,13 @@ class FakeRepository:
     def _book_request(self, method, path, query, headers, body, extra):
         rest = tuple(path[2:])
         known = {("GET", ()), ("GET", ("document",)), ("GET", ("changes",)), ("POST", ("changes",)),
-                 ("GET", ("records",)), ("GET", ("description", "history")), ("GET", ("log",))}
-        if self.commits:
-            known |= {("GET", ("commits",))}
+                 ("GET", ("records",)), ("GET", ("description", "history")), ("GET", ("log",)),
+                 ("GET", ("commits",))}
         if rest[:1] == ("discussion",):
             return self._discussion_request(method, path[1], rest[1:], query, headers, body)
         shaped = (method, rest) in known or (method == "GET" and len(rest) == 3 and rest[0] in ("records", "parts")
                                              and rest[2] == "history") \
-            or (self.commits and method == "GET" and len(rest) == 2 and rest[0] == "commits")
+            or (method == "GET" and len(rest) == 2 and rest[0] == "commits")
         if not shaped:
             raise Refusal("not_found", "There is nothing here.")
         if method == "POST":
@@ -1231,8 +1221,8 @@ class FakeRepository:
                 raise Refusal("invalid_request", "The name must be 1 to 80 characters.")
             if data.get("consent") is not True:
                 raise Refusal("consent_required", "A first sign-in needs consent.")
-        confirms_rules = self.speaks_1_1 and data.get("rules") is True
-        if self.speaks_1_1 and not confirms_rules and (account is None or account["role"] not in ("moderator", "admin")):
+        confirms_rules = data.get("rules") is True
+        if not confirms_rules and (account is None or account["role"] not in ("moderator", "admin")):
             raise Refusal("rules_required",
                           "This sign-in requires confirmation of the repository rules: use an up-to-date client that shows them.")
         if account is None:
@@ -1691,14 +1681,13 @@ class FakeRepository:
 
     def _log(self, b: Book, item: tuple, by: str, action: str, **keys) -> None:
         entry = {"at": self._now(), "by": by, "email": self._email_of(by), "action": action, **keys}
-        if self.commits:
-            if self._writing["commit"] is None:
-                self._writing["commit"] = {"id": self._new_id(10, {c["id"] for c in self._commit_list}), "book": b.id,
-                                           "at": entry["at"], "by": by, "email": entry["email"]}
-                if self._writing["message"]:
-                    self._writing["commit"]["message"] = self._writing["message"]
-                self._commit_list.append(self._writing["commit"])
-            entry["commit"] = self._writing["commit"]["id"]
+        if self._writing["commit"] is None:
+            self._writing["commit"] = {"id": self._new_id(10, {c["id"] for c in self._commit_list}), "book": b.id,
+                                       "at": entry["at"], "by": by, "email": entry["email"]}
+            if self._writing["message"]:
+                self._writing["commit"]["message"] = self._writing["message"]
+            self._commit_list.append(self._writing["commit"])
+        entry["commit"] = self._writing["commit"]["id"]
         self._history.setdefault((b.id, *item), []).append(entry)
         self._order.append((b.id, item, entry))
 

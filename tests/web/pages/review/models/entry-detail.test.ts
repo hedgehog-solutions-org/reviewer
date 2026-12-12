@@ -10,7 +10,7 @@ const labels = (path: string): string => `L:${path}`;
 const values = (): string | null => null;
 
 const entry = (more: Partial<HistoryEntry> = {}): HistoryEntry => ({
-  at: '2026-11-27T12:00:00.000Z', by: 'Olena', action: 'changed', ...more,
+  at: '2026-11-27T12:00:00.000Z', by: 'Olena', email: 'olena@example.org', action: 'changed', ...more,
 });
 
 const detail = (more: Partial<HistoryEntry>, suggested = false, i18n = en) => (

@@ -9,28 +9,13 @@ export interface ShownList {
   readonly empty: boolean;
 }
 
-// WHY: what is listed is the commits until one is opened, and its entries, or the log's, otherwise.
 const shownList = (sheet: BookLogSheet): ShownList => {
-  const { commits, opened } = sheet;
-
-  if (commits !== null && opened === null) {
-    return {
-      commits: true,
-      count: commits.commits.length,
-      selected: commits.selected,
-      loading: commits.loading,
-      failure: commits.failure,
-      empty: commits.empty,
-    };
-  }
+  const {
+    items, selected, loading, failure, empty,
+  } = sheet.opened?.entries ?? sheet.commits;
 
   return {
-    commits: false,
-    count: sheet.entries.length,
-    selected: sheet.selected,
-    loading: sheet.loading,
-    failure: sheet.failure,
-    empty: sheet.empty,
+    commits: sheet.opened === null, count: items.length, selected, loading, failure, empty,
   };
 };
 

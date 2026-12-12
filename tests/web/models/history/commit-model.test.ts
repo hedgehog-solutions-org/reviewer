@@ -13,6 +13,7 @@ const commit = (counts: BookCommit['counts'], more: Partial<BookCommit> = {}): B
   id: 'c1',
   at: '2026-11-27T12:00:00.000Z',
   by: 'Ivan',
+  email: 'ivan@example.org',
   entries: Object.values(counts).flatMap((actions) => Object.values(actions))
     .reduce((a, b) => a + b, 0),
   counts,
@@ -27,7 +28,7 @@ describe('CommitModel', () => {
   describe('a row', () => {
     it('is when, who, the message as written, a summary and how many changes it holds', () => {
       const row = model().row(commit({ record: { changed: 3 } }, {
-        email: 'ivan@example.org', message: 'The January births,\nread again',
+        message: 'The January births,\nread again',
       }));
 
       expect(row).toEqual({
@@ -43,7 +44,6 @@ describe('CommitModel', () => {
     it('has no message where the commit has none or only white space', () => {
       expect(model().row(commit({ record: { changed: 1 } })).message).toBeNull();
       expect(model().row(commit({ record: { changed: 1 } }, { message: ' \n ' })).message).toBeNull();
-      expect(model().row(commit({ record: { changed: 1 } })).email).toBeNull();
     });
   });
 

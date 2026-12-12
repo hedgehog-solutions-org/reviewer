@@ -16,9 +16,9 @@ import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { SignInForm } from '../types/sign-in-form';
 import signInRefusal from './sign-in-refusal';
-import useRepositoryEntry from './use-repository-entry';
+import useShowRepositoryAddress from './use-show-repository-address';
 
-const NOTHING_ASKED: Omit<Asks, 'rules'> = { name: false, consent: false };
+const NOTHING_ASKED: Asks = { name: false, consent: false };
 
 const useSignInQuestion = (
   repository: RepositoryRef,
@@ -33,7 +33,7 @@ const useSignInQuestion = (
 
   const signInRequestCall = useRequest((request: SignInRequest) => account.signIn(request));
   const { openExternal } = useApp();
-  const entry = useRepositoryEntry(repository);
+  const showAddress = useShowRepositoryAddress(repository.address);
   const [step, setStep] = useState(SignInStep.Email);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
@@ -101,16 +101,7 @@ const useSignInQuestion = (
       return;
     }
 
-    // WHY: asking for a code asks the repository's protocol, so the list now knows its rules.
-    const answer = await attempt(async () => {
-      const sent = await codeRequest.run(repository.address, email.trim());
-
-      if (sent?.ok) {
-        await entry.reload();
-      }
-
-      return sent;
-    });
+    const answer = await attempt(() => codeRequest.run(repository.address, email.trim()));
 
     if (!answer?.ok) {
       return;
@@ -126,8 +117,7 @@ const useSignInQuestion = (
       email, code, name, consent, rules,
     };
 
-    const asked = { ...asks, rules: entry.hasRules };
-    const problem = checkSignIn(typed, asked);
+    const problem = checkSignIn(typed, asks);
 
     if (problem) {
       if (problem.complaint) {
@@ -140,7 +130,7 @@ const useSignInQuestion = (
     }
 
     const answer = await attempt(
-      () => signInRequestCall.run(signInRequest(repository.address, typed, asked)),
+      () => signInRequestCall.run(signInRequest(repository.address, typed, asks)),
       true,
     );
 
@@ -184,8 +174,7 @@ const useSignInQuestion = (
 
   return {
     repository,
-    showAddress: entry.showAddress,
-    hasRules: entry.hasRules,
+    showAddress,
     step,
     busy,
     submitting,

@@ -4,7 +4,6 @@ import type { RepositoryRef } from '@typings/repository';
 export interface SignInForm {
   readonly repository: RepositoryRef;
   readonly showAddress: boolean;
-  readonly hasRules: boolean;
   readonly step: SignInStep;
   readonly busy: boolean;
   readonly submitting: boolean;

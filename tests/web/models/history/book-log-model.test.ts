@@ -29,7 +29,7 @@ const model = (doc: BookDocument | null = document): BookLogModel => (
   new BookLogModel(doc, i18n, (iso) => `at ${iso}`));
 
 const entry = (item: string, more: Partial<LogEntry> = {}): LogEntry => ({
-  at: '2026-11-27T12:00:00.000Z', by: 'Ivan', action: 'changed', item, ...more,
+  at: '2026-11-27T12:00:00.000Z', by: 'Ivan', email: 'ivan@example.org', action: 'changed', item, ...more,
 });
 
 describe('BookLogModel', () => {
@@ -106,7 +106,6 @@ describe('BookLogModel', () => {
     expect(row.when).toBe('at 2026-11-27T12:00:00.000Z');
     expect(row.who).toBe('Ivan');
     expect(row.email).toBe('i@x.org');
-    expect(model().row(entry(HistoryItem.Description)).email).toBeNull();
   });
 
   it('arrows, Home and End move the selection and stop at the ends', () => {

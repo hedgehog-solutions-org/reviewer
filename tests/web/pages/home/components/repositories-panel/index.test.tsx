@@ -19,7 +19,7 @@ import { t } from '../../../../support/words';
 const LIST = 'GET /api/repositories';
 
 const BUILT_IN = {
-  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null, protocol: '1.0',
+  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
 };
 
 const OTHER = {
@@ -27,11 +27,10 @@ const OTHER = {
   name: 'Archive',
   builtIn: false,
   account: { id: 'a1', name: 'Olena', role: 'moderator' },
-  protocol: '1.1',
 };
 
 const NEW = {
-  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null, protocol: '1.1',
+  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null,
 };
 
 const SIGNED_IN_AS = { name: 'Olena', role: t('roleModerator') };
@@ -134,7 +133,7 @@ describe('<RepositoriesPanel>', () => {
       expect(inRowIfAny(OTHER, '.repositories__button--sign-in')).toBeNull();
     });
 
-    it('a repository of 1.1 has a link to its rules, which opens them in the browser; one of 1.0 has none', async () => {
+    it('the built-in and added repositories both link to their rules without protocol metadata', async () => {
       const openUrl = vi.fn(async () => {});
       const { user } = await open({}, { open_url: openUrl });
       await rowReady(OTHER);
@@ -142,15 +141,10 @@ describe('<RepositoriesPanel>', () => {
 
       expect(link).toHaveTextContent(t('repositoryRules'));
       expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
-      expect(inRowIfAny(BUILT_IN, '.repositories__rules')).toBeNull();
+      await user.click(inRow(BUILT_IN, '.repositories__rules'));
+      expect(openUrl).toHaveBeenCalledWith(`${BUILT_IN.address}/v1/rules`);
       await user.click(link);
       expect(openUrl).toHaveBeenCalledWith(`${OTHER.address}/v1/rules`);
-    });
-
-    it('a repository whose protocol is not known yet has no link to rules', async () => {
-      await open({ [LIST]: list({ ...BUILT_IN, protocol: null }, OTHER) });
-      await rowReady(OTHER);
-      expect(inRowIfAny(BUILT_IN, '.repositories__rules')).toBeNull();
     });
 
     it('says why the list could not be read when the server refuses', async () => {
@@ -397,6 +391,7 @@ describe('<RepositoriesPanel>', () => {
       await user.type(getElement('.sign-in__input--email'), EMAIL);
       await user.click(getElement('.sign-in__submit'));
       await user.type(await findElement('.sign-in__input--code'), CODE);
+      await user.click(getElement('.sign-in__rules-checkbox'));
       await user.click(getElement('.sign-in__submit'));
 
       await waitFor(() => expect(inRow(BUILT_IN, '.repositories__who').textContent)

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type {
-  BookCommit, BookCommits, BookLog, CommitEntries, DiffLine, HistoryEntry, ItemHistory, LogEntry,
+  BookCommit, BookCommits, CommitEntries, DiffLine, HistoryEntry, ItemHistory, LogEntry,
 } from '@typings/history';
 import { listOf, shape } from '../schema';
 
@@ -13,7 +13,7 @@ const diffLineSchema = shape({
 const entryFields = {
   at: z.string(),
   by: z.string(),
-  email: z.string().optional(),
+  email: z.string(),
   action: z.string(),
   version: z.number().optional(),
   suggestion: z.string().optional(),
@@ -26,7 +26,7 @@ const entrySchema = shape(entryFields) satisfies z.ZodType<HistoryEntry>;
 
 const logEntrySchema = shape({
   ...entryFields,
-  item: z.string().optional().transform((item) => item ?? ''),
+  item: z.string(),
   record: z.string().optional(),
   part: z.string().optional(),
   title: z.string().optional(),
@@ -36,16 +36,11 @@ export const itemHistorySchema = shape({
   entries: listOf(entrySchema),
 }) satisfies z.ZodType<ItemHistory>;
 
-export const bookLogSchema = shape({
-  entries: listOf(logEntrySchema),
-  next: z.string().nullish().transform((next) => next ?? null),
-}) satisfies z.ZodType<BookLog>;
-
 const commitSchema = shape({
   id: z.string(),
   at: z.string(),
   by: z.string(),
-  email: z.string().optional(),
+  email: z.string(),
   message: z.string().optional(),
   entries: z.number(),
   counts: z.record(z.string(), z.record(z.string(), z.number())),

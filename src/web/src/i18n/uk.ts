@@ -322,7 +322,6 @@ const uk: Dictionary = {
   logProgress: '{accepted} з {records} прийнято',
   logLoading: 'Завантаження…',
   logEmpty: 'У цій книзі ще нічого не робили.',
-  logList: 'Усе, що зроблено в книзі, нові зверху',
   logRecordUnknown: 'Запису немає в цій копії',
   logStatus: '{part}: статус',
   logDescription: 'Опис книги',

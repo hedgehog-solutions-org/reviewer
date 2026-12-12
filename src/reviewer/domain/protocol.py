@@ -1,12 +1,9 @@
-"""What the version of the protocol a repository speaks says it can do."""
+"""Protocol versions Reviewer accepts when adding a repository."""
 import re
 
-_VERSION = re.compile(r"1\.(\d+)")
+_SUPPORTED = re.compile(r"1\.0*[1-9][0-9]*")
 
 
-def speaks_1_1(protocol) -> bool:
-    """Whether a repository of this `protocol` (as `GET /v1` gives it) has the rules page, answers
-    the messages and takes `rules` at a sign-in: 1.1 and any 1.x after it. A repository of 1.0, or
-    one whose version is not known, has none of them."""
-    found = _VERSION.fullmatch(protocol) if isinstance(protocol, str) else None
-    return found is not None and int(found[1]) >= 1
+def is_supported_protocol(protocol) -> bool:
+    """Accept protocol 1.1 and later versions of major version 1."""
+    return isinstance(protocol, str) and _SUPPORTED.fullmatch(protocol) is not None

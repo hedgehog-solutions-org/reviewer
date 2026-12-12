@@ -22,7 +22,7 @@ const REMOVE = 'DELETE /api/repositories';
 const SESSION = 'DELETE /api/repositories/session';
 
 const BUILT_IN = {
-  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null, protocol: '1.0',
+  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
 };
 
 const OTHER = {
@@ -30,11 +30,10 @@ const OTHER = {
   name: 'Archive',
   builtIn: false,
   account: { id: 'a1', name: 'Olena', role: 'moderator' },
-  protocol: '1.1',
 };
 
 const NEW = {
-  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null, protocol: '1.1',
+  address: 'https://new.example.org', name: 'Newcomer', builtIn: false, account: null,
 };
 
 const TYPED = 'https://typed.example.org';

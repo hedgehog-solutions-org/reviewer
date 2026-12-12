@@ -33,6 +33,8 @@ export const RulesBlock = () => {
           id="sign-in-rules"
           className="sign-in__rules-checkbox"
           type="checkbox"
+          name="rules"
+          required
           checked={form.rules}
           onChange={(event) => form.setRules(event.currentTarget.checked)}
         />

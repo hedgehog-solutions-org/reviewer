@@ -81,16 +81,14 @@ const RepositoryItem = ({ row }: Props) => {
         <span className="repositories__name">{row.name}</span>
         {row.builtIn && <span className="repositories__tag">{i18n.t('repositoryBuiltIn')}</span>}
         <span className="repositories__address">{row.address}</span>
-        {row.hasRules && (
-          <button
-            className="repositories__rules"
-            type="button"
-            {...tip(i18n.t('repositoryRulesTitle'))}
-            onClick={() => openExternal(rulesUrl(row.address))}
-          >
-            {i18n.t('repositoryRules')}
-          </button>
-        )}
+        <button
+          className="repositories__rules"
+          type="button"
+          {...tip(i18n.t('repositoryRulesTitle'))}
+          onClick={() => openExternal(rulesUrl(row.address))}
+        >
+          {i18n.t('repositoryRules')}
+        </button>
       </div>
 
       {row.added && <p className="repositories__check">{i18n.t('repositoryAddedCheck')}</p>}

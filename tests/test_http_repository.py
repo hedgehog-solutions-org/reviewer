@@ -275,25 +275,6 @@ class ReadingTest(RepositoryCase):
         error = self.refused(self.repo.summary, "nothere")
         self.assertEqual((error.code, error.status), ("not_found", 404))
 
-    def test_the_log_is_asked_a_page_at_a_time_with_the_cursor_and_the_token(self):
-        book = self.fake.seed(book_copy())
-        first = self.repo.log(book)
-        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/log?limit=50")
-        self.assertNotIn("Authorization", self.fake.requests[-1]["headers"])
-        self.assertEqual((first["entries"][-1]["action"], first["entries"][-1]["email"], first["next"]),
-                         ("created", "seed@fake.invalid", None))
-        self.fake.fail_next(200, {"entries": [], "next": None})
-        self.repo.log(book, before="c1", token="tok")
-        self.assertEqual(self.fake.requests[-1]["path"], f"/v1/books/{book}/log?limit=50&before=c1")
-        self.assertEqual(self.fake.requests[-1]["headers"]["Authorization"], "Bearer tok")
-        self.assertEqual(self.refused(self.repo.log, book, "nowhere").code, "invalid_request")
-        self.assertEqual(self.refused(self.repo.log, "nobook").code, "not_found")
-        for answer in ({"entries": {}}, {"next": None}, {"entries": [], "next": 5}):
-            self.fake.fail_next(200, answer)
-            self.assertEqual(self.refused(self.repo.log, book).code, "not_a_repository", answer)
-        self.fake.fail_next(200, {"entries": [{"at": "x"}]})
-        self.assertEqual(self.repo.log(book), {"entries": [{"at": "x"}]})  # the use case checks the entries
-
     def test_the_commits_are_asked_a_page_at_a_time_with_the_cursor_and_the_token(self):
         book = self.fake.seed(book_copy())
         first = self.repo.commits(book)
@@ -331,12 +312,6 @@ class ReadingTest(RepositoryCase):
             self.assertEqual(self.refused(self.repo.commit, book, commit["id"]).code, "not_a_repository", answer)
         with self.assertRaises(ValueError):
             self.repo.commit(book, "..")
-
-    def test_a_repository_of_protocol_1_0_answers_not_found_to_both_commit_requests(self):
-        book = self.fake.seed(book_copy())
-        self.fake.commits = False
-        self.assertEqual(self.refused(self.repo.commits, book).code, "not_found")
-        self.assertEqual(self.refused(self.repo.commit, book, "c1").code, "not_found")
 
     def test_the_discussion_is_read_and_written(self):
         book = self.fake.seed(book_copy())
@@ -395,7 +370,6 @@ class ReadingTest(RepositoryCase):
                              (lambda: self.repo.part_history(book, "a/b?c"), f"/v1/books/{book}/parts/a%2Fb%3Fc/history"),
                              (lambda: self.repo.part_history("x/y", "births"), "/v1/books/x%2Fy/parts/births/history"),
                              (lambda: self.repo.description_history("x/y"), "/v1/books/x%2Fy/description/history"),
-                             (lambda: self.repo.log("x/y"), "/v1/books/x%2Fy/log?limit=50"),
                              (lambda: self.repo.book_records("x/y", None, None, None, None), "/v1/books/x%2Fy/records"),
                              (lambda: self.repo.push("t", "x/y", []), "/v1/books/x%2Fy/changes")):
             with self.subTest(quoted):
@@ -537,10 +511,6 @@ class MessagesTest(RepositoryCase):
         self.assertEqual((asked["method"], asked["path"]), ("GET", "/v1/messages"))
         self.assertNotIn("Authorization", asked["headers"])
 
-    def test_a_repository_of_1_0_does_not_have_them(self):
-        self.fake.protocol = "1.0"
-        self.assertEqual(self.refused(self.repo.messages).code, "not_found")
-
     def test_an_answer_without_a_list_is_not_a_repository_s(self):
         self.fake.fail_next(200, {"messages": "none"})
         self.assertEqual(self.refused(self.repo.messages).code, "not_a_repository")
@@ -569,15 +539,6 @@ class SigningInTest(RepositoryCase):
         self.assertEqual(session["account"]["role"], "contributor")
         self.assertRegex(session["expiresAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
         self.assertEqual(self.repo.account(session["token"]), session["account"])
-
-    def test_a_later_sign_in_to_a_repository_of_1_0_needs_only_the_code(self):
-        self.fake.protocol = "1.0"
-        self.repo.request_code(EMAIL)
-        self.repo.open_session(EMAIL, self.fake.code_for(EMAIL), "Olena", True)
-        self.repo.request_code(EMAIL)
-        session = self.repo.open_session(EMAIL, self.fake.code_for(EMAIL))
-        self.assertEqual(session["account"]["name"], "Olena")
-        self.assertEqual(self.fake.rules_confirmed, {})
 
     def test_a_wrong_code(self):
         self.repo.request_code(EMAIL)

@@ -1,11 +1,10 @@
 """The page's requests about repositories: the list, signing in and out, searching one and
 downloading a book of it.
 
-    GET    /api/repositories                  the list, each with who is signed in and the protocol it
-                                              was last known to speak (null: not asked yet)
+    GET    /api/repositories                  the list, each with who is signed in
     POST   /api/repositories {address}        add one
     DELETE /api/repositories {address}        remove an added one
-    POST   /api/repositories/code {repository, email}   (the repository's protocol is asked first: the list then has it)
+    POST   /api/repositories/code {repository, email}
     POST   /api/repositories/session {repository, email, code, name?, consent?, rules?}
     DELETE /api/repositories/session {repository}   {sessionEnded}: false when the repository
                                                     could not be reached or refused (the session

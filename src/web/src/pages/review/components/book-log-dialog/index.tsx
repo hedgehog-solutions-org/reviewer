@@ -37,11 +37,13 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
     [i18n],
   );
 
-  const { entries, commits, opened } = sheet;
-  const rows = useMemo(() => entries.map((entry) => model.row(entry)), [entries, model]);
+  const { opened } = sheet;
+  const commits = sheet.commits.items;
+  const entries = opened?.entries.items;
+  const rows = useMemo(() => entries?.map((entry) => model.row(entry)) ?? [], [entries, model]);
 
   const commitRows = useMemo(
-    () => (commits?.commits ?? []).map((commit) => commitModel.row(commit)),
+    () => commits.map((commit) => commitModel.row(commit)),
     [commits, commitModel],
   );
 
@@ -75,13 +77,7 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
   };
 
   const title = i18n.t('logTitle', { book: book?.book.title ?? '' });
-  let label = 'logList';
-
-  if (shown.commits) {
-    label = 'bookCommitsList';
-  } else if (opened) {
-    label = 'bookCommitEntriesList';
-  }
+  const label = opened ? 'bookCommitEntriesList' : 'bookCommitsList';
 
   return (
     <Dialog
@@ -94,7 +90,7 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
       onKey={onKey}
     >
       <LogHead title={title} onClose={close} />
-      {opened && <CommitStrip row={commitModel.row(opened)} onBack={closeCommit} />}
+      {opened && <CommitStrip row={commitModel.row(opened.commit)} onBack={closeCommit} />}
       <div ref={scrollRef} className="book-log__scroll" onScroll={(event) => loadMore(event.currentTarget)}>
         <ul
           ref={listRef}
@@ -110,7 +106,6 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
         >
           <LogRows
             sheet={sheet}
-            commits={shown.commits}
             selected={shown.selected}
             rows={rows}
             commitRows={commitRows}
@@ -123,14 +118,14 @@ const LogBox = ({ sheet }: { sheet: BookLogSheet }) => {
       {shown.commits
         ? (
           <CommitPane
-            commit={commits?.commits[shown.selected]}
+            commit={commits[shown.selected]}
             row={commitRows[shown.selected]}
             onOpen={openCommit}
           />
         )
         : (
           <LogPane
-            entry={entries[shown.selected]}
+            entry={entries?.[shown.selected]}
             row={rows[shown.selected]}
             book={book}
             onShow={show}

@@ -7,7 +7,7 @@ from fixtures import R1, R2, R3, STATE, STATE_FORMAT_1, book_copy, three_parts
 from reviewer.domain import document, progress
 from reviewer.domain.errors import Invalid, Unusable
 from reviewer.domain.preferences import MAX_RECENT, Preferences
-from reviewer.domain.protocol import speaks_1_1
+from reviewer.domain.protocol import is_supported_protocol
 from reviewer.domain.sync import BLAME_ACTIONS, FORMAT, REVIEWS, SUGGESTION_KINDS, ItemReview, Rejected, SyncState, acting_account, is_own
 
 # The sync state's example of the plan, as a file: a rebasing state, a rejected record, an unknown key.
@@ -523,13 +523,13 @@ class ProgressTest(unittest.TestCase):
 
 
 class ProtocolTest(unittest.TestCase):
-    def test_1_1_and_the_1_x_after_it_have_the_rules_and_the_messages(self):
+    def test_1_1_and_later_minor_versions_are_supported(self):
         for protocol in ("1.1", "1.2", "1.10"):
-            self.assertTrue(speaks_1_1(protocol), protocol)
+            self.assertTrue(is_supported_protocol(protocol), protocol)
 
-    def test_1_0_and_what_is_not_known_have_neither(self):
+    def test_older_other_major_and_malformed_versions_are_unsupported(self):
         for protocol in ("1.0", "1.00", "2.0", "2.1", "1", "1.1.1", "1.x", " 1.1", "", None, 1.1):
-            self.assertFalse(speaks_1_1(protocol), repr(protocol))
+            self.assertFalse(is_supported_protocol(protocol), repr(protocol))
 
 
 class PreferencesTest(unittest.TestCase):

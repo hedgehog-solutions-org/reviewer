@@ -1,12 +1,10 @@
-"""The messages a repository's admin sends to everyone who uses it (protocol 1.1: planned
-maintenance, a change of the rules, news), read from every repository the app knows, and which of
-them the person has seen.
+"""The messages a repository's admin sends to everyone who uses it (planned maintenance, a change
+of the rules, news), read from every repository the app knows, and which of them the person has seen.
 
 A message is as the page is given it: the protocol's keys of their kinds, text only (anything else
-a repository adds is left out). A repository that is offline, fails, answers something else, or
-speaks protocol 1.0 has none, and is passed over without a word. Which ids were seen is kept on this
-computer, in the settings, by repository address, and an id the repository no longer serves is
-forgotten the next time it is read.
+a repository adds is left out). A repository whose messages cannot be read is passed over without
+a word. Which ids were seen is kept on this computer, in the settings, by repository address, and
+an id the repository no longer serves is forgotten the next time it is read successfully.
 """
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -17,7 +15,6 @@ from reviewer.application.repository import RepositoryError
 from reviewer.application.settings import Settings
 from reviewer.domain.errors import Invalid
 from reviewer.domain.preferences import is_message_id
-from reviewer.domain.protocol import speaks_1_1
 
 # What the protocol says of a message: a repository serves its 20 newest, a title is one line of 1 to
 # 120 characters and a text 1 to 5,000.
@@ -57,9 +54,8 @@ class RepositoryMessages:
         self._settings = settings
 
     def read(self) -> dict:
-        """{messages}: those of every listed repository that speaks 1.1 and answers, newest first, each
-        {repository: {address, name}, id, at, by, title, text, important, seen}. The protocol of each
-        repository is asked on the way, so it is known afresh."""
+        """{messages}: those of every listed repository that answers, newest first, each
+        {repository: {address, name}, id, at, by, title, text, important, seen}."""
         listed = self._accounts.list()
         with ThreadPoolExecutor(max_workers=len(listed)) as pool:
             served = list(pool.map(self._served, [entry["address"] for entry in listed]))
@@ -87,10 +83,8 @@ class RepositoryMessages:
             self._settings.mark_messages_seen(address, ids)
 
     def _served(self, address: str) -> list[dict] | None:
-        """What the repository at `address` serves; None when it does not speak 1.1 or cannot be read."""
+        """What the repository at `address` serves; None when it cannot be read."""
         try:
-            if not speaks_1_1(self._accounts.refresh_protocol(address)):
-                return None
             return messages_of(self._accounts.repository(address).messages())
         except (RepositoryError, Invalid):
             return None

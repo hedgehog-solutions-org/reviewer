@@ -34,7 +34,6 @@ RETRY_AFTER_MOST = 86400  # a wait taken as at most a day, and at least a second
 # What a record search may say: the repository takes 2 to 100 characters; a text that cannot be
 # written as UTF-8 (a lone surrogate) or is longer is refused here, before it is sent.
 MOST_QUERY = 100
-LOG_PAGE = 50  # entries asked of the log at a time
 COMMITS_PAGE = 50  # commits, or entries of a commit, asked at a time
 BAD_QUERY = "The search must be 2 to 100 characters of text."
 RETRY_AFTER_DEFAULT = 60
@@ -232,13 +231,6 @@ class HttpRepository:
 
     def description_history(self, book: str, token: str | None = None) -> dict:
         return self._entries(f"{self._book(book)}/description/history", token)
-
-    def log(self, book: str, before: str | None = None, token: str | None = None) -> dict:
-        path = self._book(book) + "/log" + self._query({"limit": LOG_PAGE, "before": before})
-        data = self._json("GET", path, token=token)
-        if not _is_cursor(data.get("next")):
-            raise self._not_a_repository(200)
-        return self._shaped(data, entries=lambda v: isinstance(v, list))
 
     def commits(self, book: str, before: str | None = None, token: str | None = None) -> dict:
         path = self._book(book) + "/commits" + self._query({"limit": COMMITS_PAGE, "before": before})

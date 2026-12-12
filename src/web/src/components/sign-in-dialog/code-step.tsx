@@ -38,7 +38,7 @@ const CodeStep = () => {
           {i18n.t('signInOtherAddress')}
         </button>
       </div>
-      {form.hasRules && <RulesBlock />}
+      <RulesBlock />
       {form.asksName && <NameBlock />}
       {form.asksConsent && <ConsentBlock />}
     </div>

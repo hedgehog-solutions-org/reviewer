@@ -1,9 +1,7 @@
 """The page's requests about the messages of repositories to everyone who uses them (protocol 1.1).
 
-    GET  /api/messages               {messages}: those of every repository the app knows that speaks 1.1
-                                     and answers, newest first, each {repository: {address, name}, id, at,
-                                     by, title, text, important, seen}; the repositories are asked, and one
-                                     that cannot be is passed over
+    GET  /api/messages               {messages}: those of every listed repository that answers, newest first.
+                                     Each has {repository: {address, name}, id, at, by, title, text, important, seen}.
     POST /api/messages/seen {seen}   {}: `seen` is {repository address: [message id, ...]}, remembered on
                                      this computer as seen
 

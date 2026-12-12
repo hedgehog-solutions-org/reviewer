@@ -1,14 +1,14 @@
 import type {
-  BookCommits, BookLog, CommitEntries, ItemHistory,
+  BookCommits, CommitEntries, ItemHistory,
 } from '@typings/history';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
 import {
-  bookCommitsSchema, bookLogSchema, commitEntriesSchema, itemHistorySchema,
+  bookCommitsSchema, commitEntriesSchema, itemHistorySchema,
 } from './history-schema';
 import {
   serializeCommitToApi, serializeCommitsToApi, serializeDescriptionHistoryToApi,
-  serializeLogToApi, serializePartHistoryToApi, serializeRecordHistoryToApi,
+  serializePartHistoryToApi, serializeRecordHistoryToApi,
 } from './history-serializer';
 
 class HistoryApi {
@@ -30,12 +30,6 @@ class HistoryApi {
     const path = serializeDescriptionHistoryToApi(id);
 
     return Answer.parse(await this.http.request(HttpMethod.Get, path), itemHistorySchema);
-  }
-
-  async getLog(id: string, before: string | null = null): Promise<Answer<BookLog>> {
-    const path = serializeLogToApi(id, before);
-
-    return Answer.parse(await this.http.request(HttpMethod.Get, path), bookLogSchema);
   }
 
   async getCommits(id: string, before: string | null = null): Promise<Answer<BookCommits>> {

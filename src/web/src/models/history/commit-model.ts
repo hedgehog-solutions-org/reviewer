@@ -5,7 +5,7 @@ import type { Translator } from '@i18n/translator';
 export interface CommitRow {
   readonly when: string;
   readonly who: string;
-  readonly email: string | null;
+  readonly email: string;
   readonly message: string | null;
   readonly summary: string;
   readonly changes: string;
@@ -53,7 +53,7 @@ class CommitModel {
     return {
       when: this.when(commit.at),
       who: commit.by,
-      email: commit.email ?? null,
+      email: commit.email,
       message: commit.message?.trim() ? commit.message : null,
       summary: this.summary(commit),
       changes: this.i18n.tn(commit.entries, 'change'),

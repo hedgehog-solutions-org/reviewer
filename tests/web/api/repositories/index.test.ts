@@ -11,14 +11,12 @@ const LIST: RepositoryList = {
       name: 'Example Repository',
       builtIn: true,
       account: { id: 'a1', name: 'Olena', role: AccountRole.Moderator },
-      protocol: '1.1',
     },
     {
       address: 'https://other.example.org',
       name: 'Other',
       builtIn: false,
       account: null,
-      protocol: null,
     },
   ],
 };

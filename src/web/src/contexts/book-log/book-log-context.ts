@@ -1,25 +1,12 @@
 import { createContext } from 'preact';
 import type { BookCommit, LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
+import type { ListState } from './log-listing';
 
-export interface CommitsSheet {
-  readonly commits: readonly BookCommit[];
-  readonly selected: number;
-  readonly loading: boolean;
-  readonly failure: string | null;
-  readonly empty: boolean;
-}
-
-// WHY: `entries` are the log's or an opened commit's, none while commits are first asked for.
 export interface BookLogSheet {
   readonly bookId: string;
-  readonly entries: readonly LogEntry[];
-  readonly selected: number;
-  readonly loading: boolean;
-  readonly failure: string | null;
-  readonly empty: boolean;
-  readonly commits: CommitsSheet | null;
-  readonly opened: BookCommit | null;
+  readonly commits: ListState<BookCommit>;
+  readonly opened: { readonly commit: BookCommit; readonly entries: ListState<LogEntry> } | null;
 }
 
 export interface BookLog {

@@ -21,13 +21,10 @@ pulling, pushing, undoing and resolving; and, for a local book, publishing it.
     GET    /api/books/<id>/records/<record>/history   {entries}: the record's history, oldest first
     GET    /api/books/<id>/parts/<part>/history       {entries}: the history of the part's status
     GET    /api/books/<id>/description/history        {entries}: the history of the book's description
-    GET    /api/books/<id>/log?before=<cursor>        {entries, next}: a page of the book's log, newest first;
-           an entry has the history entry's keys and `item`, `record`, `part`, `title`
     GET    /api/books/<id>/commits?before=<cursor>    {commits, next}: a page of the book's commits, newest
-           first, each {id, at, by, email?, message?, entries, counts}; a repository of protocol 1.0
-           answers 404 with the code `not_found`
+           first, each {id, at, by, email, message?, entries, counts}
     GET    /api/books/<id>/commits/<commit>?cursor=<cursor>   {commit, entries, next}: a commit and a page of
-           its entries, oldest first, each as the log's
+           its history entries, oldest first, with `item`, `record`, `part`, `title` as applicable
     GET    /api/books/<id>/discussion                 {comments, people, count, unread, me}: every comment,
            oldest first, each {id, parent, author, at, text, mentions, via, removed}; who may be tagged; the
            account signed in or null
@@ -53,7 +50,7 @@ from reviewer.interfaces.http.repositories_api import FAILURES, failure
 ROUTES = {("GET", "sync"), ("POST", "sync/check"), ("POST", "pull"), ("POST", "push"), ("POST", "sync/undo"),
           ("POST", "sync/resolve"), ("POST", "sync/send-again"), ("POST", "sync/remove"),
           ("POST", "sync/unlink"), ("GET", "duplicates"),
-          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"), ("GET", "log"),
+          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"),
           ("GET", "commits"), ("GET", "discussion"), ("GET", "discussion/summary"), ("POST", "discussion"), ("POST", "discussion/read")}
 HISTORY = "history"  # GET records/<record>/history, parts/<part>/history: the id is in the middle of the route
 HISTORY_ITEMS = ("records", "parts")
@@ -110,9 +107,6 @@ class SyncApi:
             if request.parts[3] == "records":
                 return lambda: syncing.history(book, record=item)
             return lambda: syncing.history(book, part=item)
-        if route == "log":
-            before = request.param("before") or None
-            return lambda: syncing.log(book, before)
         if route == "commits":
             before = request.param("before") or None
             return lambda: syncing.commits(book, before)

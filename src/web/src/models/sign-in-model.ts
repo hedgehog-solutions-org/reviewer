@@ -30,7 +30,6 @@ export interface Typed {
 export interface Asks {
   readonly name: boolean;
   readonly consent: boolean;
-  readonly rules: boolean;
 }
 
 export interface Problem {
@@ -48,7 +47,7 @@ export const checkSignIn = (typed: Typed, asks: Asks): Problem | null => {
     return { field: SignInField.Code, complaint: null };
   }
 
-  if (asks.rules && !typed.rules) {
+  if (!typed.rules) {
     return { field: SignInField.Rules, complaint: Complaint.RulesMissing };
   }
 
@@ -69,5 +68,5 @@ export const signInRequest = (address: string, typed: Typed, asks: Asks): SignIn
   code: typed.code.trim(),
   ...(asks.name ? { name: typed.name.trim() } : {}),
   ...(asks.consent ? { consent: true } : {}),
-  ...(asks.rules ? { rules: true } : {}),
+  rules: true,
 });

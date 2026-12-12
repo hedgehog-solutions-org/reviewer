@@ -32,7 +32,7 @@ const SignInDialog = () => {
         <span className="sign-in__name">{form.repository.name}</span>
         {' '}
         {form.showAddress && <span className="sign-in__address">{form.repository.address}</span>}
-        {form.hasRules && <RulesLink />}
+        <RulesLink />
       </p>
       <EmailStep />
       {!onEmailStep && <CodeStep />}

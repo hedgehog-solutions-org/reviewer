@@ -33,7 +33,7 @@ from pathlib import Path
 
 from reviewer.application import discussion as discussing
 from reviewer.application.accounts import Accounts, SignInNeeded
-from reviewer.application.histories import commit_page, commits_page, entries, log_entries
+from reviewer.application.histories import commit_page, commits_page, entries
 from reviewer.application.library import WORKING, Library
 from reviewer.application.ports import Clock
 from reviewer.application.publishing import Publishing
@@ -445,20 +445,9 @@ class Syncing:
             answer = self._asked(read, state, lambda r, t: r.description_history(state.book, t))
         return {"entries": entries(answer)}
 
-    def log(self, book_id: str, before: str | None = None) -> dict:
-        """{entries, next}: a page of every history entry of the book, newest first. `before` is
-        the `next` of the page before, kept as the repository gave it. Reading writes nothing;
-        signed in, the token goes with it, as with a history."""
-        if before is not None and not isinstance(before, str):
-            raise Invalid(NOT_A_CURSOR)
-        read = self._read(self._open(), book_id)
-        state = self._listed_state(read)
-        return log_entries(self._asked(read, state, lambda r, t: r.log(state.book, before, t)))
-
     def commits(self, book_id: str, before: str | None = None) -> dict:
-        """{commits, next}: a page of the book's commits, newest first; `before` as the log's. A
-        repository of protocol 1.0 has none: its `not_found` is raised as it comes. Reading writes
-        nothing."""
+        """{commits, next}: a page of the book's commits, newest first; `before` is the `next` of
+        the previous page. Signed in, the token goes with it, as with a history."""
         if before is not None and not isinstance(before, str):
             raise Invalid(NOT_A_CURSOR)
         read = self._read(self._open(), book_id)

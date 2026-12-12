@@ -25,10 +25,9 @@ class MessagesCase(unittest.TestCase):
         self.accounts = build_accounts(self.settings, self.settings_path, built_in_address=self.address)
         self.messages = build_messages(self.accounts, self.settings)
 
-    def add_other(self, protocol="1.1"):
+    def add_other(self):
         other = FakeRepository()
         other.name = OTHER_NAME
-        other.protocol = protocol
         self.addCleanup(other.stop)
         address = other.start()
         self.accounts.add(address)
@@ -36,9 +35,6 @@ class MessagesCase(unittest.TestCase):
 
     def read(self):
         return self.messages.read()["messages"]
-
-    def asked_for_messages(self, fake):
-        return [r for r in fake.requests if r["path"] == "/v1/messages"]
 
 
 class ReadTest(MessagesCase):
@@ -59,7 +55,7 @@ class ReadTest(MessagesCase):
     def test_no_sign_in_is_needed(self):
         self.fake.send_message("News", "A new release.")
         self.assertEqual(len(self.read()), 1)
-        self.assertNotIn("Authorization", self.asked_for_messages(self.fake)[0]["headers"])
+        self.assertNotIn("Authorization", self.fake.requests[-1]["headers"])
 
     def test_every_repository_is_read_and_the_newest_message_is_first_whichever_it_is_of(self):
         other, other_address = self.add_other()
@@ -70,6 +66,8 @@ class ReadTest(MessagesCase):
         self.assertEqual([m["id"] for m in read], ["newest", "newer", "older"])
         self.assertEqual([m["repository"]["name"] for m in read], [BUILT_IN_NAME, OTHER_NAME, BUILT_IN_NAME])
         self.assertEqual(read[1]["repository"]["address"], other_address)
+        self.assertEqual([(r["method"], r["path"]) for r in self.fake.requests], [("GET", "/v1/messages")])
+        self.assertEqual([(r["method"], r["path"]) for r in other.requests], [("GET", "/v1"), ("GET", "/v1/messages")])
 
     def test_unknown_keys_are_dropped_and_only_text_is_kept(self):
         self.fake.messages.append({"id": "m1", "at": "2026-12-10T09:00:00.000Z", "by": "Admin", "title": "<b>Hi</b>",
@@ -90,23 +88,6 @@ class ReadTest(MessagesCase):
 
 
 class PassedOverTest(MessagesCase):
-    def test_a_repository_of_1_0_has_none_and_is_not_asked_for_them(self):
-        other, _ = self.add_other("1.0")
-        self.fake.send_message("News", "Text")
-        other.messages.append({"id": "m1", "at": "2026-12-10T09:00:00.000Z", "by": "Admin", "title": "T", "text": "X"})
-        self.assertEqual([m["repository"]["name"] for m in self.read()], [BUILT_IN_NAME])
-        self.assertEqual(self.asked_for_messages(other), [])
-
-    def test_a_repository_upgraded_to_1_1_shows_its_messages_without_being_added_again(self):
-        other, _ = self.add_other("1.0")
-        other.send_message("News", "Text")
-        self.assertEqual(self.read(), [])
-        self.assertEqual(self.accounts.list()[1]["protocol"], "1.0")
-        other.protocol = "1.1"
-        [read] = self.read()
-        self.assertEqual(read["repository"]["name"], OTHER_NAME)
-        self.assertEqual(self.accounts.list()[1]["protocol"], "1.1")
-
     def test_a_repository_that_is_offline_or_fails_is_passed_over_without_a_word(self):
         other, _ = self.add_other()
         other.send_message("Other", "Text")
@@ -116,13 +97,6 @@ class PassedOverTest(MessagesCase):
             self.assertEqual([m["title"] for m in self.read()], ["News"], fail)
             setattr(other, fail, False)
         self.assertEqual([m["title"] for m in self.read()], ["News", "Other"])
-
-    def test_a_repository_that_has_been_reached_keeps_its_protocol_when_it_is_offline_but_gives_no_messages(self):
-        self.fake.send_message("News", "Text")
-        self.assertEqual(len(self.read()), 1)
-        self.fake.refuse_connections = True
-        self.assertEqual(self.read(), [])
-        self.assertEqual(self.accounts.list()[0]["protocol"], "1.1")
 
     def test_an_answer_that_is_not_the_protocol_s_is_passed_over(self):
         bad_messages = (
@@ -176,11 +150,20 @@ class SeenTest(MessagesCase):
         self.read()
         self.assertEqual(self.settings.seen_messages(self.address), [first])
 
-    def test_nothing_is_forgotten_of_a_repository_of_1_0(self):
-        other, other_address = self.add_other("1.0")
+    def test_a_failed_message_read_does_not_prune_seen_ids_but_an_empty_page_does(self):
+        other, other_address = self.add_other()
+        sent = self.fake.send_message("News", "Text")
         self.messages.mark_seen({other_address: ["m1"]})
-        self.assertEqual(self.read(), [])
-        self.assertEqual(self.settings.seen_messages(other_address), ["m1"])
+        other.requests.clear()
+        for status, body in ((404, {"error": {"code": "not_found", "message": "Not found."}}),
+                             (500, None), (200, {"messages": "not a list"}), (200, {"messages": ["not a message"]})):
+            with self.subTest(status=status, body=body):
+                other.fail_next(status, body)
+                self.assertEqual([m["id"] for m in self.read()], [sent])
+                self.assertEqual(self.settings.seen_messages(other_address), ["m1"])
+        self.assertEqual([m["id"] for m in self.read()], [sent])
+        self.assertEqual(self.settings.seen_messages(other_address), [])
+        self.assertEqual([r["path"] for r in other.requests], ["/v1/messages"] * 5)
 
     def test_the_repository_removed_takes_its_seen_ids_with_it(self):
         _, other_address = self.add_other()

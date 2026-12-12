@@ -152,7 +152,7 @@ describe('<ReviewPage>', () => {
       'GET /api/books/a/sync': ok(view),
       'POST /api/books/a/sync/check': ok(view),
       'GET /api/repositories': ok({ repositories: [FIRST] }),
-      'GET /api/books/a/records/r2/history': ok({ entries: [written] }),
+      'GET /api/books/a/records/r2/history': ok({ entries: [{ ...written, email: 'ivan@example.org' }] }),
     });
 
     Element.prototype.scrollIntoView = vi.fn();

@@ -6,12 +6,6 @@ export const serializePartHistoryToApi = (id: string, part: string): string => b
 
 export const serializeDescriptionHistoryToApi = (id: string): string => bookPath(id, 'description/history');
 
-export const serializeLogToApi = (id: string, before: string | null): string => {
-  const query = before === null ? '' : `?before=${encodeURIComponent(before)}`;
-
-  return bookPath(id, `log${query}`);
-};
-
 export const serializeCommitsToApi = (id: string, before: string | null): string => {
   const query = before === null ? '' : `?before=${encodeURIComponent(before)}`;
 

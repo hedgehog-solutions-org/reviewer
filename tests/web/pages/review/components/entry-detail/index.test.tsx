@@ -13,7 +13,7 @@ const labels = (path: string) => `label of ${path}`;
 const values = () => null;
 
 const entry = (more: Partial<HistoryEntry> = {}): HistoryEntry => ({
-  at: '2026-11-02T10:00:00Z', by: 'Ivan', action: 'changed', ...more,
+  at: '2026-11-02T10:00:00Z', by: 'Ivan', email: 'ivan@example.org', action: 'changed', ...more,
 });
 
 const draw = (shown: HistoryEntry, suggested = false) => renderApp(

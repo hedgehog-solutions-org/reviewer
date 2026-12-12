@@ -322,7 +322,6 @@ const en: Dictionary = {
   logProgress: '{accepted} of {records} accepted',
   logLoading: 'Loading…',
   logEmpty: 'Nothing has been done in this book yet.',
-  logList: 'Everything done in the book, newest first',
   logRecordUnknown: 'A record not in this copy',
   logStatus: '{part}: status',
   logDescription: "The book's description",

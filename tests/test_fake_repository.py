@@ -840,15 +840,6 @@ class CommitsTest(FakeCase):
             entries = [e for e in self.commit(pushed["id"], token=token)["entries"] if e["action"] == "changed"]
             self.assertEqual([("diff" in e) for e in entries], [seen], token)
 
-    def test_a_repository_of_protocol_1_0_has_no_commits(self):
-        self.fake.commits = False
-        for path in ("/commits", "/commits/nowhere"):
-            answer = self.http.get(f"/v1/books/{self.book}{path}")
-            self.assertEqual((answer.status, answer.code), (404, "not_found"), path)
-        answer = self.pushed("Ignored.")
-        self.assertEqual("commit" in answer, False)
-        self.assertEqual(all("commit" not in e for e in self.history(R1)[1:]), True)
-
     def history(self, record_id):
         return self.http.get(f"/v1/books/{self.book}/records/{record_id}/history").body["entries"]
 
@@ -1041,13 +1032,6 @@ class RulesAndMessagesTest(FakeCase):
         ids = [self.fake.send_message(f"Message {n}", "Text") for n in range(25)]
         self.assertEqual([m["id"] for m in self.http.get("/v1/messages").body["messages"]], ids[:4:-1])
 
-    def test_a_repository_of_1_0_has_neither(self):
-        self.fake.protocol = "1.0"
-        self.assertEqual(self.http.get("/v1").body["protocol"], "1.0")
-        for path in ("/v1/rules", "/v1/messages"):
-            answer = self.http.get(path)
-            self.assertEqual((answer.status, answer.code), (404, "not_found"), path)
-
     def test_a_first_sign_in_requires_rules_even_at_the_admin_address(self):
         for email, role in (("new@example.org", "contributor"), (self.fake.admin_email, "admin")):
             with self.subTest(role=role):
@@ -1095,15 +1079,6 @@ class RulesAndMessagesTest(FakeCase):
                         self.assertNotIn(email, self.fake.rules_confirmed)
                     else:
                         self.assertEqual(self.fake.rules_confirmed[email], confirmed)
-
-    def test_a_repository_of_1_0_notes_nothing_of_the_rules(self):
-        self.fake.protocol = "1.0"
-        self.fake.rules_confirmed.clear()
-        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
-        answer = self.http.call("POST", "/v1/auth/session",
-                                {"email": OLENA, "code": self.fake.code_for(OLENA), "rules": True})
-        self.assertEqual(answer.status, 200)
-        self.assertEqual(self.fake.rules_confirmed, {})
 
 
 class PlacementTest(FakeCase):

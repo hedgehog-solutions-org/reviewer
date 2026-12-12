@@ -3,7 +3,7 @@ import { type Page, expect, test as base } from '@playwright/test';
 const BOOK_ROUTES = [
   'sync/check', 'sync/undo', 'sync/resolve', 'sync/unlink', 'sync/remove', 'sync/send-again',
   'pull', 'push', 'publish', 'publish/adopt', 'duplicates',
-  'records/[^/]+/history', 'parts/[^/]+/history', 'description/history', 'log',
+  'records/[^/]+/history', 'parts/[^/]+/history', 'description/history', 'commits(?:/[^/]+)?',
 ];
 
 const REPOSITORY_ROUTES = ['books', 'records', 'held', 'open', 'download', 'code', 'session'];

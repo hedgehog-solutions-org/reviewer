@@ -1,7 +1,6 @@
 import {
   useCallback, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
-import { RefusalCode } from '@domain/sync';
 import { useTranslator } from '@i18n/provider';
 import BookLogModel, { type ScrollBox } from '@models/history/book-log-model';
 import historyFailure from '@models/history/history-failure';
@@ -10,7 +9,7 @@ import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { BookLog, BookLogSheet } from './book-log-context';
-import LogSession, { LogStage } from './log-session';
+import LogSession from './log-session';
 
 const useBookLogValue = (): BookLog => {
   const { history: api } = useServices();
@@ -19,10 +18,6 @@ const useBookLogValue = (): BookLog => {
   const {
     landed, locked, openNow, showRecord,
   } = useReview();
-
-  const { run: readLog } = useRequest((bookId: string, before: string | null) => (
-    api.getLog(bookId, before)
-  ));
 
   const { run: readCommits } = useRequest((bookId: string, before: string | null) => (
     api.getCommits(bookId, before)
@@ -53,27 +48,8 @@ const useBookLogValue = (): BookLog => {
     setSheet(null);
   }, []);
 
-  const pageLog = useCallback(async (session: LogSession) => {
-    const asked = session.log.ask();
-    draw(session);
-    const answer = await readLog(session.bookId, asked);
-
-    if (sessionRef.current !== session) {
-      return;
-    }
-
-    if (answer?.ok) {
-      session.log.add(answer.data.entries, answer.data.next, asked);
-    } else {
-      session.log.fail(historyFailure(answer, 'logBookRemoved', i18n));
-    }
-
-    draw(session);
-  }, [readLog, draw, i18n]);
-
   const pageCommits = useCallback(async (session: LogSession) => {
     const asked = session.commits.ask();
-    const first = session.stage === LogStage.Asking;
     draw(session);
     const answer = await readCommits(session.bookId, asked);
 
@@ -83,18 +59,12 @@ const useBookLogValue = (): BookLog => {
 
     if (answer?.ok) {
       session.commits.add(answer.data.commits, answer.data.next, asked);
-    } else if (first && answer?.code === RefusalCode.NotFound) {
-      // WHY: a repository of protocol 1.0 has no commits: its log of single changes is shown.
-      session.fallBack();
-      await pageLog(session);
-
-      return;
     } else {
       session.commits.fail(historyFailure(answer, 'logBookRemoved', i18n));
     }
 
     draw(session);
-  }, [readCommits, pageLog, draw, i18n]);
+  }, [readCommits, draw, i18n]);
 
   const pageCommit = useCallback(async (session: LogSession) => {
     const { opened } = session;
@@ -126,19 +96,8 @@ const useBookLogValue = (): BookLog => {
       return;
     }
 
-    switch (session.stage) {
-      case LogStage.Entries:
-        await pageLog(session);
-        break;
-
-      case LogStage.CommitEntries:
-        await pageCommit(session);
-        break;
-
-      default:
-        await pageCommits(session);
-    }
-  }, [pageLog, pageCommit, pageCommits]);
+    await (session.opened ? pageCommit(session) : pageCommits(session));
+  }, [pageCommit, pageCommits]);
 
   const open = useCallback(() => {
     const session = new LogSession(openNow().bookId);

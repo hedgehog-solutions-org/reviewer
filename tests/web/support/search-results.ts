@@ -4,11 +4,11 @@ import type { BookSummary, RecordHit, Repository } from '@typings/repository';
 import { ok } from './fake-http';
 
 export const HEDGEHOG: Repository = {
-  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null, protocol: null,
+  address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
 };
 
 export const ARCHIVE: Repository = {
-  address: 'https://ged.example.org', name: 'Archive', builtIn: false, account: null, protocol: null,
+  address: 'https://ged.example.org', name: 'Archive', builtIn: false, account: null,
 };
 
 export const LIST = 'GET /api/repositories';

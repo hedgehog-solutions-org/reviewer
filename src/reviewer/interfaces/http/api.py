@@ -38,7 +38,6 @@ Messages are English and fixed: the page translates them by their exact text
     GET    /api/books/<id>/records/<record>/history   a record's history in its repository: the same
     GET    /api/books/<id>/parts/<part>/history       a part status's history: the same
     GET    /api/books/<id>/description/history        the description's history: the same
-    GET    /api/books/<id>/log?before=                a page of the book's log in its repository, newest first
     GET    /api/books/<id>/commits?before=, .../commits/<commit>?cursor=   the book's commits, a commit's entries: the same
     GET    /api/books/<id>/discussion, .../summary    the book's discussion in its repository: sync_api.py
     POST   /api/books/<id>/discussion, .../read       a comment written, the comments read: the same

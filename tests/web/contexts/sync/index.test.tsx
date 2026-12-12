@@ -48,7 +48,7 @@ const PUSH = 'POST /api/books/a/push';
 const REPOSITORIES = 'GET /api/repositories';
 
 const EXAMPLE: Repository = {
-  address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null, protocol: null,
+  address: 'https://ged.example.org', name: 'Example Repository', builtIn: true, account: null,
 };
 
 const LISTED: readonly Repository[] = [EXAMPLE];
@@ -179,6 +179,7 @@ const signIn = async () => {
   fireEvent.input(await findElement('.sign-in__input--email'), { target: { value: EMAIL } });
   fireEvent.click(getElement('.sign-in__submit'));
   fireEvent.input(await findElement('.sign-in__input--code'), { target: { value: CODE } });
+  fireEvent.click(getElement('.sign-in__rules-checkbox'));
   fireEvent.click(getElement('.sign-in__submit'));
 };
 

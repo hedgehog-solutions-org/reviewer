@@ -808,7 +808,8 @@ class RepositoriesTest(ServerCase):
         status, body = self.json("GET", "/api/repositories")
         self.assertEqual(status, 200)
         self.assertEqual(body, {"repositories": [{"address": self.address, "name": "Hedgehog Solutions Repository",
-                                                  "builtIn": True, "account": None, "protocol": None}]})
+                                                  "builtIn": True, "account": None}]})
+        self.assertEqual(self.fake.requests, [])
 
     def test_add_and_remove(self):
         with FakeRepository() as other:
@@ -860,16 +861,17 @@ class RepositoriesTest(ServerCase):
         self.assertEqual((status, body["code"]), (422, "rules_required"))
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
 
-    def test_the_list_knows_the_protocol_once_the_repository_has_been_asked(self):
-        self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["protocol"])
+    def test_requesting_a_code_only_calls_the_code_endpoint(self):
         self.code()
-        self.assertEqual(self.json("GET", "/api/repositories")[1]["repositories"][0]["protocol"], "1.1")
+        self.assertEqual([(r["method"], r["path"]) for r in self.fake.requests], [("POST", "/v1/auth/code")])
 
-    def test_a_repository_of_1_0_is_listed_as_such(self):
+    def test_add_rejects_an_unsupported_protocol(self):
         with FakeRepository() as other:
-            other.protocol = "1.0"
-            status, body = self.json("POST", "/api/repositories", {"address": other.address})
-            self.assertEqual((status, body["repositories"][1]["protocol"]), (200, "1.0"))
+            other.fail_next(200, {"protocol": "1.0", "name": other.name})
+            self.assertEqual(self.json("POST", "/api/repositories", {"address": other.address}),
+                             (502, {"error": "this address does not answer as a repository"}))
+            self.assertEqual([(r["method"], r["path"]) for r in other.requests], [("GET", "/v1")])
+        self.assertEqual(len(self.json("GET", "/api/repositories")[1]["repositories"]), 1)
 
     def test_a_wrong_code(self):
         self.code()
@@ -997,12 +999,13 @@ class MessagesTest(ServerCase):
         self.assertIs(self.json("GET", "/api/messages")[1]["messages"][0]["seen"], True)
         self.assertEqual(self.session.settings.seen_messages(self.address), [sent])
 
-    def test_a_repository_of_1_0_or_one_that_is_gone_is_passed_over(self):
+    def test_a_repository_whose_message_read_fails_is_passed_over(self):
         self.fake.send_message("News", "Text")
         with FakeRepository() as other:
-            other.protocol = "1.0"
-            self.json("POST", "/api/repositories", {"address": other.address})
-        self.assertEqual([m["title"] for m in self.json("GET", "/api/messages")[1]["messages"]], ["News"])
+            self.assertEqual(self.json("POST", "/api/repositories", {"address": other.address})[0], 200)
+            other.fail_next(503)
+            self.assertEqual([m["title"] for m in self.json("GET", "/api/messages")[1]["messages"]], ["News"])
+            self.assertEqual([r["path"] for r in other.requests], ["/v1", "/v1/messages"])
 
     def test_the_page_never_reaches_a_repository_that_is_not_listed(self):
         with FakeRepository() as other:
@@ -1303,30 +1306,10 @@ class ItemRoutesTest(SyncRoutesCase):
         for path in ("/api/books/0/parts/births/history", "/api/books/0/description/history"):
             self.assertEqual(self.json("GET", path)[1]["entries"][0]["email"], "seed@fake.invalid")
 
-    def test_the_books_log(self):
-        self.their_edit_approved("Їхнє")
-        status, answer = self.json("GET", "/api/books/0/log")
-        self.assertEqual(status, 200)
-        self.assertEqual(sorted(answer), ["entries", "next"])
-        self.assertEqual(answer["next"], None)
-        top = answer["entries"][0]
-        self.assertEqual((top["by"], top["action"], top["email"], top["item"], top["record"], top["part"], top["title"]),
-                         ("Admin", "approved", "admin@example.org", "record", R2, "births", "Їхнє"))
-        self.assertEqual(answer["entries"][-1]["action"], "created")
-        self.fake.fail_next(200, {"entries": [], "next": "bG9nMg"})
-        self.assertEqual(self.json("GET", "/api/books/0/log?before=b2xk"), (200, {"entries": [], "next": "bG9nMg"}))
-        self.assertIn("before=b2xk", self.fake.requests[-1]["path"])
-        self.assertEqual(self.json("GET", "/api/books/0/log?before=nowhere")[0], 400)
-
-    def test_the_log_asks_with_the_token_and_refuses_a_local_book(self):
-        self.sign_in()
-        self.json("GET", "/api/books/0/log")
-        self.assertEqual(self.fake.requests[-1]["headers"].get("Authorization"),
-                         f"Bearer {self.repositories.token(self.address)}")
-        self.assertEqual(self.json("GET", "/api/books/1/log"),
-                         (409, {"error": "this book does not belong to a repository"}))
-        self.assertEqual(self.json("GET", "/api/books/9/log"), (404, {"error": "no such book"}))
-        self.assertEqual(self.json("POST", "/api/books/0/log")[0], 404)
+    def test_the_desktop_does_not_serve_the_flat_book_log(self):
+        self.fake.requests.clear()
+        self.assertEqual(self.json("GET", "/api/books/0/log")[0], 404)
+        self.assertEqual(self.fake.requests, [])
 
     def test_the_books_commits_and_one_commit(self):
         self.their_edit_approved("Їхнє")
@@ -1341,18 +1324,24 @@ class ItemRoutesTest(SyncRoutesCase):
         self.assertEqual(self.json("GET", "/api/books/0/commits?before=nowhere")[0], 400)
         status, one = self.json("GET", f"/api/books/0/commits/{top['id']}")
         self.assertEqual((status, sorted(one), one["commit"], one["next"]), (200, ["commit", "entries", "next"], top, None))
-        self.assertEqual([(e["action"], e["record"], e["title"]) for e in one["entries"]], [("approved", R2, "Їхнє")])
+        self.assertEqual([(e["action"], e["record"], e["title"], e["commit"]) for e in one["entries"]],
+                         [("approved", R2, "Їхнє", top["id"])])
         self.fake.fail_next(200, {"commit": top, "entries": [], "next": "ZW50cnky"})
         self.assertEqual(self.json("GET", f"/api/books/0/commits/{top['id']}?cursor=b2xk")[1]["next"], "ZW50cnky")
         self.assertIn("cursor=b2xk", self.fake.requests[-1]["path"])
         self.assertEqual(self.json("GET", f"/api/books/0/commits/{top['id']}?cursor=nowhere")[0], 400)
 
-    def test_a_repository_of_protocol_1_0_answers_not_found_with_its_code(self):
-        self.fake.commits = False
-        for path in ("/api/books/0/commits", "/api/books/0/commits/c1"):
-            status, answer = self.json("GET", path)
-            self.assertEqual((status, answer["code"]), (404, "not_found"), path)
-        self.assertEqual(self.json("GET", "/api/books/0/log")[0], 200)
+    def test_commit_read_failures_are_returned_without_a_probe_or_log_fallback(self):
+        for route in ("commits", "commits/c1"):
+            for status, code in ((404, "not_found"), (503, "unavailable")):
+                with self.subTest(route=route, status=status):
+                    self.fake.requests.clear()
+                    self.fake.fail_next(status, {"error": {"code": code, "message": "Read failed."}}, {"Retry-After": "90"})
+                    expected = {"code": code, "error": "Read failed."}
+                    if status == 503:
+                        expected["details"] = {"retryAfter": 90}
+                    self.assertEqual(self.json("GET", f"/api/books/0/{route}"), (status, expected))
+                    self.assertEqual([r["path"] for r in self.fake.requests], [f"/v1/books/{self.book}/{route}?limit=50"])
 
     def test_commits_ask_with_the_token_and_refuse_a_local_book(self):
         self.sign_in()

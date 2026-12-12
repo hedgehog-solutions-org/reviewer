@@ -21,7 +21,6 @@ const FAILURE = 'No such address.';
 const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
   repository: REPOSITORY,
   showAddress: true,
-  hasRules: false,
   step: SignInStep.Email,
   busy: false,
   submitting: false,
@@ -137,7 +136,7 @@ describe('<SignInDialog>', () => {
     expect(getElement('.sign-in__input--name')).toHaveValue(NAME);
     expect(getElement('.sign-in__input--name')).toHaveAttribute('maxlength', '80');
     expect(getElement('.sign-in__checkbox')).not.toBeChecked();
-    expect(getElement('.sign-in__consent-text').textContent).toBe(t('signInConsent'));
+    expect(getElement('.sign-in__first--consent .sign-in__consent-text').textContent).toBe(t('signInConsent'));
     expect(getElement('.sign-in__checkbox')).toHaveAccessibleName(t('signInConsent'));
     await user.type(getElement('.sign-in__input--name'), 'O');
     await user.click(getElement('.sign-in__checkbox'));
@@ -145,30 +144,26 @@ describe('<SignInDialog>', () => {
     expect(form.setConsent).toHaveBeenCalledWith(true);
   });
 
-  it('a repository without rules shows no link to them and asks for no box', () => {
-    show({ step: SignInStep.Code });
-    expect(queryElement('.sign-in__rules-link')).toBeNull();
-    expect(queryElement('.sign-in__rules')).toBeNull();
-  });
-
-  it('a repository with rules shows the link beside its name on both steps', async () => {
-    const { form, user, unmount } = show({ hasRules: true });
+  it('the rules link is shown beside its name on both steps', async () => {
+    const { form, user, unmount } = show();
     const link = getElement('.sign-in__rules-link', getElement('.sign-in__repository'));
     expect(link).toHaveTextContent(t('repositoryRules'));
     expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
     await user.click(link);
     expect(form.openRules).toHaveBeenCalledTimes(1);
     unmount();
-    show({ hasRules: true, step: SignInStep.Code });
+    show({ step: SignInStep.Code });
     expect(getElement('.sign-in__rules-link', getElement('.sign-in__repository'))).toBeVisible();
   });
 
   it('the rules are asked on the code step with the link beside the box, and not on the e-mail step', async () => {
-    const { unmount } = show({ hasRules: true });
+    const { unmount } = show();
     expect(queryElement('.sign-in__rules')).toBeNull();
     unmount();
-    const { form, user } = show({ hasRules: true, step: SignInStep.Code });
+    const { form, user } = show({ step: SignInStep.Code });
     const box = getElement('.sign-in__rules-checkbox');
+    expect(box).toHaveAttribute('type', 'checkbox');
+    expect(box).toHaveAttribute('required');
     expect(box).not.toBeChecked();
     expect(box).toHaveAccessibleName(t('signInRulesConfirm', { name: REPOSITORY.name }));
     expect(getElement('.sign-in__rules-link', getElement('.sign-in__rules'))).toBeVisible();
@@ -181,7 +176,7 @@ describe('<SignInDialog>', () => {
 
   it('rules accepted are shown ticked, and a first sign-in\'s consent box is a box of its own', () => {
     show({
-      hasRules: true, step: SignInStep.Code, rules: true, asksConsent: true,
+      step: SignInStep.Code, rules: true, asksConsent: true,
     });
 
     expect(getElement('.sign-in__rules-checkbox')).toBeChecked();
@@ -190,7 +185,7 @@ describe('<SignInDialog>', () => {
 
   it('the focus goes to the rules box when it is asked for', () => {
     show({
-      hasRules: true, step: SignInStep.Code, focus: { field: SignInField.Rules, tick: 1 },
+      step: SignInStep.Code, focus: { field: SignInField.Rules, tick: 1 },
     });
 
     expect(getElement('.sign-in__rules-checkbox')).toHaveFocus();

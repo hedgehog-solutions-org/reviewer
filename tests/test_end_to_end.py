@@ -380,7 +380,7 @@ class EndToEndTest(unittest.TestCase):
         for app, name in ((self.olena, "Олена"), (self.bohdan, "Богдан")):
             [entry] = [r for r in app.ok("GET", "/api/repositories")["repositories"] if r["address"] == self.url]
             self.assertEqual(entry["account"]["name"], name)
-            self.assertRegex(entry["protocol"], r"^1\.\d+$")
+            self.assertEqual(set(entry), {"address", "name", "builtIn", "account"})
             tokens = app.settings_path.with_name("tokens.json")
             self.assertEqual(stat.S_IMODE(tokens.stat().st_mode), 0o600)
             token = app.accounts.token(self.url)
@@ -784,25 +784,15 @@ class EndToEndTest(unittest.TestCase):
             entries = self.olena.ok("GET", f"/api/books/{olena}/{history}/history")["entries"]
             self.assertEqual([(e["by"], e["email"]) for e in entries], [(e["by"], who[e["by"]]) for e in entries])
             for e in entries:
+                self.assertTrue(e["commit"])
                 self.assertNotIn("@", json.dumps(e.get("diff", [])))
             for token in tokens:
                 self.assertNotIn(token, json.dumps(entries))
         entries = self.olena.ok("GET", f"/api/books/{olena}/records/{R1}/history")["entries"]
         self.assertEqual([e["email"] for e in entries[:3]], [self.olena_email, self.olena_email, ADMIN])
 
-    def log_of(self, local):
-        """The book's log, every page of the app's, newest first."""
-        found, before = [], None
-        for _ in range(20):
-            page = self.olena.ok("GET", f"/api/books/{local}/log" + (f"?before={urllib.parse.quote(before)}" if before else ""))
-            found += page["entries"]
-            before = page["next"]
-            if not before:
-                return found
-        raise AssertionError("the log has no end")
-
-    def log_pages(self, local):
-        """The same, read from the repository straight, five entries a page, each from the `next` of the one before."""
+    def log_pages(self):
+        """The repository's public log, five entries a page."""
         found, before = [], None
         for _ in range(100):
             query = urllib.parse.urlencode({"limit": 5} | ({"before": before} if before else {}))
@@ -815,15 +805,12 @@ class EndToEndTest(unittest.TestCase):
                 return found
         raise AssertionError("the log has no end")
 
-    def test_16a_the_books_log(self):
+    def test_16a_the_repository_still_serves_its_public_book_log(self):
         olena, _ = self.ids()
-        log = self.log_of(olena)
-        straight = self.log_pages(olena)
-        self.assertEqual(len(log), len(straight))
-        self.assertEqual([(e["at"], e["by"], e["action"], e.get("record") or e.get("part") or e["item"]) for e in log],
-                         [(e["at"], e["by"], e["action"], e.get("record") or e.get("part") or e["item"])
-                          for e in straight])
-        self.assertEqual(len({json.dumps(e, sort_keys=True) for e in straight}), len(straight))  # none twice
+        log = self.log_pages()
+        self.assertEqual(len({json.dumps(e, sort_keys=True) for e in log}), len(log))  # none twice
+        commits = self.olena.ok("GET", f"/api/books/{olena}/commits")["commits"]
+        self.assertEqual(commits[0]["id"], log[0]["commit"])
         self.assertEqual([e["at"] for e in log], sorted((e["at"] for e in log), reverse=True))  # newest first
         # The latest action is the admin's approval of Bohdan's suggestion of the sixth record (test 15).
         first = log[0]
@@ -836,15 +823,15 @@ class EndToEndTest(unittest.TestCase):
             self.assertTrue(e["email"] and e["email"] == {"Олена": self.olena_email, "Богдан": self.bohdan_email,
                                                            "Admin": ADMIN}[e["by"]], e)
             if e["item"] == "record":
-                self.assertTrue(all(isinstance(e.get(k), str) for k in ("record", "part", "title")), e)
+                self.assertTrue(all(isinstance(e.get(k), str) for k in ("record", "part")), e)
+                if e["record"] == R7:  # removed after rejection; its title stays private
+                    self.assertNotIn("title", e)
+                else:
+                    self.assertIsInstance(e.get("title"), str, e)
             elif e["item"] == "status":
                 self.assertEqual(e["part"], "births")
             else:
                 self.assertNotIn("record", e)
-        # The app's own paging: from the repository's cursor of a short page it reads the rest.
-        status, page = self.repo("GET", f"/v1/books/{self.book}/log?limit=5")
-        rest = self.olena.ok("GET", f"/api/books/{olena}/log?before={urllib.parse.quote(page['next'])}")
-        self.assertEqual(log[5:5 + len(rest["entries"])], rest["entries"])
         self.assertNotIn("@", json.dumps([e.get("diff", []) for e in log]))
 
     def reply_by_mail(self, sender: str, reply_to: str, text: str) -> tuple[int, str]:
@@ -1054,7 +1041,9 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual((answer["commit"], answer["next"]), (first, None))
         [entry] = answer["entries"]
         self.assertEqual((entry["action"], entry["record"], entry["by"], entry["item"]), ("changed", R4, "Олена", "record"))
+        self.assertEqual(entry["commit"], first["id"])
         self.assertEqual(entry["diff"][0]["after"], "Четвертий запис (з поясненням)")
+        self.assertEqual(answer, one)
         # A push that says nothing makes a commit that has no message.
         self.olena.edit(olena, R4, "Четвертий запис (без пояснення)")
         self.olena.ok("POST", f"/api/books/{olena}/push", {"message": "   "})
@@ -1071,6 +1060,11 @@ class EndToEndTest(unittest.TestCase):
         self.assertEqual(len({c["id"] for c in found}), len(found))
         self.assertEqual([c["at"] for c in found], sorted((c["at"] for c in found), reverse=True))
         self.assertEqual((found[0]["id"], found[1]["id"]), (newest["id"], first["id"]))
+        status, short = self.repo("GET", f"/v1/books/{self.book}/commits?limit=1")
+        self.assertEqual((status, short["commits"]), (200, [newest]))
+        before = urllib.parse.quote(short["next"])
+        rest = self.olena.ok("GET", f"/api/books/{olena}/commits?before={before}")["commits"]
+        self.assertEqual(rest, found[1:1 + len(rest)])
         publication = found[-1]
         self.assertEqual((publication["by"], publication["email"], "message" in publication), ("Олена", self.olena_email, False))
         self.assertIn("created", publication["counts"]["record"])
@@ -1085,6 +1079,12 @@ class EndToEndTest(unittest.TestCase):
                 break
         self.assertEqual(len(entries), publication["entries"])
         self.assertEqual({e["action"] for e in entries}, {"created"})
+        self.assertEqual({e["commit"] for e in entries}, {publication["id"]})
+        status, short = self.repo("GET", f"/v1/books/{self.book}/commits/{publication['id']}?limit=1")
+        self.assertEqual(status, 200, short)
+        cursor = urllib.parse.quote(short["next"])
+        rest = self.olena.ok("GET", f"/api/books/{olena}/commits/{publication['id']}?cursor={cursor}")["entries"]
+        self.assertEqual(rest, entries[1:1 + len(rest)])
 
     def test_19_a_push_past_the_limit_is_answered_429(self):
         _, bohdan = self.ids()

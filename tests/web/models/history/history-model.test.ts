@@ -29,7 +29,7 @@ const PART: Part = {
 const ENTRIES: readonly Entry[] = PART.records.map((found) => ({ part: PART, record: found }));
 
 const entry = (action: string, more: Partial<HistoryEntry> = {}): HistoryEntry => ({
-  at: '2026-11-27T12:00:00.000Z', by: 'Olena', action, ...more,
+  at: '2026-11-27T12:00:00.000Z', by: 'Olena', email: 'olena@example.org', action, ...more,
 });
 
 describe('HistoryModel', () => {

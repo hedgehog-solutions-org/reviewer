@@ -20,12 +20,6 @@ import { t } from '../../support/words';
 const REPO = { address: 'https://r.example.org', name: 'Archive' };
 const RULES_PAGE = 'https://r.example.org/v1/rules';
 
-const listing = (protocol: string | null) => ok({
-  repositories: [{
-    ...REPO, builtIn: false, account: null, protocol,
-  }],
-});
-
 const CODE = 'POST /api/repositories/code';
 const SESSION = 'POST /api/repositories/session';
 const LIST = 'GET /api/repositories';
@@ -57,6 +51,7 @@ const Probe = () => {
 const dialog = () => getElement('.dialog.sign-in');
 const email = () => getElement<HTMLInputElement>('.sign-in__input--email');
 const code = () => getElement<HTMLInputElement>('.sign-in__input--code');
+const rulesBox = () => getElement<HTMLInputElement>('.sign-in__rules-checkbox');
 const submit = () => getElement('.sign-in__submit');
 const cancel = () => getElement('.sign-in__cancel');
 const newCode = () => getElement('.sign-in__new-code:not(.sign-in__other-address)');
@@ -90,6 +85,7 @@ const reachCode = async (view: Awaited<ReturnType<typeof open>>) => {
 const signInWith = async (view: Awaited<ReturnType<typeof open>>, typed = SIGN_IN_CODE) => {
   await reachCode(view);
   await view.user.type(code(), typed);
+  await view.user.click(rulesBox());
   await view.user.click(submit());
 };
 
@@ -114,7 +110,7 @@ describe('useSignIn()', () => {
   it('hides the address once the list says this is the built-in repository', async () => {
     const list = ok({
       repositories: [{
-        ...REPO, builtIn: true, account: null, protocol: '1.1',
+        ...REPO, builtIn: true, account: null,
       }],
     });
 
@@ -125,7 +121,7 @@ describe('useSignIn()', () => {
   it('keeps the address shown for a repository the list does not call built-in', async () => {
     const list = ok({
       repositories: [{
-        ...REPO, builtIn: false, account: null, protocol: '1.1',
+        ...REPO, builtIn: false, account: null,
       }],
     });
 
@@ -189,15 +185,18 @@ describe('useSignIn()', () => {
     await waitFor(() => expect(error().textContent).toBe(t('notRespondingShort')));
   });
 
-  it('signing in sends the address, the e-mail and the code, answers true and closes', async () => {
+  it('signing in sends the address, the e-mail, the code and the rules acceptance, answers true and closes', async () => {
     const view = await open({ [CODE]: ok({}), [SESSION]: ACCOUNT });
     await reachCode(view);
     await view.user.type(code(), ` ${SIGN_IN_CODE} `);
+    await view.user.click(rulesBox());
     await view.user.click(submit());
     await answered('true');
 
     expect(posted(view.http, '/session')[0]?.body)
-      .toEqual({ repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE });
+      .toEqual({
+        repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, rules: true,
+      });
 
     expect(queryElement('.dialog.sign-in')).toBeNull();
   });
@@ -258,7 +257,7 @@ describe('useSignIn()', () => {
     await answered('true');
 
     expect(posted(view.http, '/session')[1]?.body).toEqual({
-      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, name: NAME,
+      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, name: NAME, rules: true,
     });
   });
 
@@ -287,7 +286,7 @@ describe('useSignIn()', () => {
     await answered('true');
 
     expect(posted(view.http, '/session')[1]?.body).toEqual({
-      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, consent: true,
+      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, consent: true, rules: true,
     });
   });
 
@@ -389,6 +388,7 @@ describe('useSignIn()', () => {
     again.resolve(ok({}));
     await waitFor(() => expect(spinners()).toEqual([]));
     await view.user.type(code(), SIGN_IN_CODE);
+    await view.user.click(rulesBox());
     await view.user.click(submit());
     expect(spinners()).toEqual([submit()]);
     session.resolve(ACCOUNT);
@@ -570,75 +570,54 @@ describe('useSignIn()', () => {
   describe('the rules of the repository', () => {
     const ROUTES = { [CODE]: ok({}), [SESSION]: ACCOUNT };
     const link = () => getElement('.sign-in__rules-link', getElement('.sign-in__repository'));
-    const box = () => getElement<HTMLInputElement>('.sign-in__rules-checkbox');
 
-    it('a repository of 1.1 shows the link to its rules beside its name, which opens them in the browser', async () => {
+    it('shows the rules link beside the repository name even if its listing does not answer', async () => {
       const openUrl = vi.fn(async () => {});
-      const { user } = await open({ ...ROUTES, [LIST]: listing('1.1') }, { open_url: openUrl });
-      await findElement('.sign-in__rules-link');
+      const { user } = await open({ ...ROUTES, [LIST]: new Error('down') }, { open_url: openUrl });
       await user.click(link());
       expect(openUrl).toHaveBeenCalledWith(RULES_PAGE);
     });
 
-    it('a repository of 1.0 has no link, no box, and a sign-in as ever', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.0') });
-      await reachCode(view);
-      expect(queryElement('.sign-in__rules-link')).toBeNull();
-      expect(queryElement('.sign-in__rules')).toBeNull();
-      await view.user.type(code(), SIGN_IN_CODE);
-      await view.user.click(submit());
-      await answered('true');
-
-      expect(posted(view.http, '/session')[0]?.body)
-        .toEqual({ repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE });
-    });
-
-    it('a repository whose protocol is not known has neither', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing(null) });
-      await reachCode(view);
-      expect(queryElement('.sign-in__rules-link')).toBeNull();
-      expect(queryElement('.sign-in__rules')).toBeNull();
-    });
-
     it('the box is asked for with the code, unticked, and the link stands beside it', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.1') });
+      const view = await open(ROUTES);
       await reachCode(view);
-      expect(box()).not.toBeChecked();
-      expect(box()).toHaveAccessibleName(t('signInRulesConfirm', { name: REPO.name }));
+      expect(rulesBox()).not.toBeChecked();
+      expect(rulesBox()).toHaveAccessibleName(t('signInRulesConfirm', { name: REPO.name }));
       expect(getElement('.sign-in__rules-link', getElement('.sign-in__rules'))).toBeVisible();
     });
 
-    it('without the box ticked nothing is sent: the box is complained of and gets the focus', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.1') });
-      await signInWith(view);
-      expect(error().textContent).toBe(t('signInRulesMissing'));
-      expect(box()).toHaveFocus();
-      expect(posted(view.http, '/session')).toEqual([]);
-    });
-
-    it('with the box ticked the sign-in is sent with rules true', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.1') });
+    it('requires ticking the box even if the repository listing is still pending', async () => {
+      const listing = deferred<RawAnswer>();
+      const view = await open({ ...ROUTES, [LIST]: () => listing.promise });
       await reachCode(view);
       await view.user.type(code(), SIGN_IN_CODE);
-      await view.user.click(box());
+      await view.user.click(submit());
+      expect(error().textContent).toBe(t('signInRulesMissing'));
+      expect(rulesBox()).toHaveFocus();
+      expect(posted(view.http, '/session')).toEqual([]);
+      await view.user.keyboard(' ');
+      expect(rulesBox()).toBeChecked();
       await view.user.click(submit());
       await answered('true');
 
       expect(posted(view.http, '/session')[0]?.body).toEqual({
         repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, rules: true,
       });
+
+      expect(posted(view.http, '/api/repositories')).toHaveLength(1);
+      listing.resolve(ok({ repositories: [] }));
     });
 
     it('a later sign-in asks again: the box is not remembered between sign-ins', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.1') });
+      const view = await open(ROUTES);
       await reachCode(view);
       await view.user.type(code(), SIGN_IN_CODE);
-      await view.user.click(box());
+      await view.user.click(rulesBox());
       await view.user.click(submit());
       await answered('true');
       await view.user.click(ask());
       await reachCode(view);
-      expect(box()).not.toBeChecked();
+      expect(rulesBox()).not.toBeChecked();
       expect(queryElement('.sign-in__checkbox')).toBeNull();
       await view.user.type(code(), SIGN_IN_CODE);
       await view.user.click(submit());
@@ -647,13 +626,13 @@ describe('useSignIn()', () => {
     });
 
     it('going back to another address unticks the box', async () => {
-      const view = await open({ ...ROUTES, [LIST]: listing('1.1') });
+      const view = await open(ROUTES);
       await reachCode(view);
-      await view.user.click(box());
+      await view.user.click(rulesBox());
       await view.user.click(otherAddress());
       await view.user.click(submit());
       await findElement('.sign-in__input--code');
-      expect(box()).not.toBeChecked();
+      expect(rulesBox()).not.toBeChecked();
     });
 
     it('a first sign-in sends rules with the name and the consent it is asked for', async () => {
@@ -661,7 +640,6 @@ describe('useSignIn()', () => {
 
       const view = await open({
         ...ROUTES,
-        [LIST]: listing('1.1'),
         [SESSION]: () => {
           attempt += 1;
 
@@ -676,7 +654,7 @@ describe('useSignIn()', () => {
 
       await reachCode(view);
       await view.user.type(code(), SIGN_IN_CODE);
-      await view.user.click(box());
+      await view.user.click(rulesBox());
       await view.user.click(submit());
       await view.user.type(await findElement('.sign-in__input--name'), NAME);
       await view.user.click(submit());
@@ -700,23 +678,6 @@ describe('useSignIn()', () => {
           rules: true,
         },
       ]);
-    });
-
-    it('a repository upgraded to 1.1 shows its rules once the code is sent, without being added again', async () => {
-      let sent = false;
-
-      const view = await open({
-        [CODE]: () => {
-          sent = true;
-
-          return ok({});
-        },
-        [LIST]: () => listing(sent ? '1.1' : '1.0'),
-      });
-
-      await reachCode(view);
-      expect(box()).toBeVisible();
-      expect(link()).toBeVisible();
     });
   });
 });

@@ -1071,69 +1071,6 @@ class ConflictTest(SyncCase):
         self.assertEqual((conflict["part"], conflict["title"]), ("births", R1))
 
 
-class LogTest(SyncCase):
-    def test_the_books_log_newest_first(self):
-        self.approved(self.their_edit(R1, "Їхнє"))
-        answer = self.syncing.log("0")
-        self.assertEqual(answer["next"], None)
-        self.assertEqual([(e["item"], e["by"], e["action"]) for e in answer["entries"]][:2],
-                         [("record", "Admin", "approved"), ("record", "Богдан", "suggested")])
-        top = answer["entries"][0]
-        self.assertEqual((top["record"], top["part"], top["title"], top["email"], top["version"]),
-                         (R1, "births", "Їхнє", "admin@example.org", 2))
-        self.assertEqual(answer["entries"][-1]["action"], "created")
-        self.assertEqual(len(answer["entries"]), len(self.fake._order))
-
-    def test_before_is_passed_as_it_came_and_the_token_goes_with_it(self):
-        self.sign_in()
-        self.fake.requests.clear()
-        self.fake.fail_next(200, {"entries": [], "next": "bG9nMg"})
-        self.assertEqual(self.syncing.log("0", before="b2xk"), {"entries": [], "next": "bG9nMg"})
-        [asked] = self.fake.requests
-        self.assertIn("before=b2xk", asked["path"])
-        self.assertEqual(asked["headers"].get("Authorization"), f"Bearer {self.accounts.token(self.address)}")
-        self.fake.requests.clear()
-        self.accounts.sign_out(self.address)
-        self.syncing.log("0")
-        self.assertNotIn("Authorization", self.fake.requests[-1]["headers"])
-
-    def test_keys_of_the_wrong_kind_are_dropped(self):
-        self.fake.fail_next(200, {"entries": [
-            {"at": "x", "by": "B", "action": "created", "email": "b@example.org", "item": "record", "record": R1,
-             "part": "births", "title": "Дунай", "extra": 1},
-            {"at": "x", "by": "B", "action": "created", "item": 5, "record": None, "part": [], "title": {}, "email": 3}],
-            "next": ""})
-        self.assertEqual(self.syncing.log("0"), {"entries": [
-            {"at": "x", "by": "B", "action": "created", "email": "b@example.org", "item": "record", "record": R1,
-             "part": "births", "title": "Дунай"},
-            {"at": "x", "by": "B", "action": "created"}], "next": None})
-
-    def test_a_page_is_capped_at_the_largest_the_protocol_has(self):
-        entries = [{"at": "x", "by": "B", "action": "changed", "title": str(n)} for n in range(150)]
-        self.fake.fail_next(200, {"entries": entries, "next": "bG9nMg"})
-        answer = self.syncing.log("0")
-        self.assertEqual((len(answer["entries"]), answer["entries"][0]["title"], answer["entries"][-1]["title"], answer["next"]),
-                         (100, "0", "99", "bG9nMg"))
-
-    def test_an_answer_without_a_list_is_a_bad_answer(self):
-        for answer in ({"entries": "x"}, {"entries": [{"at": "x"}]}, {"entries": ["x"]}):
-            self.fake.fail_next(200, answer)
-            with self.assertRaises(RepositoryError) as failed:
-                self.syncing.log("0")
-            self.assertEqual(failed.exception.code, "not_a_repository" if answer["entries"] == "x" else "bad_answer")
-        self.fake.fail_next(200, {"next": None})
-        with self.assertRaises(RepositoryError) as failed:
-            self.syncing.log("0")
-        self.assertEqual(failed.exception.code, "not_a_repository")
-
-    def test_a_book_the_repository_removed_is_marked(self):
-        self.fake.remove_book(self.book, "Gone.")
-        with self.assertRaises(RepositoryError) as failed:
-            self.syncing.log("0")
-        self.assertEqual(failed.exception.code, "book_removed")
-        self.assertIsNotNone(self.syncing.view("0")["bookRemoved"])
-
-
 class CommitsTest(SyncCase):
     def test_the_books_commits_newest_first(self):
         self.approved(self.their_edit(R1, "Їхнє"))
@@ -1162,23 +1099,24 @@ class CommitsTest(SyncCase):
             {"id": "c1", "at": "x", "by": "B", "email": "b@example.org", "message": "Read again.", "entries": 3,
              "counts": {"record": {"changed": 2, "created": 1}, "status": {"suggested": "1"}, "description": {},
                         "other": 5}, "extra": 1},
-            {"id": "c2", "at": "x", "by": "B", "email": 3, "message": None, "entries": 1, "counts": "x"}],
+            {"id": "c2", "at": "x", "by": "B", "email": "b@example.org", "message": None, "entries": 1, "counts": "x"}],
             "next": ""})
         self.assertEqual(self.syncing.commits("0"), {"commits": [
             {"id": "c1", "at": "x", "by": "B", "email": "b@example.org", "message": "Read again.", "entries": 3,
              "counts": {"record": {"changed": 2, "created": 1}}},
-            {"id": "c2", "at": "x", "by": "B", "entries": 1, "counts": {}}], "next": None})
+            {"id": "c2", "at": "x", "by": "B", "email": "b@example.org", "entries": 1, "counts": {}}], "next": None})
 
     def test_a_page_is_capped_at_the_largest_the_protocol_has(self):
-        commits = [{"id": f"c{n}", "at": "x", "by": "B", "entries": 1} for n in range(150)]
+        commits = [{"id": f"c{n}", "at": "x", "by": "B", "email": "b@example.org", "entries": 1} for n in range(150)]
         self.fake.fail_next(200, {"commits": commits, "next": "Y29tbWl0Mg"})
         answer = self.syncing.commits("0")
         self.assertEqual((len(answer["commits"]), answer["commits"][-1]["id"], answer["next"]), (100, "c99", "Y29tbWl0Mg"))
 
     def test_an_answer_that_is_not_a_page_of_commits_is_a_bad_answer(self):
-        for answer in ({"commits": [{"at": "x", "by": "B", "entries": 1}]}, {"commits": ["x"]},
-                       {"commits": [{"id": "c", "at": "x", "by": "B"}]},
-                       {"commits": [{"id": "c", "at": "x", "by": "B", "entries": True}]}):
+        valid = {"id": "c", "at": "x", "by": "B", "email": "b@example.org", "entries": 1}
+        for answer in ({"commits": ["x"]}, {"commits": [valid | {"entries": True}]}, {"commits": [valid | {"email": 3}]},
+                       *({"commits": [{k: v for k, v in valid.items() if k != missing}]}
+                         for missing in ("id", "entries", "email"))):
             self.fake.fail_next(200, answer | {"next": None})
             with self.assertRaises(RepositoryError) as failed:
                 self.syncing.commits("0")
@@ -1189,13 +1127,16 @@ class CommitsTest(SyncCase):
                 self.syncing.commits("0")
             self.assertEqual(failed.exception.code, "not_a_repository", answer)
 
-    def test_a_repository_of_protocol_1_0_answers_not_found_and_the_book_stays_listed(self):
-        self.fake.commits = False
+    def test_failed_commit_reads_do_not_change_the_book(self):
+        before = self.files()
         for ask in (lambda: self.syncing.commits("0"), lambda: self.syncing.commit("0", "c1")):
-            with self.assertRaises(RepositoryError) as failed:
-                ask()
-            self.assertEqual((failed.exception.code, failed.exception.status), ("not_found", 404))
-        self.assertIsNone(self.syncing.view("0")["bookRemoved"])
+            for status, code in ((404, "not_found"), (503, "unavailable")):
+                self.fake.fail_next(status, {"error": {"code": code, "message": "Read failed."}})
+                with self.assertRaises(RepositoryError) as failed:
+                    ask()
+                self.assertEqual((failed.exception.code, failed.exception.status), (code, status))
+                self.assertEqual(self.files(), before)
+                self.assertIsNone(self.syncing.view("0")["bookRemoved"])
 
     def test_a_book_the_repository_removed_is_marked(self):
         self.fake.remove_book(self.book, "Gone.")
@@ -1215,12 +1156,23 @@ class CommitsTest(SyncCase):
         self.assertEqual(answer["entries"][0]["diff"],
                          [{"path": "fields.child", "before": "Дунай __Володя__", "after": "Їхнє"}])
         self.assertEqual(answer["entries"][0]["title"], "Їхнє")
+        self.assertEqual({e["commit"] for e in answer["entries"]}, {suggested["id"]})
+
+    def test_a_commit_entries_page_is_capped_at_the_largest_the_protocol_has(self):
+        commit = {"id": "c", "at": "x", "by": "B", "email": "b@example.org", "entries": 150}
+        entries = [{"at": "x", "by": "B", "email": "b@example.org", "action": "changed", "commit": "c",
+                    "item": "record", "record": R1, "part": "births", "title": str(n), "extra": True} for n in range(150)]
+        self.fake.fail_next(200, {"commit": commit, "entries": entries, "next": "ZW50cnky"})
+        answer = self.syncing.commit("0", "c")
+        self.assertEqual((len(answer["entries"]), answer["entries"][-1]["title"], answer["next"]),
+                         (100, "99", "ZW50cnky"))
+        self.assertNotIn("extra", answer["entries"][0])
 
     def test_the_cursor_and_the_token_go_with_a_commit_and_its_id_is_checked(self):
         self.sign_in()
         self.fake.requests.clear()
-        self.fake.fail_next(200, {"commit": {"id": "c/1", "at": "x", "by": "B", "entries": 1}, "entries": [],
-                                  "next": "ZW50cnky"})
+        self.fake.fail_next(200, {"commit": {"id": "c/1", "at": "x", "by": "B", "email": "b@example.org", "entries": 1},
+                                  "entries": [], "next": "ZW50cnky"})
         self.assertEqual(self.syncing.commit("0", "c/1", cursor="b2xk")["next"], "ZW50cnky")
         [asked] = self.fake.requests
         self.assertIn("/commits/c%2F1?", asked["path"])
@@ -1231,8 +1183,12 @@ class CommitsTest(SyncCase):
                 self.syncing.commit("0", commit, cursor)
 
     def test_an_answer_that_is_not_a_commit_is_a_bad_answer(self):
-        valid = {"id": "c", "at": "x", "by": "B", "entries": 1}
-        for answer in ({"commit": {"id": "c"}, "entries": []}, {"commit": valid, "entries": [{"at": "x"}]}):
+        valid = {"id": "c", "at": "x", "by": "B", "email": "b@example.org", "entries": 1}
+        missing_commit_email = {k: v for k, v in valid.items() if k != "email"}
+        missing_entry_commit = {"at": "x", "by": "B", "email": "b@example.org", "action": "changed", "item": "description"}
+        missing_item = {"at": "x", "by": "B", "email": "b@example.org", "action": "changed", "commit": "c"}
+        for answer in ({"commit": missing_commit_email, "entries": []}, {"commit": valid, "entries": [missing_entry_commit]},
+                       {"commit": valid, "entries": [missing_item]}, {"commit": valid, "entries": [missing_item | {"item": 7}]}):
             self.fake.fail_next(200, answer | {"next": None})
             with self.assertRaises(RepositoryError) as failed:
                 self.syncing.commit("0", "c")
@@ -1319,26 +1275,28 @@ class HistoryTest(SyncCase):
     def test_only_the_protocols_keys_each_of_its_kind(self):
         self.fake.fail_next(200, {"entries": [
             {"at": "2026-11-27T12:00:00.000Z", "by": "Maria", "action": "approved", "version": 2, "suggestion": "s1",
-             "note": "Checked.", "selfApproved": True, "email": "maria@example.org",
+             "note": "Checked.", "selfApproved": True, "email": "maria@example.org", "commit": "c1",
              "diff": [{"path": "authors", "before": [{"name": "O", "email": "o@example.org"}], "after": [{"name": "O"}],
                        "extra": 1}]},
             {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "rejected", "version": "2", "note": 5,
-             "selfApproved": "yes", "suggestion": None, "diff": [{"before": "x"}]},
-            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "replaced", "version": True, "diff": "x"}]})
+             "email": "olena@example.org", "commit": "c2", "selfApproved": "yes", "suggestion": None, "diff": [{"before": "x"}]},
+            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "replaced", "version": True, "diff": "x",
+             "email": "olena@example.org", "commit": "c3"}]})
         self.assertEqual(self.syncing.history("0", record=R1), {"entries": [
             {"at": "2026-11-27T12:00:00.000Z", "by": "Maria", "action": "approved", "version": 2, "suggestion": "s1",
-             "note": "Checked.", "selfApproved": True, "email": "maria@example.org",
+             "note": "Checked.", "selfApproved": True, "email": "maria@example.org", "commit": "c1",
              "diff": [{"path": "authors", "before": [{"name": "O"}], "after": [{"name": "O"}]}]},
-            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "rejected"},
-            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "replaced"}]})
+            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "rejected", "email": "olena@example.org", "commit": "c2"},
+            {"at": "2026-11-28T12:00:00.000Z", "by": "Olena", "action": "replaced", "email": "olena@example.org", "commit": "c3"}]})
 
-    def test_an_entry_keeps_its_address_when_it_is_text(self):
-        self.fake.fail_next(200, {"entries": [
-            {"at": "x", "by": "Maria", "action": "created", "email": "maria@example.org"},
-            {"at": "x", "by": "Maria", "action": "created", "email": 5},
-            {"at": "x", "by": "Maria", "action": "created"}]})
-        self.assertEqual([e.get("email") for e in self.syncing.history("0", record=R1)["entries"]],
-                         ["maria@example.org", None, None])
+    def test_an_entry_without_a_text_email_or_commit_is_a_bad_answer(self):
+        valid = {"at": "x", "by": "Maria", "action": "created", "email": "maria@example.org", "commit": "c1"}
+        for field in ("email", "commit"):
+            for bad in ({k: v for k, v in valid.items() if k != field}, valid | {field: 5}):
+                self.fake.fail_next(200, {"entries": [valid, bad]})
+                with self.assertRaises(RepositoryError) as failed:
+                    self.syncing.history("0", record=R1)
+                self.assertEqual(failed.exception.code, "bad_answer", bad)
 
     def test_an_answer_it_cannot_use(self):
         # Not even the shape of one (the adapter's check), or entries this app cannot show.
@@ -1352,7 +1310,7 @@ class HistoryTest(SyncCase):
 
     def test_at_most_the_latest_500_entries(self):
         entries = [{"at": f"2026-11-27T12:00:{i // 100:02d}.{i % 1000:03d}Z", "by": "B", "action": "suggested",
-                    "suggestion": f"s{i}"} for i in range(620)]
+                    "email": "b@example.org", "commit": f"c{i}", "suggestion": f"s{i}"} for i in range(620)]
         self.fake.fail_next(200, {"entries": entries})
         kept = self.syncing.history("0", record=R1)["entries"]
         self.assertEqual((len(kept), kept[0]["suggestion"], kept[-1]["suggestion"]), (500, "s120", "s619"))
