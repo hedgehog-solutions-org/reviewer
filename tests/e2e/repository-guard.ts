@@ -8,9 +8,12 @@ const BOOK_ROUTES = [
 
 const REPOSITORY_ROUTES = ['books', 'records', 'held', 'open', 'download', 'code', 'session'];
 
-// WHY: every route that reaches a repository: a spec runs with none, so none may be asked.
+const UPDATE_ROUTES = ['check', 'download'];
+
+// WHY: every route that reaches a repository or GitHub: a spec may ask neither.
 export const REPOSITORY_ASKED = new RegExp(
-  `^/api/(books/[^/]+/(${BOOK_ROUTES.join('|')})|repositories/(${REPOSITORY_ROUTES.join('|')}))$`,
+  `^/api/(books/[^/]+/(${BOOK_ROUTES.join('|')})|repositories/(${REPOSITORY_ROUTES.join('|')})`
+  + `|update/(${UPDATE_ROUTES.join('|')}))$`,
 );
 
 export const repositoryCalls = (page: Page): readonly string[] => {

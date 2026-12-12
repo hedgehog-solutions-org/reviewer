@@ -88,6 +88,16 @@ describe('DesktopBridge', () => {
     expect(open).toHaveBeenCalledWith(LINK, '_blank', 'noopener');
   });
 
+  it('inside the desktop window a restart is asked of the app', () => {
+    const restart = vi.fn(async () => {});
+    new DesktopBridge(windowWith({ restart })).restart();
+    expect(restart).toHaveBeenCalledTimes(1);
+  });
+
+  it('outside the desktop window there is no restart to ask for', () => {
+    expect(() => new DesktopBridge(windowWith()).restart()).not.toThrow();
+  });
+
   it('a dropped folder is handed to the page by its path', () => {
     const host = windowWith();
     const open = vi.fn();

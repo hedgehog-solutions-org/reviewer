@@ -42,6 +42,30 @@
     }
   }
 
+  &__update {
+    @include no-select;
+    padding: 3px 6px;
+    margin-left: -10px;
+    border: 0;
+    border-radius: $radius-sm;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--control-hover);
+      color: var(--text);
+    }
+
+    &:focus-visible {
+      outline: none;
+      background: var(--value-focus);
+    }
+  }
+
   &__icon {
     width: 16px;
     height: 16px;

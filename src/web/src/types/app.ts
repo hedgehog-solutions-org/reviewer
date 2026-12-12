@@ -44,6 +44,7 @@ export interface AppState {
   readonly version: string;
   readonly spec: string;
   readonly desktop: boolean;
+  readonly updates: boolean;
   readonly recent: readonly RecentFolder[];
 }
 

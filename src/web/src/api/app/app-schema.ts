@@ -22,6 +22,7 @@ export const appStateSchema = shape({
   version: z.string(),
   spec: z.string(),
   desktop: z.boolean(),
+  updates: z.boolean(),
   recent: listOf(shape({
     path: z.string(),
     name: z.string(),

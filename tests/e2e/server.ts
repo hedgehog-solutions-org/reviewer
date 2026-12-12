@@ -84,6 +84,7 @@ const setup = async () => {
       path.join(ROOT, 'server.py'),
       '--port', String(PORT),
       '--no-open',
+      '--no-update-check',
       '--settings', path.join(dir, 'settings.json'),
     ], { stdio: 'inherit' });
 

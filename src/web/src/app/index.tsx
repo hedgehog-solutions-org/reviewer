@@ -3,6 +3,7 @@ import type { HttpClient } from '@api/http-client';
 import type { AppState } from '@typings/app';
 import { AppProvider, Page, useApp } from '@contexts/app';
 import { SignInProvider } from '@contexts/sign-in';
+import { UpdateProvider } from '@contexts/update';
 import Tooltip from '@components/tooltip';
 import { ServicesProvider } from '@contexts/services';
 import { I18nProvider } from '@i18n/provider';
@@ -31,10 +32,12 @@ export const AppProviders = ({
   <ServicesProvider http={http} desktop={desktop}>
     <AppProvider state={state}>
       <Localized>
-        <SignInProvider>
-          {children}
-          <SignInQuestion />
-        </SignInProvider>
+        <UpdateProvider>
+          <SignInProvider>
+            {children}
+            <SignInQuestion />
+          </SignInProvider>
+        </UpdateProvider>
       </Localized>
     </AppProvider>
   </ServicesProvider>

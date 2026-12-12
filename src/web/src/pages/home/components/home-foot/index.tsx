@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useApp } from '@contexts/app';
+import { useUpdate } from '@contexts/update';
 import Gear from '@components/icons/gear';
 import GitHub from '@components/icons/github';
 import GITHUB_URL from '@domain/github-url';
@@ -10,6 +11,8 @@ import SettingsDialog from '../settings-dialog';
 const HomeFoot = () => {
   const i18n = useTranslator();
   const { state, openExternal } = useApp();
+  const update = useUpdate();
+  const newer = update.newer ? update.state?.release?.version : undefined;
   const [settingsShown, setSettingsShown] = useState(false);
 
   return (
@@ -17,6 +20,21 @@ const HomeFoot = () => {
       <span className="home-foot__version">
         {i18n.t('version', { version: state.version, spec: state.spec })}
       </span>
+
+      {newer && (
+        <button
+          className="home-foot__update"
+          type="button"
+          {...tip(i18n.t('updateOpenTitle'))}
+          onClick={(event) => {
+            // WHY: Safari does not focus a clicked button; the dialog gives the focus back to it.
+            event.currentTarget.focus();
+            update.open();
+          }}
+        >
+          {i18n.t('updateNewer', { version: newer })}
+        </button>
+      )}
 
       <span className="home-foot__gap" />
 
