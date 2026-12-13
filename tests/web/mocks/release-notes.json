@@ -1,0 +1,4 @@
+{
+  "sections": "### Added\n\n- **Repositories.** Find a book in a shared repository\n  and download it. Only transcripts are sent,\n  never scans.\n- A transcript may be named `<id>.json`, after the book's `id`.\n\n### Changed\n\n- A book is made of parts.\n\n### Fixed\n\n- Typed text is no longer lost.\n- The caret stays in the value.\n",
+  "opening": "The first public release.\n\n### Added\n\n- Review screen.\n- Home screen.\n"
+}

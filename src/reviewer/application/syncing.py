@@ -23,6 +23,8 @@ run here under the same lock and the same one-at-a-time guard of the book. The v
 given is sync_view.py's, a history's shape histories.py's, and what an undo puts back the
 domain's (restore.py).
 """
+from __future__ import annotations
+
 import copy
 import math
 import threading

@@ -346,6 +346,8 @@ describe('<CommitDialog>', () => {
       await waitFor(() => expect(asks).toBe(1));
       await openCommit();
       expect(field().value).toBe('Again');
+      // WHY: the dialog can open again before the refused push is settled, with Push still off.
+      await waitFor(() => expect(pushButton()).toBeEnabled());
       fireEvent.click(pushButton());
       await waitFor(() => expect(asks).toBe(2));
       await waitFor(() => expect(queryElement('.dialog.commit')).toBeNull());

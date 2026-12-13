@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import ReleaseNotesModel, { NoteKind, SpanKind } from '@pages/home/models/release-notes';
 import type { Note, Span } from '@pages/home/types/release-notes';
-import changelog from '../../../../../CHANGELOG.md?raw';
-
-// WHY: a release's notes are its section of the changelog, as the Release workflow cuts it out.
-const sectionOf = (version: string): string => {
-  const start = changelog.indexOf(`## [${version}]`);
-  const body = changelog.slice(changelog.indexOf('\n', start) + 1);
-  const end = body.search(/^## \[/m);
-
-  return end < 0 ? body : body.slice(0, end);
-};
+import releaseNotes from '../../../mocks/release-notes.json';
 
 const textOf = (spans: readonly Span[]): string => spans.map((span) => {
   if (span.kind === SpanKind.Text || span.kind === SpanKind.Code) {
@@ -29,9 +20,9 @@ const lists = (notes: Note[]) => notes.flatMap(
 );
 
 describe('ReleaseNotesModel', () => {
-  describe('the changelog\'s own sections', () => {
-    it('reads 1.1.0 as its three headings, each over a list', () => {
-      const notes = ReleaseNotesModel.parse(sectionOf('1.1.0'));
+  describe('a release\'s section', () => {
+    it('reads each heading over its list', () => {
+      const notes = ReleaseNotesModel.parse(releaseNotes.sections);
 
       expect(notes.map((note) => note.kind)).toEqual([
         NoteKind.Heading, NoteKind.List,
@@ -40,27 +31,26 @@ describe('ReleaseNotesModel', () => {
       ]);
 
       expect(headings(notes).map((note) => textOf(note.spans))).toEqual(['Added', 'Changed', 'Fixed']);
+      expect(lists(notes).map((note) => note.items.length)).toEqual([2, 1, 2]);
     });
 
     it('joins a bullet whose text wraps over several lines into one item', () => {
-      const [added] = lists(ReleaseNotesModel.parse(sectionOf('1.1.0')));
-      expect(added?.items).toHaveLength(10);
+      const [added] = lists(ReleaseNotesModel.parse(releaseNotes.sections));
 
-      expect(textOf(added!.items[0]!)).toBe('Repositories. Find a book or a record in a shared repository and download it. '
-        + 'Send your corrections with Push and take in what others wrote with Pull. A moderator reviews what you '
-        + 'send, record by record. Publish sends a book of your own. Only transcripts are sent, never scans.');
+      expect(textOf(added!.items[0]!)).toBe('Repositories. Find a book in a shared repository and download it. '
+        + 'Only transcripts are sent, never scans.');
     });
 
     it('draws bold and code as they are marked', () => {
-      const [added] = lists(ReleaseNotesModel.parse(sectionOf('1.1.0')));
+      const [added] = lists(ReleaseNotesModel.parse(releaseNotes.sections));
       expect(added!.items[0]![0]).toEqual({ kind: SpanKind.Strong, spans: [text('Repositories.')] });
 
-      expect(added!.items[7]).toEqual([text('A transcript may be named '), { kind: SpanKind.Code, text: '<id>.json' },
+      expect(added!.items[1]).toEqual([text('A transcript may be named '), { kind: SpanKind.Code, text: '<id>.json' },
         text(', after the book\'s '), { kind: SpanKind.Code, text: 'id' }, text('.')]);
     });
 
-    it('reads 1.0.0 as a paragraph and a list under its heading', () => {
-      const notes = ReleaseNotesModel.parse(sectionOf('1.0.0'));
+    it('reads a paragraph before the first heading', () => {
+      const notes = ReleaseNotesModel.parse(releaseNotes.opening);
 
       expect(notes.map((note) => note.kind))
         .toEqual([NoteKind.Paragraph, NoteKind.Heading, NoteKind.List]);
