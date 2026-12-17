@@ -6,6 +6,7 @@ import { ChangeState } from '@domain/sync';
 import ReviewPage from '@pages/review';
 import { reviewingAppState } from '../../support/app-state';
 import { details } from '../../support/book-details';
+import { COMMITS, commitsPage } from '../../support/commit-routes';
 import { entry, payload } from '../../support/books';
 import { findElement, getElement, queryElement } from '../../support/elements';
 import fakeHttp, { ok } from '../../support/fake-http';
@@ -151,7 +152,7 @@ describe('<ReviewPage>', () => {
       'GET /api/books/a/sync': ok(view),
       'POST /api/books/a/sync/check': ok(view),
       'GET /api/repositories': ok({ repositories: [FIRST] }),
-      'GET /api/books/a/records/r2/history': ok({ entries: [written] }),
+      'GET /api/books/a/records/r2/history': ok({ entries: [{ ...written, email: 'ivan@example.org' }] }),
     });
 
     Element.prototype.scrollIntoView = vi.fn();
@@ -172,7 +173,7 @@ describe('<ReviewPage>', () => {
       'GET /api/books/a/sync': ok(linked()),
       'POST /api/books/a/sync/check': ok(linked()),
       'GET /api/repositories': ok({ repositories: [FIRST] }),
-      'GET /api/books/a/log': ok({ entries: [], next: null }),
+      [COMMITS]: commitsPage([]),
     });
 
     Element.prototype.scrollIntoView = vi.fn();

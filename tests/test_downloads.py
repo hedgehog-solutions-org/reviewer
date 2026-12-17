@@ -64,7 +64,7 @@ class DownloadCase(unittest.TestCase):
     def remove_one(self):
         """Bohdan's remove of R2, approved: the book has a removed record."""
         self.repo.request_code(OTHER)
-        token = self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", True)["token"]
+        token = self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)["token"]
         row = next(r for r in self.repo.changes(self.book, 0, None)["records"] if r["id"] == R2)
         [taken] = self.repo.push(token, self.book, [{"kind": "remove", "record": R2, "version": row["version"]}])["results"]
         self.fake.approve(taken["suggestion"])
@@ -119,7 +119,7 @@ class DownloadTest(DownloadCase):
     def test_signed_in_the_state_notes_the_account_and_knows_what_is_its_own(self):
         email = "olena@example.org"
         self.accounts.request_code(self.address, email)
-        self.accounts.sign_in(self.address, email, self.fake.code_for(email), "Олена", True)
+        self.accounts.sign_in(self.address, email, self.fake.code_for(email), "Олена", True, rules=True)
         own = self.fake.seed(book_copy(), uploader=email)
         self.downloads.download(self.address, own, str(self.folder))
         state = json.loads((self.folder / ".repository.json").read_text(encoding="utf-8"))

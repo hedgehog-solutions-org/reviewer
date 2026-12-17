@@ -3,16 +3,24 @@ import {
   afterEach, describe, expect, it, vi,
 } from 'vitest';
 import type { RawAnswer } from '@api/answer';
+import GITHUB_URL from '@domain/github-url';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import HomePage from '@pages/home';
 import { appState } from '../../support/app-state';
 import deferred from '../../support/deferred';
-import { allElements, getElement, queryElement } from '../../support/elements';
-import fakeHttp, { ok } from '../../support/fake-http';
+import {
+  allElements, findElement, getElement, queryElement,
+} from '../../support/elements';
+import fakeHttp, { ok, callsBesidesMessages } from '../../support/fake-http';
+import flush from '../../support/flush';
 import renderApp from '../../support/render-app';
 import tipOf from '../../support/tips';
-import { t } from '../../support/words';
+import {
+  MESSAGES, SEEN, message, served,
+} from '../../support/repository-messages';
+import { NEWER, noUpdateState, updateState } from '../../support/update-states';
+import { t, tc } from '../../support/words';
 
 const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
 const FOLDER_PATH = '/books/1946';
@@ -63,8 +71,8 @@ describe('<HomePage>', () => {
       expect(recentOpen(0)).toBeEnabled();
       await user.click(recentOpen(0));
 
-      expect(http.calls).toContainEqual(expect.objectContaining({ path: '/api/open' }));
-      expect(http.calls[0]?.body).toEqual({ path: FOLDER_PATH });
+      expect(callsBesidesMessages(http)).toContainEqual(expect.objectContaining({ path: '/api/open' }));
+      expect(callsBesidesMessages(http)[0]?.body).toEqual({ path: FOLDER_PATH });
     });
 
     it('marks a folder that no longer exists, says so in its tip and cannot open it', async () => {
@@ -77,7 +85,7 @@ describe('<HomePage>', () => {
       expect(missing.closest('li')).toHaveClass('recent__item--missing');
       expect(allElements('.recent__item--missing')).toHaveLength(1);
       await user.click(missing);
-      expect(http.calls).toEqual([]);
+      expect(callsBesidesMessages(http)).toEqual([]);
     });
 
     it('removes a folder from the list without touching the folder', async () => {
@@ -90,9 +98,9 @@ describe('<HomePage>', () => {
       expect(tipOf(forget)).toBe(t('recentForget'));
       expect(forget).toHaveAccessibleName(t('recentForget'));
       await user.click(forget);
-      await waitFor(() => expect(http.calls).toHaveLength(1));
+      await waitFor(() => expect(callsBesidesMessages(http)).toHaveLength(1));
 
-      expect(http.calls[0]).toEqual({
+      expect(callsBesidesMessages(http)[0]).toEqual({
         method: 'DELETE', path: '/api/recent', body: { path: FOLDER_PATH },
       });
 
@@ -116,7 +124,10 @@ describe('<HomePage>', () => {
       expect(getElement('.welcome__drop-hint').textContent).toBe(t('dropHint'));
       await user.click(openButton());
       expect(pick).toHaveBeenCalledOnce();
-      await waitFor(() => expect(http.calls[0]?.body).toEqual({ path: PICKED_PATH }));
+
+      await waitFor(() => {
+        expect(callsBesidesMessages(http)[0]?.body).toEqual({ path: PICKED_PATH });
+      });
     });
 
     it('opens nothing when the system dialog is cancelled', async () => {
@@ -127,7 +138,7 @@ describe('<HomePage>', () => {
       });
 
       await user.click(openButton());
-      expect(http.calls).toEqual([]);
+      expect(callsBesidesMessages(http)).toEqual([]);
     });
 
     it('is disabled with a tip, and the drop hint is not shown, when the server says this is not the desktop window', () => {
@@ -141,7 +152,7 @@ describe('<HomePage>', () => {
       const http = fakeHttp({});
       const { user } = renderApp(<HomePage />, { state: appState({ desktop: true }), http });
       await user.click(openButton());
-      expect(http.calls).toEqual([]);
+      expect(callsBesidesMessages(http)).toEqual([]);
     });
 
     it('reports a bug in the system dialog instead of swallowing it', async () => {
@@ -250,6 +261,54 @@ describe('<HomePage>', () => {
         .toBe(t('version', { version: VERSION, spec: SPEC }));
     });
 
+    it('has the GitHub button, named by its tip, which opens the app\'s page on GitHub in the browser', async () => {
+      const openUrl = vi.fn(async () => {});
+      const desktop = { open_url: openUrl };
+      const { user } = renderApp(<HomePage />, { state: appState(), desktop });
+      const github = getElement('.home-foot__github');
+
+      expect(tipOf(github)).toBe(t('githubOpenTitle'));
+      expect(github).toHaveAccessibleName(t('githubOpenTitle'));
+      await user.click(github);
+      expect(openUrl).toHaveBeenCalledWith(GITHUB_URL);
+    });
+
+    it('has the bell beside the GitHub button, with no dot while no message is unseen, and its dialog says there are none', async () => {
+      const http = fakeHttp({ [MESSAGES]: served(message('a', { seen: true })) });
+      const { user } = renderApp(<HomePage />, { state: appState(), http });
+      const bell = getElement('.home-foot__bell');
+
+      expect(bell.nextElementSibling).toBe(getElement('.home-foot__github'));
+      await waitFor(() => expect(http.calls).toHaveLength(1));
+      expect(tipOf(bell)).toBe(t('repositoryMessagesTitle'));
+      expect(getElement('.messages-bell__dot', bell)).not.toBeVisible();
+      await user.click(bell);
+      expect(getElement('.repository-messages__item')).toBeInTheDocument();
+    });
+
+    it('has the bell when no repository speaks 1.1, with no dot, and its dialog says there are no messages', async () => {
+      const http = fakeHttp({ [MESSAGES]: served() });
+      const { user } = renderApp(<HomePage />, { state: appState(), http });
+      const bell = getElement('.home-foot__bell');
+
+      expect(bell).toBeVisible();
+      expect(getElement('.messages-bell__dot', bell)).not.toBeVisible();
+      await user.click(bell);
+      expect(getElement('.repository-messages__none').textContent).toBe(t('repositoryMessagesNone'));
+    });
+
+    it('has a dot on the bell when messages are unseen, its tip counts them, and the dialog takes the dot away', async () => {
+      const http = fakeHttp({ [MESSAGES]: served(message('a'), message('b')), [SEEN]: ok({}) });
+      const { user } = renderApp(<HomePage />, { state: appState(), http });
+      const bell = getElement('.home-foot__bell');
+
+      await waitFor(() => expect(getElement('.messages-bell__dot', bell)).toBeVisible());
+      expect(tipOf(bell)).toContain(tc(2, 'repositoryMessagesUnseen', { count: 2 }));
+      await user.click(bell);
+      expect(getElement('.messages-bell__dot', bell)).not.toBeVisible();
+      expect(getElement('.dialog.repository-messages')).toBeInTheDocument();
+    });
+
     it('has the settings button with its tip, which opens the settings', async () => {
       const { user } = renderApp(<HomePage />, { state: appState() });
       const settings = getElement('.home-foot__settings');
@@ -258,6 +317,25 @@ describe('<HomePage>', () => {
       expect(queryElement('.dialog.settings')).toBeNull();
       await user.click(settings);
       expect(getElement('.dialog.settings')).toBeInTheDocument();
+    });
+
+    it('says nothing of updates while no newer version is known', async () => {
+      const http = fakeHttp({ 'POST /api/update/check': ok(noUpdateState()) });
+      renderApp(<HomePage />, { state: appState({ updates: true }), http });
+      await flush();
+      expect(queryElement('.home-foot__update')).toBeNull();
+    });
+
+    it('shows a newer version, also a skipped one, as a control with its tip that opens the update dialog', async () => {
+      const http = fakeHttp({ 'POST /api/update/check': ok(updateState({ skipped: true })) });
+      const { user } = renderApp(<HomePage />, { state: appState({ updates: true }), http });
+      const update = await findElement('.home-foot__update');
+
+      expect(update.textContent).toBe(t('updateNewer', { version: NEWER }));
+      expect(tipOf(update)).toBe(t('updateOpenTitle'));
+      expect(queryElement('.dialog.update')).toBeNull();
+      await user.click(update);
+      expect(getElement('.dialog.update')).toBeInTheDocument();
     });
 
     it('speaks the language of the settings', () => {

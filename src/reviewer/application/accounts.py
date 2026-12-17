@@ -19,6 +19,7 @@ from reviewer.application.repository import Repository, RepositoryError, Reposit
 from reviewer.application.settings import Settings
 from reviewer.domain.errors import Invalid
 from reviewer.domain.preferences import BUILT_IN_NAME, MAX_REPOSITORY_NAME
+from reviewer.domain.protocol import is_supported_protocol
 
 T = TypeVar("T")
 NO_SUCH = "no such repository"
@@ -102,7 +103,8 @@ class Accounts:
         self._lock = threading.RLock()
 
     def list(self) -> list[dict]:
-        """[{address, name, builtIn, account: {id, name, role} | None}], the built-in one first."""
+        """[{address, name, builtIn, account: {id, name, role} | None}], the built-in one first.
+        The list never asks the repository, so it works without a connection."""
         with self._lock:
             entries = [{"address": self._built_in, "name": BUILT_IN_NAME, "builtIn": True}]
             entries += [{**r, "builtIn": False} for r in self._added()]
@@ -113,8 +115,8 @@ class Accounts:
 
     def add(self, address: str) -> list[dict]:
         """Add the repository at `address`, named as it names itself. Invalid for an address that
-        cannot be one or is in the list; RepositoryError (`not_a_repository` when it answers as
-        something else, or as a protocol other than 1.x) when it cannot be asked."""
+        cannot be one or is in the list; RepositoryError when it cannot be asked or does not
+        answer as a repository of a supported protocol."""
         try:
             address = self._normalise(address)
         except ValueError as problem:
@@ -123,7 +125,7 @@ class Accounts:
             raise Invalid("that repository is already in the list")
         info = self._factory(address).info()
         protocol, name = info.get("protocol"), info.get("name")
-        if not (isinstance(protocol, str) and protocol.startswith("1.")) or not isinstance(name, str):
+        if not is_supported_protocol(protocol) or not isinstance(name, str):
             raise RepositoryError("not_a_repository", NOT_A_REPOSITORY)
         with self._lock:
             if self._known(address):
@@ -184,15 +186,17 @@ class Accounts:
         return self._factory(self._listed(address))
 
     def request_code(self, address: str, email: str) -> None:
+        """Have a code mailed."""
         self.repository(address).request_code(email)
 
     def sign_in(self, address: str, email: str, code: str, name: str | None = None,
-                consent: bool | None = None) -> dict:
+                consent: bool | None = None, rules: bool | None = None) -> dict:
         """The account signed in as {id, name, role}. RepositoryError as the repository gives it:
-        `name_required` and `consent_required` ask for the next step of a first sign-in."""
+        `name_required` and `consent_required` ask for the next step of a first sign-in. `rules` is
+        that the person confirmed the repository's rules just before: sent only when given."""
         address = self._listed(address)
         repository = self._factory(address)
-        answer = repository.open_session(email, code, name, consent)
+        answer = repository.open_session(email, code, name, consent, rules)
         session = self._shaped(answer)
         if session is None:
             if isinstance(answer, dict) and isinstance(answer.get("token"), str):

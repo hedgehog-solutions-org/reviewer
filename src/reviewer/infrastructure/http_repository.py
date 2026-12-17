@@ -34,7 +34,7 @@ RETRY_AFTER_MOST = 86400  # a wait taken as at most a day, and at least a second
 # What a record search may say: the repository takes 2 to 100 characters; a text that cannot be
 # written as UTF-8 (a lone surrogate) or is longer is refused here, before it is sent.
 MOST_QUERY = 100
-LOG_PAGE = 50  # entries asked of the log at a time
+COMMITS_PAGE = 50  # commits, or entries of a commit, asked at a time
 BAD_QUERY = "The search must be 2 to 100 characters of text."
 RETRY_AFTER_DEFAULT = 60
 TOO_MANY = "The repository was asked too often: try again later."
@@ -232,12 +232,19 @@ class HttpRepository:
     def description_history(self, book: str, token: str | None = None) -> dict:
         return self._entries(f"{self._book(book)}/description/history", token)
 
-    def log(self, book: str, before: str | None = None, token: str | None = None) -> dict:
-        path = self._book(book) + "/log" + self._query({"limit": LOG_PAGE, "before": before})
+    def commits(self, book: str, before: str | None = None, token: str | None = None) -> dict:
+        path = self._book(book) + "/commits" + self._query({"limit": COMMITS_PAGE, "before": before})
         data = self._json("GET", path, token=token)
         if not _is_cursor(data.get("next")):
             raise self._not_a_repository(200)
-        return self._shaped(data, entries=lambda v: isinstance(v, list))
+        return self._shaped(data, commits=lambda v: isinstance(v, list))
+
+    def commit(self, book: str, commit: str, cursor: str | None = None, token: str | None = None) -> dict:
+        path = f"{self._book(book)}/commits/{self._quote(commit)}" + self._query({"limit": COMMITS_PAGE, "cursor": cursor})
+        data = self._json("GET", path, token=token)
+        if not _is_cursor(data.get("next")):
+            raise self._not_a_repository(200)
+        return self._shaped(data, commit=lambda v: isinstance(v, dict), entries=lambda v: isinstance(v, list))
 
     def discussion(self, book: str, after: str | None = None) -> dict:
         path = self._book(book) + "/discussion" + self._query({"after": after})
@@ -268,12 +275,18 @@ class HttpRepository:
     def request_code(self, email: str) -> None:
         self._nothing("POST", "/v1/auth/code", body={"email": email})
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None) -> dict:
+    def messages(self) -> dict:
+        return self._shaped(self._json("GET", "/v1/messages"), messages=lambda v: isinstance(v, list))
+
+    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+                     rules: bool | None = None) -> dict:
         body = {"email": email, "code": code}
         if name is not None:
             body["name"] = name
         if consent is not None:
             body["consent"] = consent
+        if rules is not None:
+            body["rules"] = rules
         data = self._json("POST", "/v1/auth/session", body=body)
         return self._shaped(data, token=_is_text, expiresAt=_is_text, account=self._is_account)
 
@@ -288,8 +301,9 @@ class HttpRepository:
         data = self._json("POST", "/v1/books", token=token, raw=document, ok=(201,), long=True)
         return self._shaped(data, id=_is_text, revision=_is_int)
 
-    def push(self, token: str, book: str, inputs: list[dict]) -> dict:
-        data = self._json("POST", self._book(book) + "/changes", token=token, body={"changes": inputs}, long=True)
+    def push(self, token: str, book: str, inputs: list[dict], message: str | None = None) -> dict:
+        body = {"changes": inputs} | ({} if message is None else {"message": message})
+        data = self._json("POST", self._book(book) + "/changes", token=token, body=body, long=True)
         if not _is_int(data.get("revision")) or not isinstance(data.get("results"), list) \
                 or len(data["results"]) != len(inputs):
             raise RepositoryError("bad_answer", BAD_ANSWER, 200)

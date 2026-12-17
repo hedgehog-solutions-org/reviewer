@@ -13,7 +13,9 @@ import {
   entry, onePart, payload, twoParts,
 } from '../../support/books';
 import deferred from '../../support/deferred';
-import fakeHttp, { type Route, ok } from '../../support/fake-http';
+import fakeHttp, {
+  type FakeHttp, type Route, ok, callsBesidesMessages,
+} from '../../support/fake-http';
 import renderApp from '../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../support/review-probe';
 import flush from '../../support/flush';
@@ -44,8 +46,8 @@ const mount = (
   return { http, ...renderApp(ui, { http, state: reviewingAppState({ position }) }) };
 };
 
-const asked = (http: { calls: readonly { method: string; path: string }[] }) => (
-  http.calls.map((call) => `${call.method} ${call.path}`)
+const asked = (http: FakeHttp) => (
+  callsBesidesMessages(http).map((call) => `${call.method} ${call.path}`)
 );
 
 describe('<ReviewProvider>', () => {
@@ -503,7 +505,7 @@ describe('<ReviewProvider>', () => {
       press('select r2');
       press('back');
       await findProbeReading('page', 'home');
-      const sent = http.calls.filter((call) => call.method !== 'GET');
+      const sent = callsBesidesMessages(http).filter((call) => call.method !== 'GET');
 
       expect(sent).toEqual([
         { method: 'PUT', path: '/api/position', body: { book: 'a', record: 'r2' } },
@@ -517,7 +519,7 @@ describe('<ReviewProvider>', () => {
       press('guard');
       press('back');
       await flush();
-      expect(http.calls.filter((call) => call.method !== 'GET')).toEqual([]);
+      expect(callsBesidesMessages(http).filter((call) => call.method !== 'GET')).toEqual([]);
       expect(probeReading('page')).toBe('review');
     });
 

@@ -122,9 +122,11 @@ const useSyncValue = (): Sync => {
     pull: () => {
       pull().catch(reportBug);
     },
-    push: (only?: readonly string[]) => {
-      push(only).catch(reportBug);
-    },
+    push: (only?: readonly string[], message?: string) => push(only, message).catch((error) => {
+      reportBug(error);
+
+      return false;
+    }),
     askPush: () => {
       signInFirst()
         .then((signed) => {

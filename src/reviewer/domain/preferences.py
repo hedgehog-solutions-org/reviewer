@@ -1,12 +1,14 @@
 """What Reviewer remembers between launches: the theme, the language, the share of the
 review screen given to the scan, the recently opened folders and where the reviewer
-stopped in each of them.
+stopped in each of them, and the version of the app whose update the person skipped.
 
 Read from whatever was stored, a value that is missing or wrong means its default: the
 app must open either way.
 """
 import math
 from dataclasses import dataclass, field
+
+from reviewer.domain.updates import parse_version
 
 THEMES = ("system", "light", "dark")
 LANGUAGES = ("en", "uk")
@@ -17,6 +19,8 @@ DEFAULT_SPLIT = 0.5
 BUILT_IN_ADDRESS = "https://ged.hedgehogsolutions.org"
 BUILT_IN_NAME = "Hedgehog Solutions Repository"
 MAX_REPOSITORY_NAME = 100
+MAX_SEEN_MESSAGES = 100  # ids kept per repository: it serves 20, so a longer list is only what it no longer serves
+MAX_MESSAGE_ID = 200
 
 
 def is_place(place) -> bool:
@@ -38,6 +42,10 @@ def is_repository(entry) -> bool:
         and isinstance(entry.get("name"), str) and bool(entry["name"])
 
 
+def is_message_id(value) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= MAX_MESSAGE_ID
+
+
 @dataclass
 class Preferences:
     theme: str = DEFAULT_THEME
@@ -46,6 +54,8 @@ class Preferences:
     recent: list[str] = field(default_factory=list)
     positions: dict[str, dict] = field(default_factory=dict)  # folder -> {"book": name, "record": id}
     repositories: list[dict] = field(default_factory=list)  # {"address", "name"}: the added ones only
+    seen_messages: dict[str, list[str]] = field(default_factory=dict)  # repository address -> ids of its messages seen
+    skipped: str = ""  # the version whose update the person chose to skip; "" when none
 
     @classmethod
     def from_dict(cls, data) -> "Preferences":
@@ -75,13 +85,23 @@ class Preferences:
             for entry in repositories:
                 if is_repository(entry) and entry["address"] not in [r["address"] for r in preferences.repositories]:
                     preferences.repositories.append({"address": entry["address"], "name": entry["name"]})
+        seen = data.get("seen_messages")
+        if isinstance(seen, dict):
+            for address, ids in seen.items():
+                if address and isinstance(ids, list):
+                    kept = list(dict.fromkeys(i for i in ids if is_message_id(i)))[-MAX_SEEN_MESSAGES:]
+                    if kept:
+                        preferences.seen_messages[address] = kept
+        if parse_version(data.get("skipped")) is not None:
+            preferences.skipped = data["skipped"]
         return preferences
 
     def to_dict(self) -> dict:
         self._forget_positions_of_gone_folders()
         return {"theme": self.theme, "language": self.language, "split": self.split,
                 "recent": self.recent, "positions": self.positions,
-                "repositories": self.repositories}
+                "repositories": self.repositories, "seen_messages": self.seen_messages,
+                "skipped": self.skipped}
 
     def set_theme(self, theme: str) -> None:
         if theme not in THEMES:
@@ -129,6 +149,35 @@ class Preferences:
 
     def remove_repository(self, address: str) -> None:
         self.repositories = [r for r in self.repositories if r["address"] != address]
+        self.seen_messages.pop(address, None)
+
+    def seen(self, address: str) -> list[str]:
+        """The ids of the messages of the repository at `address` that the person has seen."""
+        return list(self.seen_messages.get(address, []))
+
+    def mark_seen(self, address: str, ids: list[str]) -> None:
+        """Remember that the messages `ids` of the repository at `address` were seen; the oldest
+        are forgotten beyond MAX_SEEN_MESSAGES. ValueError for an id that cannot be one."""
+        if not all(is_message_id(i) for i in ids):
+            raise ValueError("a message id is text of at most 200 characters")
+        kept = list(dict.fromkeys(self.seen(address) + ids))[-MAX_SEEN_MESSAGES:]
+        if kept:
+            self.seen_messages[address] = kept
+
+    def keep_seen(self, address: str, served: list[str]) -> bool:
+        """Forget the seen ids that the repository at `address` no longer serves. Whether any was."""
+        before = self.seen(address)
+        kept = [i for i in before if i in served]
+        if kept:
+            self.seen_messages[address] = kept
+        else:
+            self.seen_messages.pop(address, None)
+        return kept != before
+
+    def skip(self, version: str) -> None:
+        if parse_version(version) is None:
+            raise ValueError("a version is three numbers: 1.2.0")
+        self.skipped = version
 
     def _forget_positions_of_gone_folders(self) -> None:
         self.positions = {f: p for f, p in self.positions.items() if f in self.recent}

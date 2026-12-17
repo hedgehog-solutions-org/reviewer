@@ -10,6 +10,7 @@ export interface AppActions {
   backToFolders(): void;
   saveSettings(change: SettingsChange): void;
   forgetRecent(path: string): void;
+  openExternal(url: string): void;
 }
 
 interface Needs {
@@ -40,6 +41,7 @@ const useAppActions = (needs: Needs): AppActions => {
     backToFolders: () => backToFolders().catch(reportBug),
     saveSettings: (change) => saveSettings(change).catch(reportBug),
     forgetRecent: (path) => forgetRecent(path).catch(reportBug),
+    openExternal: (url) => desktop.openExternal(url),
   }), [desktop, openFolder, openDownloaded, backToFolders, saveSettings, forgetRecent]);
 };
 

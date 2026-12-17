@@ -48,39 +48,42 @@ const watchTips = (page: Page, turn = Turn.None) => page.evaluate(({ turnAt, sel
     const tip = document.querySelector('.tooltip');
     const style = tip && getComputedStyle(tip);
 
-    window.tipFrames.push({
+    const noted = {
       state: tip ? stateOf(tip) : 'gone',
       opacity: Number(style?.opacity ?? 0),
       transform: style?.transform ?? 'none',
       change,
-    });
+    };
 
-    return tip && stateOf(tip);
+    window.tipFrames.push(noted);
+
+    return noted;
   };
 
-  const frame = () => {
-    note(false);
-    requestAnimationFrame(frame);
-  };
+  // WHY: a fade is turned back once it is seen under way: before its first frame it has not begun.
+  const turnBack = ({ state, opacity }: { state: string; opacity: number }) => {
+    const fading = opacity > 0.02 && opacity < 0.98;
 
-  requestAnimationFrame(frame);
+    const awaited = turnAt === 'escape' ? 'on' : 'leaving';
 
-  // WHY: a fifth of the way into a fade the page turns it back, as a person may.
-  const turnBack = (state: string | null) => {
-    if (turned || state !== (turnAt === 'escape' ? 'on' : 'leaving') || turnAt === 'none') {
+    if (turned || turnAt === 'none' || !fading || state !== awaited) {
       return;
     }
 
     turned = true;
+    const target = turnAt === 'escape' ? document.body : document.querySelector(selector)!;
 
-    setTimeout(() => {
-      const target = turnAt === 'escape' ? document.body : document.querySelector(selector)!;
-
-      target.dispatchEvent(turnAt === 'escape'
-        ? new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
-        : new PointerEvent('pointerover', { bubbles: true }));
-    }, 40);
+    target.dispatchEvent(turnAt === 'escape'
+      ? new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+      : new PointerEvent('pointerover', { bubbles: true }));
   };
+
+  const frame = () => {
+    turnBack(note(false));
+    requestAnimationFrame(frame);
+  };
+
+  requestAnimationFrame(frame);
 
   new MutationObserver(() => turnBack(note(true))).observe(document.body, {
     childList: true, subtree: true, attributes: true, attributeFilter: ['class'],

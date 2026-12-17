@@ -1,14 +1,12 @@
 import { createContext } from 'preact';
-import type { LogEntry } from '@typings/history';
+import type { BookCommit, LogEntry } from '@typings/history';
 import type { ScrollBox } from '@models/history/book-log-model';
+import type { ListState } from './log-listing';
 
 export interface BookLogSheet {
   readonly bookId: string;
-  readonly entries: readonly LogEntry[];
-  readonly selected: number;
-  readonly loading: boolean;
-  readonly failure: string | null;
-  readonly empty: boolean;
+  readonly commits: ListState<BookCommit>;
+  readonly opened: { readonly commit: BookCommit; readonly entries: ListState<LogEntry> } | null;
 }
 
 export interface BookLog {
@@ -19,6 +17,8 @@ export interface BookLog {
   retry(): void;
   select(index: number): void;
   show(): void;
+  openCommit(): void;
+  closeCommit(): void;
 }
 
 export type BookLogOpen = () => void;

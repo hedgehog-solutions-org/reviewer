@@ -740,7 +740,7 @@ class PullAndPushTest(unittest.TestCase):
             self.tokens = {}
             for email, name in ((OLENA, "Olena"), (BOHDAN, "Bohdan")):
                 self.repo.request_code(email)
-                session = self.repo.open_session(email, fake.code_for(email), name, True)
+                session = self.repo.open_session(email, fake.code_for(email), name, True, rules=True)
                 self.tokens[email] = (session["token"], session["account"]["id"])
             for seed in range(self.SEEDS):
                 with self.subTest(seed=seed):

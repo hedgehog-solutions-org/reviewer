@@ -1,10 +1,14 @@
-import type { BookLog, ItemHistory } from '@typings/history';
+import type {
+  BookCommits, CommitEntries, ItemHistory,
+} from '@typings/history';
 import { Answer } from '../answer';
 import { HttpClient, HttpMethod } from '../http-client';
-import { bookLogSchema, itemHistorySchema } from './history-schema';
 import {
-  serializeDescriptionHistoryToApi, serializeLogToApi, serializePartHistoryToApi,
-  serializeRecordHistoryToApi,
+  bookCommitsSchema, commitEntriesSchema, itemHistorySchema,
+} from './history-schema';
+import {
+  serializeCommitToApi, serializeCommitsToApi, serializeDescriptionHistoryToApi,
+  serializePartHistoryToApi, serializeRecordHistoryToApi,
 } from './history-serializer';
 
 class HistoryApi {
@@ -28,10 +32,20 @@ class HistoryApi {
     return Answer.parse(await this.http.request(HttpMethod.Get, path), itemHistorySchema);
   }
 
-  async getLog(id: string, before: string | null = null): Promise<Answer<BookLog>> {
-    const path = serializeLogToApi(id, before);
+  async getCommits(id: string, before: string | null = null): Promise<Answer<BookCommits>> {
+    const path = serializeCommitsToApi(id, before);
 
-    return Answer.parse(await this.http.request(HttpMethod.Get, path), bookLogSchema);
+    return Answer.parse(await this.http.request(HttpMethod.Get, path), bookCommitsSchema);
+  }
+
+  async getCommit(
+    id: string,
+    commit: string,
+    cursor: string | null = null,
+  ): Promise<Answer<CommitEntries>> {
+    const path = serializeCommitToApi(id, commit, cursor);
+
+    return Answer.parse(await this.http.request(HttpMethod.Get, path), commitEntriesSchema);
   }
 }
 

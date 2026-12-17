@@ -1,7 +1,9 @@
 """What the page can ask of the app window, as window.pywebview.api, and what the window
-tells the page: a folder dropped on it, the close button."""
+tells the page: a folder dropped on it, the close button. Restarting into a new version is
+the window's too: it closes as the close button closes it."""
 import json
 import threading
+import webbrowser
 from pathlib import Path
 
 import webview
@@ -15,7 +17,8 @@ ANSWER_TIMEOUT = 3.0  # seconds the page has to say it heard the close button
 
 
 class Bridge:
-    def __init__(self):
+    def __init__(self, updating=None):
+        self._updating = updating  # application/updating.py's Updating, or None
         self._window = None
         self._may_close = False
         self._asked = False
@@ -32,6 +35,12 @@ class Bridge:
         """The system's folder dialog: the chosen path, or None."""
         chosen = self._window.create_file_dialog(webview.FileDialog.FOLDER)
         return str(chosen[0]) if chosen else None
+
+    def open_url(self, url):
+        """A link of the page, opened in the person's browser: the window itself shows only
+        the app's page. Only a web address is opened, never a file or another program."""
+        if isinstance(url, str) and url.startswith(("https://", "http://")):
+            webbrowser.open(url)
 
     def set_mode(self, mode):
         """The page went to its home screen (a small window) or to reviewing (a large one:
@@ -58,6 +67,16 @@ class Bridge:
             window.move(x, y)
         except Exception:  # sizing is a nicety: never let it break opening a folder
             pass
+
+    def restart(self):
+        """The new version is ready and the person wants it, and the page has saved what it had
+        (it asks its own leave check first, as for the close button): the window closes, and the
+        app replaces itself as it ends (app.py). False, and nothing happens, when no update is
+        ready; the page then still offers to restart."""
+        if self._updating is None or not self._updating.restart():
+            return False
+        self.close_now()
+        return True
 
     def close_now(self):
         """The page has saved what there was to save: close the window."""

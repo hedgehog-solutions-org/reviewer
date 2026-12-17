@@ -24,7 +24,10 @@ const NOT_RESPONDING = `${t('notRespondingShort')}.`;
 const R1 = 'GET /api/books/a/records/r1/history';
 const R2 = 'GET /api/books/a/records/r2/history';
 
-const entry = (at: string, by = 'Ivan') => ({ at, by, action: 'changed' });
+const entry = (at: string, by = 'Ivan') => ({
+  at, by, email: `${by.toLowerCase()}@example.org`, action: 'changed',
+});
+
 const ENTRIES = { entries: [entry('2026-11-01T10:00:00Z'), entry('2026-11-02T10:00:00Z', 'Olena')] };
 
 const refused = (code: string, error: string): RawAnswer => ({

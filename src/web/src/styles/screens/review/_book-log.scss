@@ -97,6 +97,27 @@
     &--suggestion {
       color: var(--muted);
     }
+
+    &--commit {
+      grid-template-columns: 10.5em minmax(0, 16em) minmax(0, 1fr) 7em;
+    }
+  }
+
+  &__text {
+    @include ellipsis;
+    min-width: 0;
+
+    &--summary {
+      color: var(--muted);
+      font-style: italic;
+    }
+  }
+
+  &__changes {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
   }
 
   &__when,
@@ -188,11 +209,43 @@
     overflow-wrap: anywhere;
   }
 
-  &__show {
+  &__show,
+  &__open {
     margin-top: 8px;
 
     &[hidden] {
       display: none;
     }
+  }
+
+  &__opened {
+    flex: none;
+    max-height: 30%;
+    padding-bottom: 8px;
+    overflow-y: auto;
+  }
+
+  &__back {
+    margin-bottom: 6px;
+  }
+
+  &__said {
+    margin: 0 0 4px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-family: $font-text;
+    font-size: $text-md;
+    line-height: $line-height;
+    user-select: text;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  &__summary {
+    margin: 0;
+    color: var(--muted);
+    font-style: italic;
   }
 }

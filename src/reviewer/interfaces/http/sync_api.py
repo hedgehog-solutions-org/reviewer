@@ -4,8 +4,9 @@ pulling, pushing, undoing and resolving; and, for a local book, publishing it.
     GET    /api/books/<id>/sync                     the SyncView; never asks the repository
     POST   /api/books/<id>/sync/check               the SyncView, with what is new there counted (writes nothing)
     POST   /api/books/<id>/pull                     the SyncView, with `pulled`
-    POST   /api/books/<id>/push                     the SyncView, with `pushed`; an error after the push
-           wrote the book (a pull first, a publication finished) also has `reread` and `pulledFirst`
+    POST   /api/books/<id>/push {only?, message?}   the SyncView, with `pushed`; an error after the push
+           wrote the book (a pull first, a publication finished) also has `reread` and `pulledFirst`;
+           `message` is what the push is, at most 500 characters, sent with every request of it
     POST   /api/books/<id>/sync/undo {record? | part? | description: true}
     POST   /api/books/<id>/sync/resolve {record, keep}
     POST   /api/books/<id>/sync/send-again {record | part | description: true}   an own rejected record, or a
@@ -20,8 +21,10 @@ pulling, pushing, undoing and resolving; and, for a local book, publishing it.
     GET    /api/books/<id>/records/<record>/history   {entries}: the record's history, oldest first
     GET    /api/books/<id>/parts/<part>/history       {entries}: the history of the part's status
     GET    /api/books/<id>/description/history        {entries}: the history of the book's description
-    GET    /api/books/<id>/log?before=<cursor>        {entries, next}: a page of the book's log, newest first;
-           an entry has the history entry's keys and `item`, `record`, `part`, `title`
+    GET    /api/books/<id>/commits?before=<cursor>    {commits, next}: a page of the book's commits, newest
+           first, each {id, at, by, email, message?, entries, counts}
+    GET    /api/books/<id>/commits/<commit>?cursor=<cursor>   {commit, entries, next}: a commit and a page of
+           its history entries, oldest first, with `item`, `record`, `part`, `title` as applicable
     GET    /api/books/<id>/discussion                 {comments, people, count, unread, me}: every comment,
            oldest first, each {id, parent, author, at, text, mentions, via, removed}; who may be tagged; the
            account signed in or null
@@ -47,10 +50,11 @@ from reviewer.interfaces.http.repositories_api import FAILURES, failure
 ROUTES = {("GET", "sync"), ("POST", "sync/check"), ("POST", "pull"), ("POST", "push"), ("POST", "sync/undo"),
           ("POST", "sync/resolve"), ("POST", "sync/send-again"), ("POST", "sync/remove"),
           ("POST", "sync/unlink"), ("GET", "duplicates"),
-          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"), ("GET", "log"),
-          ("GET", "discussion"), ("GET", "discussion/summary"), ("POST", "discussion"), ("POST", "discussion/read")}
+          ("POST", "publish"), ("POST", "publish/adopt"), ("GET", "description/history"),
+          ("GET", "commits"), ("GET", "discussion"), ("GET", "discussion/summary"), ("POST", "discussion"), ("POST", "discussion/read")}
 HISTORY = "history"  # GET records/<record>/history, parts/<part>/history: the id is in the middle of the route
 HISTORY_ITEMS = ("records", "parts")
+COMMIT = "commit"  # GET commits/<commit>: the id is the last part of the route
 COMMENT = "comment"  # DELETE discussion/<comment>: the id is the last part of the route
 
 
@@ -61,7 +65,8 @@ class SyncApi:
     @staticmethod
     def owns(parts: list[str]) -> bool:
         return len(parts) >= 4 and parts[:2] == ["api", "books"] \
-            and ("/".join(parts[3:]) in {r for _, r in ROUTES} or SyncApi._history(parts) or SyncApi._comment(parts))
+            and ("/".join(parts[3:]) in {r for _, r in ROUTES} or SyncApi._history(parts) or SyncApi._comment(parts)
+                                                  or SyncApi._commit(parts))
 
     def answer(self, method: str, request: Request) -> Response:
         book, route = request.parts[2], "/".join(request.parts[3:])
@@ -69,6 +74,8 @@ class SyncApi:
             if method != "GET":
                 return error(404, NOT_FOUND)
             route = HISTORY
+        elif method == "GET" and self._commit(request.parts):
+            route = COMMIT
         elif method == "DELETE" and self._comment(request.parts):
             route = COMMENT
         elif (method, route) not in ROUTES:
@@ -100,9 +107,12 @@ class SyncApi:
             if request.parts[3] == "records":
                 return lambda: syncing.history(book, record=item)
             return lambda: syncing.history(book, part=item)
-        if route == "log":
+        if route == "commits":
             before = request.param("before") or None
-            return lambda: syncing.log(book, before)
+            return lambda: syncing.commits(book, before)
+        if route == COMMIT:
+            commit, cursor = request.parts[4], request.param("cursor") or None
+            return lambda: syncing.commit(book, commit, cursor)
         if route == "description/history":
             return lambda: syncing.history(book, description=True)
         if route == COMMENT:
@@ -119,11 +129,13 @@ class SyncApi:
         if route == "pull":
             return lambda: syncing.pull(book)
         if route == "push":
-            body = request.body()  # no body is {}: everything; else exactly {"only": [text, ...]}
-            only = body["only"] if body else None
-            if body and (list(body) != ["only"] or not isinstance(only, list) or not all(isinstance(key, str) for key in only)):
+            body = request.body()  # no body is {}: everything; else {"only": [text, ...]?, "message": text?}
+            only, message = body.get("only"), body.get("message")
+            if not set(body) <= {"only", "message"} or ("only" in body and (
+                    not isinstance(only, list) or not all(isinstance(key, str) for key in only))) \
+                    or ("message" in body and not isinstance(message, str)):
                 raise TypeError
-            return lambda: syncing.push(book, only)
+            return lambda: syncing.push(book, only, message)
         if route == "duplicates":
             repository = request.param("repository")
             if not repository:
@@ -175,6 +187,10 @@ class SyncApi:
     @staticmethod
     def _history(parts: list[str]) -> bool:
         return len(parts) == 6 and parts[:2] == ["api", "books"] and parts[3] in HISTORY_ITEMS and parts[5] == HISTORY
+
+    @staticmethod
+    def _commit(parts: list[str]) -> bool:
+        return len(parts) == 5 and parts[:2] == ["api", "books"] and parts[3] == "commits"
 
     @staticmethod
     def _comment(parts: list[str]) -> bool:

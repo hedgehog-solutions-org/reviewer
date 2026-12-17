@@ -12,12 +12,14 @@ import deferred from '../../support/deferred';
 import {
   allElements, findElement, getElement, queryElement,
 } from '../../support/elements';
-import fakeHttp, { ok, type Route } from '../../support/fake-http';
+import fakeHttp, { callsBesidesMessages, ok, type Route } from '../../support/fake-http';
 import { appState } from '../../support/app-state';
-import renderApp from '../../support/render-app';
+import renderApp, { type RenderAppOptions } from '../../support/render-app';
 import { t } from '../../support/words';
 
 const REPO = { address: 'https://r.example.org', name: 'Archive' };
+const RULES_PAGE = 'https://r.example.org/v1/rules';
+
 const CODE = 'POST /api/repositories/code';
 const SESSION = 'POST /api/repositories/session';
 const LIST = 'GET /api/repositories';
@@ -49,6 +51,7 @@ const Probe = () => {
 const dialog = () => getElement('.dialog.sign-in');
 const email = () => getElement<HTMLInputElement>('.sign-in__input--email');
 const code = () => getElement<HTMLInputElement>('.sign-in__input--code');
+const rulesBox = () => getElement<HTMLInputElement>('.sign-in__rules-checkbox');
 const submit = () => getElement('.sign-in__submit');
 const cancel = () => getElement('.sign-in__cancel');
 const newCode = () => getElement('.sign-in__new-code:not(.sign-in__other-address)');
@@ -62,9 +65,12 @@ const posted = (http: { calls: readonly { path: string; body?: unknown }[] }, en
   http.calls.filter((call) => call.path.endsWith(end))
 );
 
-const open = async (routes: Record<string, Route> = {}) => {
+const open = async (
+  routes: Record<string, Route> = {},
+  desktop: RenderAppOptions['desktop'] = {},
+) => {
   const http = fakeHttp({ [LIST]: ok({ repositories: [] }), ...routes });
-  const view = renderApp(<Probe />, { http, state: appState() });
+  const view = renderApp(<Probe />, { http, state: appState(), desktop });
   await view.user.click(ask());
 
   return { ...view, http };
@@ -79,6 +85,7 @@ const reachCode = async (view: Awaited<ReturnType<typeof open>>) => {
 const signInWith = async (view: Awaited<ReturnType<typeof open>>, typed = SIGN_IN_CODE) => {
   await reachCode(view);
   await view.user.type(code(), typed);
+  await view.user.click(rulesBox());
   await view.user.click(submit());
 };
 
@@ -101,13 +108,23 @@ describe('useSignIn()', () => {
   });
 
   it('hides the address once the list says this is the built-in repository', async () => {
-    const list = ok({ repositories: [{ ...REPO, builtIn: true, account: null }] });
+    const list = ok({
+      repositories: [{
+        ...REPO, builtIn: true, account: null,
+      }],
+    });
+
     await open({ [LIST]: list });
     await waitFor(() => expect(queryElement('.sign-in__address')).toBeNull());
   });
 
   it('keeps the address shown for a repository the list does not call built-in', async () => {
-    const list = ok({ repositories: [{ ...REPO, builtIn: false, account: null }] });
+    const list = ok({
+      repositories: [{
+        ...REPO, builtIn: false, account: null,
+      }],
+    });
+
     const { http } = await open({ [LIST]: list });
     await waitFor(() => expect(http.calls.map((call) => call.path)).toContain('/api/repositories'));
     expect(getElement('.sign-in__address').textContent).toBe(REPO.address);
@@ -115,7 +132,7 @@ describe('useSignIn()', () => {
 
   it('keeps the address shown when the list does not answer', async () => {
     const view = await open({ [LIST]: new Error('down') });
-    await waitFor(() => expect(view.http.calls).toHaveLength(1));
+    await waitFor(() => expect(callsBesidesMessages(view.http)).toHaveLength(1));
     expect(getElement('.sign-in__address').textContent).toBe(REPO.address);
   });
 
@@ -168,17 +185,33 @@ describe('useSignIn()', () => {
     await waitFor(() => expect(error().textContent).toBe(t('notRespondingShort')));
   });
 
-  it('signing in sends the address, the e-mail and the code, answers true and closes', async () => {
+  it('signing in sends the address, the e-mail, the code and the rules acceptance, answers true and closes', async () => {
     const view = await open({ [CODE]: ok({}), [SESSION]: ACCOUNT });
     await reachCode(view);
     await view.user.type(code(), ` ${SIGN_IN_CODE} `);
+    await view.user.click(rulesBox());
     await view.user.click(submit());
     await answered('true');
 
     expect(posted(view.http, '/session')[0]?.body)
-      .toEqual({ repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE });
+      .toEqual({
+        repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, rules: true,
+      });
 
     expect(queryElement('.dialog.sign-in')).toBeNull();
+  });
+
+  it('a sign-in reads the messages of the repositories again, a cancelled one does not', async () => {
+    const view = await open({ [CODE]: ok({}), [SESSION]: ACCOUNT });
+    const messages = () => view.http.calls.filter((call) => call.path === '/api/messages').length;
+    await waitFor(() => expect(messages()).toBe(1));
+    await view.user.click(cancel());
+    await answered('false');
+    expect(messages()).toBe(1);
+    await view.user.click(ask());
+    await signInWith(view);
+    await answered('true');
+    await waitFor(() => expect(messages()).toBe(2));
   });
 
   it('with no code typed nothing is sent and the code field gets the focus', async () => {
@@ -224,7 +257,7 @@ describe('useSignIn()', () => {
     await answered('true');
 
     expect(posted(view.http, '/session')[1]?.body).toEqual({
-      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, name: NAME,
+      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, name: NAME, rules: true,
     });
   });
 
@@ -253,7 +286,7 @@ describe('useSignIn()', () => {
     await answered('true');
 
     expect(posted(view.http, '/session')[1]?.body).toEqual({
-      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, consent: true,
+      repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, consent: true, rules: true,
     });
   });
 
@@ -355,6 +388,7 @@ describe('useSignIn()', () => {
     again.resolve(ok({}));
     await waitFor(() => expect(spinners()).toEqual([]));
     await view.user.type(code(), SIGN_IN_CODE);
+    await view.user.click(rulesBox());
     await view.user.click(submit());
     expect(spinners()).toEqual([submit()]);
     session.resolve(ACCOUNT);
@@ -531,5 +565,119 @@ describe('useSignIn()', () => {
     await signInWith(view);
     await waitFor(() => expect(error().textContent).toBe(t('notRespondingShort')));
     expect(dialog()).toBeInTheDocument();
+  });
+
+  describe('the rules of the repository', () => {
+    const ROUTES = { [CODE]: ok({}), [SESSION]: ACCOUNT };
+    const link = () => getElement('.sign-in__rules-link', getElement('.sign-in__repository'));
+
+    it('shows the rules link beside the repository name even if its listing does not answer', async () => {
+      const openUrl = vi.fn(async () => {});
+      const { user } = await open({ ...ROUTES, [LIST]: new Error('down') }, { open_url: openUrl });
+      await user.click(link());
+      expect(openUrl).toHaveBeenCalledWith(RULES_PAGE);
+    });
+
+    it('the box is asked for with the code, unticked, and the link stands beside it', async () => {
+      const view = await open(ROUTES);
+      await reachCode(view);
+      expect(rulesBox()).not.toBeChecked();
+      expect(rulesBox()).toHaveAccessibleName(t('signInRulesConfirm', { name: REPO.name }));
+      expect(getElement('.sign-in__rules-link', getElement('.sign-in__rules'))).toBeVisible();
+    });
+
+    it('requires ticking the box even if the repository listing is still pending', async () => {
+      const listing = deferred<RawAnswer>();
+      const view = await open({ ...ROUTES, [LIST]: () => listing.promise });
+      await reachCode(view);
+      await view.user.type(code(), SIGN_IN_CODE);
+      await view.user.click(submit());
+      expect(error().textContent).toBe(t('signInRulesMissing'));
+      expect(rulesBox()).toHaveFocus();
+      expect(posted(view.http, '/session')).toEqual([]);
+      await view.user.keyboard(' ');
+      expect(rulesBox()).toBeChecked();
+      await view.user.click(submit());
+      await answered('true');
+
+      expect(posted(view.http, '/session')[0]?.body).toEqual({
+        repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, rules: true,
+      });
+
+      expect(posted(view.http, '/api/repositories')).toHaveLength(1);
+      listing.resolve(ok({ repositories: [] }));
+    });
+
+    it('a later sign-in asks again: the box is not remembered between sign-ins', async () => {
+      const view = await open(ROUTES);
+      await reachCode(view);
+      await view.user.type(code(), SIGN_IN_CODE);
+      await view.user.click(rulesBox());
+      await view.user.click(submit());
+      await answered('true');
+      await view.user.click(ask());
+      await reachCode(view);
+      expect(rulesBox()).not.toBeChecked();
+      expect(queryElement('.sign-in__checkbox')).toBeNull();
+      await view.user.type(code(), SIGN_IN_CODE);
+      await view.user.click(submit());
+      expect(error().textContent).toBe(t('signInRulesMissing'));
+      expect(posted(view.http, '/session')).toHaveLength(1);
+    });
+
+    it('going back to another address unticks the box', async () => {
+      const view = await open(ROUTES);
+      await reachCode(view);
+      await view.user.click(rulesBox());
+      await view.user.click(otherAddress());
+      await view.user.click(submit());
+      await findElement('.sign-in__input--code');
+      expect(rulesBox()).not.toBeChecked();
+    });
+
+    it('a first sign-in sends rules with the name and the consent it is asked for', async () => {
+      let attempt = 0;
+
+      const view = await open({
+        ...ROUTES,
+        [SESSION]: () => {
+          attempt += 1;
+
+          if (attempt === 1) {
+            return refused({ error: 'n', code: 'name_required', need: 'name' });
+          }
+
+          return attempt === 2
+            ? refused({ error: 'c', code: 'consent_required', need: 'consent' }) : ACCOUNT;
+        },
+      });
+
+      await reachCode(view);
+      await view.user.type(code(), SIGN_IN_CODE);
+      await view.user.click(rulesBox());
+      await view.user.click(submit());
+      await view.user.type(await findElement('.sign-in__input--name'), NAME);
+      await view.user.click(submit());
+      await view.user.click(await findElement('.sign-in__checkbox'));
+      await view.user.click(submit());
+      await answered('true');
+
+      expect(posted(view.http, '/session').map((call) => call.body)).toEqual([
+        {
+          repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, rules: true,
+        },
+        {
+          repository: REPO.address, email: EMAIL, code: SIGN_IN_CODE, name: NAME, rules: true,
+        },
+        {
+          repository: REPO.address,
+          email: EMAIL,
+          code: SIGN_IN_CODE,
+          name: NAME,
+          consent: true,
+          rules: true,
+        },
+      ]);
+    });
   });
 });

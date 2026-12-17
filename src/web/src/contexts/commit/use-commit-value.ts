@@ -2,9 +2,13 @@ import {
   useCallback, useLayoutEffect, useMemo, useRef, useState,
 } from 'preact/hooks';
 import { KeptSide } from '@domain/sync';
-import type { Commit, CommitSheet, ShownInBook } from '@typings/commit-context';
+import PushMessage from '@models/commit/push-message';
+import type {
+  Commit, CommitSheet, SaidMessage, ShownInBook,
+} from '@typings/commit-context';
 import { useDetails } from '../details';
 import { useReview } from '../review';
+import reportBug from '../services/report-bug';
 import { useSync } from '../sync';
 import { CardAction, CommitFocus } from './commit-context';
 import type CommitChoices from './commit-choices';
@@ -17,12 +21,14 @@ const useCommitValue = (): Commit => {
   const { busy, push: sendPush } = useSync();
 
   const {
-    locked, openParts, openNow, showRecord, togglePart,
+    bookId, locked, openParts, openNow, showRecord, togglePart,
   } = useReview();
 
   const { edit: editDetails } = useDetails();
   const choicesRef = useRef<CommitChoices | null>(null);
   const [late] = useState(() => new LateRefusals());
+  // WHY: kept beside the dialog, so a message typed and not sent is there when it opens again.
+  const messageRef = useRef<SaidMessage | null>(null);
   const [sheet, setSheet] = useState<CommitSheet | null>(null);
   const [shownInBook, setShownInBook] = useState<ShownInBook | null>(null);
   const latestRef = useRef({ busy, locked, openParts });
@@ -111,6 +117,18 @@ const useCommitValue = (): Commit => {
     next({ record: index, part: null, editing });
   }, [close, togglePart, openNow, showRecord]);
 
+  const message = useCallback(() => (
+    messageRef.current?.bookId === openNow().bookId ? messageRef.current.text : ''
+  ), [openNow]);
+
+  const setMessage = useCallback((text: string) => {
+    messageRef.current = { bookId: openNow().bookId, text };
+  }, [openNow]);
+
+  useLayoutEffect(() => {
+    messageRef.current = null;
+  }, [bookId]);
+
   const push = useCallback(() => {
     const choices = choicesRef.current;
     const selection = choices?.selection;
@@ -120,8 +138,15 @@ const useCommitValue = (): Commit => {
     }
 
     const keys = [...selection.keys];
+    const said = messageRef.current;
     close();
-    sendPush(keys);
+
+    sendPush(keys, PushMessage.sent(said?.text ?? '')).then((taken) => {
+      // WHY: what was said is gone once the repository took the push; a push that failed keeps it.
+      if (taken && messageRef.current === said) {
+        messageRef.current = null;
+      }
+    }).catch(reportBug);
   }, [close, sendPush]);
 
   const actions = useMemo(() => ({
@@ -155,8 +180,11 @@ const useCommitValue = (): Commit => {
     show: (key: string) => showInBook(key, false),
     edit: (key: string) => showInBook(key, true),
     editDetails,
+    message,
+    setMessage,
     push,
-  }), [open, close, change, sendAgain, remove, undo, resolve, showInBook, editDetails, push]);
+  }), [open, close, change, sendAgain, remove, undo, resolve, showInBook, editDetails, message,
+    setMessage, push]);
 
   return useMemo(() => ({
     ...actions, sheet, shown: sheet !== null, shownInBook,

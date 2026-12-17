@@ -96,10 +96,14 @@ class Repository(Protocol):
     def description_history(self, book: str, token: str | None = None) -> dict:
         """The history of the book's description: {entries: [HistoryEntry]}, oldest first."""
 
-    def log(self, book: str, before: str | None = None, token: str | None = None) -> dict:
-        """`GET /v1/books/{id}/log`: a page of every history entry of the book, {entries, next},
-        newest first; `before` is the `next` of the page before. With a valid token the diffs of
-        a rejected record come to its author."""
+    def commits(self, book: str, before: str | None = None, token: str | None = None) -> dict:
+        """`GET /v1/books/{id}/commits`: a page of the book's commits, {commits, next}, newest
+        first; `before` is the `next` of the page before."""
+
+    def commit(self, book: str, commit: str, cursor: str | None = None, token: str | None = None) -> dict:
+        """`GET /v1/books/{id}/commits/{commit}`: one commit and a page of its entries, {commit,
+        entries, next}, the oldest entry first; `cursor` is the `next` of the page before. With a
+        valid token the diffs of a rejected record come to its author."""
 
     def discussion(self, book: str, after: str | None = None) -> dict:
         """`GET /v1/books/{id}/discussion`: a page of the book's comments, {comments, next}, oldest
@@ -122,12 +126,17 @@ class Repository(Protocol):
     def remove_comment(self, token: str, book: str, comment: str) -> None:
         ...
 
+    def messages(self) -> dict:
+        """`GET /v1/messages`: {messages: [Message]}, newest first."""
+
     def request_code(self, email: str) -> None:
         """Have a sign-in code mailed to `email`."""
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None) -> dict:
+    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+                     rules: bool | None = None) -> dict:
         """Sign in: {token, expiresAt, account}. A first sign-in needs `name`, then `consent`;
-        without them the error is `name_required` or `consent_required`."""
+        without them the error is `name_required` or `consent_required`. `rules` confirms the
+        repository's rules; without it the repository can refuse with `rules_required`."""
 
     def close_session(self, token: str) -> None:
         ...
@@ -138,11 +147,13 @@ class Repository(Protocol):
     def publish(self, token: str, document: bytes) -> dict:
         """Publish a document, sent as the file has it: {id, revision}."""
 
-    def push(self, token: str, book: str, inputs: list[dict]) -> dict:
-        """`POST /v1/books/{id}/changes` with {changes: inputs}: {revision, results}, one result
+    def push(self, token: str, book: str, inputs: list[dict], message: str | None = None) -> dict:
+        """`POST /v1/books/{id}/changes` with {changes: inputs} and the `message` of the push when
+        there is one: {revision, results}, one result
         per input, each {applied: {version?}}, {suggestion: id}, {error: {code, message,
         problems?}} or one the app does not know, carried as it comes. `bad_answer` when the
-        answer has no whole `revision` or not one result per input."""
+        answer has no whole `revision` or not one result per input. The answer's `commit` is the
+        id of the commit the push made, absent when nothing was stored; it is carried as it comes."""
 
     def withdraw(self, token: str, suggestion: str) -> None:
         ...

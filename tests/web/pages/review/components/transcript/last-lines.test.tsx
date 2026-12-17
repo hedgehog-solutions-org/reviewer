@@ -37,7 +37,7 @@ const VIEW = linked({
   written: { records: { r1: LINE, r2: LINE }, parts: { p1: LINE }, description: null },
 });
 
-const HISTORY = { entries: [LINE] };
+const HISTORY = { entries: [{ ...LINE, email: 'ivan@example.org' }] };
 
 const part = (id: string) => getElement(`.part[data-part="${id}"]`);
 const card = (index: number) => getElement(`.record[data-record="${index}"]`);

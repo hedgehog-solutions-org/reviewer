@@ -14,6 +14,7 @@ const STATE: AppState = {
   version: '1.2.3',
   spec: '1.0',
   desktop: true,
+  updates: false,
   recent: [{ path: '/books', name: 'books', exists: true }],
 };
 

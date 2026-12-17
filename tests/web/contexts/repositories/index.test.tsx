@@ -206,6 +206,14 @@ describe('<RepositoriesProvider>', () => {
       expect(calls(http, 'POST')[0]?.body).toEqual({ address: NEW.address });
     });
 
+    it('reads the messages of the repositories again once one is added', async () => {
+      const { user, http } = await mount({ [ADD]: list(BUILT_IN, OTHER, NEW) });
+      await found(OTHER.address);
+      await user.click(click('add'));
+      await found(NEW.address);
+      await waitFor(() => expect(http.calls.filter((call) => call.path === '/api/messages')).toHaveLength(2));
+    });
+
     it('clears the typed address after an addition, and asks to focus the field', async () => {
       const { user } = await mount({ [ADD]: list(BUILT_IN, OTHER, NEW) });
       await found(OTHER.address);

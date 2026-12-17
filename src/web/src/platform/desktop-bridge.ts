@@ -8,6 +8,8 @@ export interface WindowApi {
   set_mode(mode: WindowMode): Promise<void>;
   close_pending(): Promise<void>;
   close_now(): Promise<void>;
+  open_url(url: string): Promise<void>;
+  restart(): Promise<boolean>;
 }
 
 declare global {
@@ -36,6 +38,28 @@ export class DesktopBridge {
   setWindowMode(mode: WindowMode): void {
     if (this.isDesktop) {
       this.api?.set_mode(mode).catch(() => {});
+    }
+  }
+
+  openExternal(url: string): void {
+    if (this.isDesktop) {
+      this.api?.open_url(url).catch(() => {});
+
+      return;
+    }
+
+    this.host.open(url, '_blank', 'noopener');
+  }
+
+  async restart(): Promise<boolean> {
+    if (!this.isDesktop) {
+      return false;
+    }
+
+    try {
+      return await this.api?.restart() === true;
+    } catch {
+      return false;
     }
   }
 

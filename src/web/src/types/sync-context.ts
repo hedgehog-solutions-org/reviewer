@@ -23,7 +23,7 @@ export interface Sync {
   readonly requestPush: number;
   recheck(): void;
   pull(): void;
-  push(only?: readonly string[]): void;
+  push(only?: readonly string[], message?: string): Promise<boolean>;
   askPush(): void;
   keepLocal(): void;
   publish(): void;

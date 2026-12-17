@@ -18,6 +18,7 @@
     flex: 1;
   }
 
+  &__github,
   &__settings {
     @include no-select;
     display: inline-flex;
@@ -33,6 +34,30 @@
 
     &:hover {
       background: var(--control-hover);
+    }
+
+    &:focus-visible {
+      outline: none;
+      background: var(--value-focus);
+    }
+  }
+
+  &__update {
+    @include no-select;
+    padding: 3px 6px;
+    margin-left: -10px;
+    border: 0;
+    border-radius: $radius-sm;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    text-decoration: underline dotted;
+    text-underline-offset: 3px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--control-hover);
+      color: var(--text);
     }
 
     &:focus-visible {

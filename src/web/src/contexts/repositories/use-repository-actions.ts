@@ -3,6 +3,7 @@ import type { RepositoryRef } from '@typings/repository';
 import { RepositoryAction } from '@models/search/repositories-model';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
+import { useRepositoryMessagesSeams } from '../repository-messages';
 import useRequest from '../services/use-request';
 import { useSignIn } from '../sign-in';
 import { RowControl } from './focus-request';
@@ -34,6 +35,7 @@ const useRepositoryActions = ({
 }: Needs): RepositoryActions => {
   const { repositories, account } = useServices();
   const signInQuestion = useSignIn();
+  const { refresh: refreshMessages } = useRepositoryMessagesSeams();
   const { run: create } = useRequest((address: string) => repositories.create(address));
   const { run: erase } = useRequest((address: string) => repositories.delete(address));
   const { run: signOutOf } = useRequest((address: string) => account.signOut(address));
@@ -84,6 +86,7 @@ const useRepositoryActions = ({
       if (answer?.ok) {
         model.added(answer.data);
         clearAddress();
+        refreshMessages().catch(reportBug);
       } else {
         model.fail(null, answer);
       }
@@ -156,7 +159,7 @@ const useRepositoryActions = ({
       signOut: (repository) => starting(signOut(repository)),
     };
   }, [model, aliveRef, read, redraw, setProblem, focusOn, clearAddress, create, erase, signOutOf,
-    signInQuestion]);
+    signInQuestion, refreshMessages]);
 };
 
 export default useRepositoryActions;

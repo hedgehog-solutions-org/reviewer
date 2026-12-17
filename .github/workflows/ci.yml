@@ -52,6 +52,21 @@ jobs:
       - name: The page's tests
         run: npm test
 
+  update-on-windows:
+    # The update's own tests on Windows, where the PowerShell helper that swaps the app's folder
+    # really runs (tests/test_installers.py). The rest of the Python tests run on Linux and macOS.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: The update's tests
+        working-directory: tests
+        run: python -m unittest -v test_installers test_updating test_updates test_github_releases
+        env:
+          PYTHONPATH: ${{ github.workspace }}/src
+
   e2e:
     runs-on: macos-15-intel   # not macos-latest: see build.yml
     steps:

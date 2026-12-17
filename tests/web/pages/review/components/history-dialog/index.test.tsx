@@ -36,6 +36,7 @@ const OLDEST: HistoryEntry = {
 const NEWEST: HistoryEntry = {
   at: '2026-11-02T10:00:00Z',
   by: 'Olena',
+  email: 'olena@example.org',
   action: 'changed',
   version: 3,
   diff: [{ path: 'fields.name', before: 'Ivan', after: '__Ivan__ Petrenko' }],

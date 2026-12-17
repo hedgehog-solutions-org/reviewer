@@ -12,7 +12,8 @@ import {
   allElements, findElement, getElement, queryElement,
 } from '../../../../support/elements';
 import fakeHttp, { ok, type FakeHttp, type Route } from '../../../../support/fake-http';
-import renderApp from '../../../../support/render-app';
+import renderApp, { type RenderAppOptions } from '../../../../support/render-app';
+import tipOf from '../../../../support/tips';
 import { t } from '../../../../support/words';
 
 const LIST = 'GET /api/repositories';
@@ -48,9 +49,12 @@ const REMOVAL_REFUSAL_SENTENCE = 'Books are linked.';
 const list = (...repositories: object[]) => ok({ repositories });
 const refused = (error: string, status = 422): RawAnswer => ({ status, payload: { error } });
 
-const open = async (routes: Record<string, Route> = {}) => {
+const open = async (
+  routes: Record<string, Route> = {},
+  desktop: RenderAppOptions['desktop'] = {},
+) => {
   const http = fakeHttp({ [LIST]: list(BUILT_IN, OTHER), ...routes });
-  const view = renderApp(<Screen />, { http, state: appState() });
+  const view = renderApp(<Screen />, { http, state: appState(), desktop });
   await view.user.click(getElement('.home-foot__settings'));
 
   return { ...view, http };
@@ -127,6 +131,20 @@ describe('<RepositoriesPanel>', () => {
       expect(field()).toHaveAccessibleName(t('repositoryAddAddress'));
       expect(add()).toHaveAccessibleName(t('repositoryAdd'));
       expect(inRowIfAny(OTHER, '.repositories__button--sign-in')).toBeNull();
+    });
+
+    it('the built-in and added repositories both link to their rules without protocol metadata', async () => {
+      const openUrl = vi.fn(async () => {});
+      const { user } = await open({}, { open_url: openUrl });
+      await rowReady(OTHER);
+      const link = inRow(OTHER, '.repositories__rules');
+
+      expect(link).toHaveTextContent(t('repositoryRules'));
+      expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
+      await user.click(inRow(BUILT_IN, '.repositories__rules'));
+      expect(openUrl).toHaveBeenCalledWith(`${BUILT_IN.address}/v1/rules`);
+      await user.click(link);
+      expect(openUrl).toHaveBeenCalledWith(`${OTHER.address}/v1/rules`);
     });
 
     it('says why the list could not be read when the server refuses', async () => {
@@ -373,6 +391,7 @@ describe('<RepositoriesPanel>', () => {
       await user.type(getElement('.sign-in__input--email'), EMAIL);
       await user.click(getElement('.sign-in__submit'));
       await user.type(await findElement('.sign-in__input--code'), CODE);
+      await user.click(getElement('.sign-in__rules-checkbox'));
       await user.click(getElement('.sign-in__submit'));
 
       await waitFor(() => expect(inRow(BUILT_IN, '.repositories__who').textContent)

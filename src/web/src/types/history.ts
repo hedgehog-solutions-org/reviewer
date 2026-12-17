@@ -14,7 +14,7 @@ export interface DiffLine {
 export interface HistoryEntry {
   readonly at: string;
   readonly by: string;
-  readonly email?: string | undefined;
+  readonly email: string;
   readonly action: string;
   readonly version?: number | undefined;
   readonly suggestion?: string | undefined;
@@ -34,7 +34,25 @@ export interface LogEntry extends HistoryEntry {
   readonly title?: string | undefined;
 }
 
-export interface BookLog {
+export type CommitCounts = Readonly<Record<string, Readonly<Record<string, number>>>>;
+
+export interface BookCommit {
+  readonly id: string;
+  readonly at: string;
+  readonly by: string;
+  readonly email: string;
+  readonly message?: string | undefined;
+  readonly entries: number;
+  readonly counts: CommitCounts;
+}
+
+export interface BookCommits {
+  readonly commits: readonly BookCommit[];
+  readonly next: string | null;
+}
+
+export interface CommitEntries {
+  readonly commit: BookCommit;
   readonly entries: readonly LogEntry[];
   readonly next: string | null;
 }

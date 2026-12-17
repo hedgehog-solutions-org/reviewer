@@ -13,7 +13,10 @@ const LIST: RepositoryList = {
       account: { id: 'a1', name: 'Olena', role: AccountRole.Moderator },
     },
     {
-      address: 'https://other.example.org', name: 'Other', builtIn: false, account: null,
+      address: 'https://other.example.org',
+      name: 'Other',
+      builtIn: false,
+      account: null,
     },
   ],
 };

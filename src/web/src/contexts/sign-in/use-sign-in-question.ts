@@ -5,16 +5,18 @@ import type { Answer } from '@api/answer';
 import type { RepositoryRef, SignInRequest } from '@typings/repository';
 import { SignInNeed } from '@domain/sync';
 import useAliveRef from '@hooks/use-alive-ref';
+import rulesUrl from '@domain/rules-url';
 import { useTranslator } from '@i18n/provider';
 import {
   type Asks, type FocusRequest, SignInField, SignInStep, checkSignIn, signInRequest,
 } from '@models/sign-in-model';
+import { useApp } from '../app';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import type { SignInForm } from '../types/sign-in-form';
 import signInRefusal from './sign-in-refusal';
-import useAddressShown from './use-address-shown';
+import useShowRepositoryAddress from './use-show-repository-address';
 
 const NOTHING_ASKED: Asks = { name: false, consent: false };
 
@@ -30,13 +32,15 @@ const useSignInQuestion = (
   ));
 
   const signInRequestCall = useRequest((request: SignInRequest) => account.signIn(request));
-  const showAddress = useAddressShown(repository);
+  const { openExternal } = useApp();
+  const showAddress = useShowRepositoryAddress(repository.address);
   const [step, setStep] = useState(SignInStep.Email);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [consent, setConsent] = useState(false);
+  const [rules, setRules] = useState(false);
   const [asks, setAsks] = useState(NOTHING_ASKED);
   const [focus, setFocus] = useState<FocusRequest>({ field: SignInField.Email, tick: 0 });
   const inFlightRef = useRef(false);
@@ -110,7 +114,7 @@ const useSignInQuestion = (
 
   const signIn = async () => {
     const typed = {
-      email, code, name, consent,
+      email, code, name, consent, rules,
     };
 
     const problem = checkSignIn(typed, asks);
@@ -160,6 +164,7 @@ const useSignInQuestion = (
 
     setCode('');
     setError('');
+    setRules(false);
     setStep(SignInStep.Email);
     setAsks(NOTHING_ASKED);
     focusOn(SignInField.Email);
@@ -178,6 +183,7 @@ const useSignInQuestion = (
     code,
     name,
     consent,
+    rules,
     asksName: asks.name,
     asksConsent: asks.consent,
     focus,
@@ -185,6 +191,8 @@ const useSignInQuestion = (
     setCode,
     setName,
     setConsent,
+    setRules,
+    openRules: () => openExternal(rulesUrl(repository.address)),
     submit,
     sendCode: () => {
       sendCode().catch(reportBug);

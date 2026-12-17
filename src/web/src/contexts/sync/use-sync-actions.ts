@@ -8,8 +8,10 @@ import SyncReport from '@models/sync/sync-report';
 import WaitWords from '@models/sync/wait-words';
 import type { Publisher } from '@typings/sync-context';
 import { useNotice } from '../notice';
+import { useRepositoryMessagesSeams } from '../repository-messages';
 import { useReview } from '../review';
 import { useServices } from '../services';
+import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
 import { useSignIn } from '../sign-in';
 import { SyncAction } from './sync-context';
@@ -23,18 +25,20 @@ const useSyncActions = ({
   const { openNow, loadList } = useReview();
   const { sync, repositories } = useServices();
   const { ask } = useSignIn();
+  const { refresh: refreshMessages } = useRepositoryMessagesSeams();
   const { show } = useNotice();
   const i18n = useTranslator();
   const report = useMemo(() => new SyncReport(i18n), [i18n]);
   const { run: sendPull } = useRequest((id: string) => sync.pull(id));
 
-  const { run: sendPush } = useRequest((id: string, only?: readonly string[]) => (
-    sync.push(id, only)
+  const { run: sendPush } = useRequest((id: string, only?: readonly string[], message?: string) => (
+    sync.push(id, only, message)
   ));
 
   const { run: sendUnlink } = useRequest((id: string) => sync.unlink(id));
   const { run: readList } = useRequest(() => repositories.getAll());
   const publisherRef = useRef<Publisher | null>(null);
+  const takenRef = useRef(false);
 
   const title = useCallback((id: string) => openNow().document?.part(id)?.title ?? '', [openNow]);
 
@@ -89,6 +93,7 @@ const useSyncActions = ({
       return;
     }
 
+    refreshMessages().catch(reportBug);
     viewAnswered(answer.data);
     await takeFreshBook(bookId);
     const { pulled } = answer.data;
@@ -97,13 +102,15 @@ const useSyncActions = ({
       show(report.pulled(pulled, title), SyncReport.pulledTroubled(pulled));
     }
   }).then(() => undefined), [guarded, viewNow, sendPull, ask, unanswered, still, fail, viewAnswered,
-    takeFreshBook, show, report, title]);
+    takeFreshBook, show, report, title, refreshMessages]);
 
-  const push = useCallback((only?: readonly string[]) => guarded(SyncAction.Push, async (
-    bookId: string,
-  ) => {
+  const push = useCallback((
+    only?: readonly string[],
+    message?: string,
+  ) => guarded(SyncAction.Push, async (bookId: string) => {
+    takenRef.current = false;
     const repository = viewNow()?.repository;
-    let answer = await sendPush(bookId, only);
+    let answer = await sendPush(bookId, only, message);
     let first = answer?.refusal?.pulledFirst ?? null;
     const wrote = answer?.refusal?.reread ?? false;
 
@@ -120,7 +127,7 @@ const useSyncActions = ({
         return;
       }
 
-      answer = await sendPush(bookId, only);
+      answer = await sendPush(bookId, only, message);
       first = (answer?.ok ? answer.data.pulledFirst : answer?.refusal?.pulledFirst) ?? first;
     }
 
@@ -149,13 +156,15 @@ const useSyncActions = ({
       return;
     }
 
+    takenRef.current = pushed.sent > 0;
+
     if ((pushed.applied ?? 0) > 0 || pushed.reread || wrote) {
       await takeFreshBook(bookId);
     }
 
     show(report.pushed(pushed, pulled, title, first), SyncReport.troubled(pushed, pulled, first));
-  }).then(() => undefined), [guarded, viewNow, sendPush, ask, reread, unanswered, still, fail,
-    viewAnswered, takeFreshBook, show, report, title]);
+  }).then((done) => done && takenRef.current), [guarded, viewNow, sendPush, ask, reread, unanswered,
+    still, fail, viewAnswered, takeFreshBook, show, report, title]);
 
   const keepLocal = useCallback(async () => {
     if (!viewNow()?.bookRemoved) {

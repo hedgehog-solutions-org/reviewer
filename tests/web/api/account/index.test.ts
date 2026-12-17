@@ -20,7 +20,11 @@ describe('AccountApi', () => {
   it('asks POST /api/repositories/session with the request and gives the account', async () => {
     const account = { id: 'a1', name: 'Olena', role: 'contributor' };
     const http = fakeHttp({ 'POST /api/repositories/session': ok({ account }) });
-    const request = { repository: 'https://r.example.org', email: 'o@example.org', code: '123456' };
+
+    const request = {
+      repository: 'https://r.example.org', email: 'o@example.org', code: '123456', rules: true,
+    } as const;
+
     const answer = await new AccountApi(http).signIn(request);
 
     expect(http.calls[0]).toEqual({
@@ -35,8 +39,8 @@ describe('AccountApi', () => {
     const http = fakeHttp({ 'POST /api/repositories/session': ok({ account }) });
 
     const request = {
-      repository: 'r', email: 'e', code: 'c', name: 'Olena', consent: true,
-    };
+      repository: 'r', email: 'e', code: 'c', name: 'Olena', consent: true, rules: true,
+    } as const;
 
     await new AccountApi(http).signIn(request);
     expect(http.calls[0]?.body).toEqual(request);
@@ -45,7 +49,11 @@ describe('AccountApi', () => {
   it('a first sign-in that needs a name is a refusal that says so', async () => {
     const payload = { error: 'a name is needed', code: 'name_required', need: 'name' };
     const http = fakeHttp({ 'POST /api/repositories/session': { status: 422, payload } });
-    const request = { repository: 'r', email: 'e', code: 'c' };
+
+    const request = {
+      repository: 'r', email: 'e', code: 'c', rules: true,
+    } as const;
+
     const answer = await new AccountApi(http).signIn(request);
     expect(answer.code).toBe(RefusalCode.NameRequired);
     expect(answer.need).toBe(SignInNeed.Name);
@@ -71,7 +79,11 @@ describe('AccountApi', () => {
     };
 
     const http = fakeHttp({ 'POST /api/repositories/session': ok({ account, news: 1 }) });
-    const request = { repository: 'r', email: 'e', code: 'c' };
+
+    const request = {
+      repository: 'r', email: 'e', code: 'c', rules: true,
+    } as const;
+
     const answer = await new AccountApi(http).signIn(request);
     expect(answer.data.account.role).toBe('archivist');
     expect(answer.data.account).not.toHaveProperty('extra');

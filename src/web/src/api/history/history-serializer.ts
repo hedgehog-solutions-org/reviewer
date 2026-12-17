@@ -6,8 +6,14 @@ export const serializePartHistoryToApi = (id: string, part: string): string => b
 
 export const serializeDescriptionHistoryToApi = (id: string): string => bookPath(id, 'description/history');
 
-export const serializeLogToApi = (id: string, before: string | null): string => {
+export const serializeCommitsToApi = (id: string, before: string | null): string => {
   const query = before === null ? '' : `?before=${encodeURIComponent(before)}`;
 
-  return bookPath(id, `log${query}`);
+  return bookPath(id, `commits${query}`);
+};
+
+export const serializeCommitToApi = (id: string, commit: string, cursor: string | null): string => {
+  const query = cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`;
+
+  return bookPath(id, `commits/${encodeURIComponent(commit)}${query}`);
 };

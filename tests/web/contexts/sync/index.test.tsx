@@ -179,6 +179,7 @@ const signIn = async () => {
   fireEvent.input(await findElement('.sign-in__input--email'), { target: { value: EMAIL } });
   fireEvent.click(getElement('.sign-in__submit'));
   fireEvent.input(await findElement('.sign-in__input--code'), { target: { value: CODE } });
+  fireEvent.click(getElement('.sign-in__rules-checkbox'));
   fireEvent.click(getElement('.sign-in__submit'));
 };
 
@@ -557,6 +558,19 @@ describe('<SyncProvider>', () => {
       await findProbeReading('notice', t('pulled', { records: counted(2, 'record') }));
       expect(count(http, 'GET /api/books/a')).toBe(2);
       expect(probeReading('locked')).toBe('no');
+    });
+
+    it('a pull reads the messages of the repositories again', async () => {
+      const { http } = await mount({
+        [PULL]: ok(linked({ pulled: { updated: 0, conflicts: 0, statusReset: [] } })),
+      });
+
+      const messages = () => http.calls.filter((call) => call.path === '/api/messages').length;
+      await findProbeReading('sync', LINKED);
+      await waitFor(() => expect(messages()).toBe(1));
+      press('pull');
+      await findProbeReading('notice', t('pulledNothing'));
+      await waitFor(() => expect(messages()).toBe(2));
     });
 
     it('a pull saves the values typed first', async () => {

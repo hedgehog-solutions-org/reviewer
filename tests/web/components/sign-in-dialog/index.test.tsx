@@ -9,6 +9,7 @@ import SignInDialog from '@components/sign-in-dialog';
 import { appState } from '../../support/app-state';
 import { allElements, getElement, queryElement } from '../../support/elements';
 import renderApp from '../../support/render-app';
+import tipOf from '../../support/tips';
 import { t } from '../../support/words';
 
 const REPOSITORY = { address: 'https://r.example.org', name: 'Archive' };
@@ -28,6 +29,7 @@ const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
   code: '',
   name: '',
   consent: false,
+  rules: false,
   asksName: false,
   asksConsent: false,
   focus: { field: SignInField.Email, tick: 0 },
@@ -35,6 +37,8 @@ const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
   setCode: vi.fn(),
   setName: vi.fn(),
   setConsent: vi.fn(),
+  setRules: vi.fn(),
+  openRules: vi.fn(),
   submit: vi.fn(),
   sendCode: vi.fn(),
   otherAddress: vi.fn(),
@@ -132,12 +136,59 @@ describe('<SignInDialog>', () => {
     expect(getElement('.sign-in__input--name')).toHaveValue(NAME);
     expect(getElement('.sign-in__input--name')).toHaveAttribute('maxlength', '80');
     expect(getElement('.sign-in__checkbox')).not.toBeChecked();
-    expect(getElement('.sign-in__consent-text').textContent).toBe(t('signInConsent'));
+    expect(getElement('.sign-in__first--consent .sign-in__consent-text').textContent).toBe(t('signInConsent'));
     expect(getElement('.sign-in__checkbox')).toHaveAccessibleName(t('signInConsent'));
     await user.type(getElement('.sign-in__input--name'), 'O');
     await user.click(getElement('.sign-in__checkbox'));
     expect(form.setName).toHaveBeenCalledWith(`${NAME}O`);
     expect(form.setConsent).toHaveBeenCalledWith(true);
+  });
+
+  it('the rules link is shown beside its name on both steps', async () => {
+    const { form, user, unmount } = show();
+    const link = getElement('.sign-in__rules-link', getElement('.sign-in__repository'));
+    expect(link).toHaveTextContent(t('repositoryRules'));
+    expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
+    await user.click(link);
+    expect(form.openRules).toHaveBeenCalledTimes(1);
+    unmount();
+    show({ step: SignInStep.Code });
+    expect(getElement('.sign-in__rules-link', getElement('.sign-in__repository'))).toBeVisible();
+  });
+
+  it('the rules are asked on the code step with the link beside the box, and not on the e-mail step', async () => {
+    const { unmount } = show();
+    expect(queryElement('.sign-in__rules')).toBeNull();
+    unmount();
+    const { form, user } = show({ step: SignInStep.Code });
+    const box = getElement('.sign-in__rules-checkbox');
+    expect(box).toHaveAttribute('type', 'checkbox');
+    expect(box).toHaveAttribute('required');
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleName(t('signInRulesConfirm', { name: REPOSITORY.name }));
+    expect(getElement('.sign-in__rules-link', getElement('.sign-in__rules'))).toBeVisible();
+    await user.click(box);
+    expect(form.setRules).toHaveBeenCalledWith(true);
+    await user.click(getElement('.sign-in__rules-link', getElement('.sign-in__rules')));
+    expect(form.openRules).toHaveBeenCalledTimes(1);
+    expect(form.setRules).toHaveBeenCalledTimes(1);
+  });
+
+  it('rules accepted are shown ticked, and a first sign-in\'s consent box is a box of its own', () => {
+    show({
+      step: SignInStep.Code, rules: true, asksConsent: true,
+    });
+
+    expect(getElement('.sign-in__rules-checkbox')).toBeChecked();
+    expect(getElement('.sign-in__checkbox')).not.toBeChecked();
+  });
+
+  it('the focus goes to the rules box when it is asked for', () => {
+    show({
+      step: SignInStep.Code, focus: { field: SignInField.Rules, tick: 1 },
+    });
+
+    expect(getElement('.sign-in__rules-checkbox')).toHaveFocus();
   });
 
   it('a consent given is shown ticked', () => {

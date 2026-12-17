@@ -1,12 +1,10 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import EmailChip from '@components/email-chip';
 import Enums from '@domain/enums';
 import { HistoryAction } from '@domain/history';
 import type { LogEntry } from '@typings/history';
-import AccountText from '@models/search/account-text';
 import type { LogRow as Row } from '@models/history/book-log-model';
-import { tip } from '@components/tooltip/tip';
 import MarkedWords from '../marked-words';
+import Who from './who';
 
 export const LogAbout = ({ row }: { row: Row }) => {
   if (row.title === null) {
@@ -66,17 +64,7 @@ const LogRow = ({
       <time className="book-log__when" dateTime={entry.at}>{row.when}</time>
       <span className="book-log__what">{row.what}</span>
       <span className="book-log__about"><LogAbout row={row} /></span>
-      <span className="book-log__who">
-        <span className="book-log__name" {...tip(row.who)}>{row.who}</span>
-        {row.email !== null && (
-          <EmailChip
-            email={row.email}
-            className="book-log__email"
-            label={AccountText.of(row.who, row.email)}
-            tabIndex={-1}
-          />
-        )}
-      </span>
+      <Who name={row.who} email={row.email} />
     </li>
   );
 };

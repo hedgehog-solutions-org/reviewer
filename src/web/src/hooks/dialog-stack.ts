@@ -8,13 +8,41 @@ export interface StackEntry {
 
 type JoinListener = (root: HTMLElement | null) => void;
 
+const RESERVED_MS = 1000;
+
 class DialogStack {
   private readonly open: StackEntry[] = [];
 
   private readonly joinListeners = new Set<JoinListener>();
 
+  private reservation: number | null = null;
+
+  private reservations = 0;
+
+  // WHY: a dialog asked to open counts from that moment, before it has drawn itself and joined.
   get anyShown(): boolean {
-    return this.open.length > 0;
+    return this.open.length > 0 || this.reservation !== null;
+  }
+
+  openIfFree(open: () => void): boolean {
+    if (this.anyShown) {
+      return false;
+    }
+
+    this.reservations += 1;
+    const mine = this.reservations;
+    this.reservation = mine;
+
+    // WHY: an opening that drew no dialog after all must not keep every other one out.
+    window.setTimeout(() => {
+      if (this.reservation === mine) {
+        this.reservation = null;
+      }
+    }, RESERVED_MS);
+
+    open();
+
+    return true;
   }
 
   join(entry: StackEntry): () => void {
@@ -23,6 +51,7 @@ class DialogStack {
     }
 
     this.open.push(entry);
+    this.reservation = null;
     this.joinListeners.forEach((listener) => listener(entry.root()));
 
     return () => this.leave(entry);

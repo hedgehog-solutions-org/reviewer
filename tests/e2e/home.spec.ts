@@ -45,4 +45,23 @@ test.describe('<HomePage>', () => {
     await expect(page.locator('.dialog.settings')).toHaveAccessibleName(ukrainian('settings'));
     await expect(page.locator('.settings .dialog__title')).toHaveText(ukrainian('settings'));
   });
+
+  test('settings and sign-in expose the rules without protocol metadata', async ({ page }) => {
+    const repository = {
+      address: 'https://ged.example.org', name: 'Archive', builtIn: true, account: null,
+    };
+
+    await page.route('**/api/repositories', (route) => route.fulfill({
+      json: { repositories: [repository] },
+    }));
+
+    await page.goto('/');
+    await page.locator('.home-foot__settings').click();
+    const settings = page.locator('.dialog.settings');
+    await expect(settings.getByRole('button', { name: t('repositoryRules') })).toBeVisible();
+    await settings.getByRole('button', { name: t('repositorySignIn') }).click();
+    const signIn = page.locator('.dialog.sign-in');
+    await expect(signIn.getByRole('button', { name: t('repositoryRules') })).toBeVisible();
+    await expect(signIn.getByRole('checkbox')).toHaveCount(0);
+  });
 });

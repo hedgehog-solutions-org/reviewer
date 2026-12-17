@@ -12,6 +12,7 @@ export interface SignInForm {
   readonly code: string;
   readonly name: string;
   readonly consent: boolean;
+  readonly rules: boolean;
   readonly asksName: boolean;
   readonly asksConsent: boolean;
   readonly focus: FocusRequest;
@@ -19,6 +20,8 @@ export interface SignInForm {
   setCode(value: string): void;
   setName(value: string): void;
   setConsent(value: boolean): void;
+  setRules(value: boolean): void;
+  openRules(): void;
   submit(): void;
   sendCode(): void;
   otherAddress(): void;

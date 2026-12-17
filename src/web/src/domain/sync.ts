@@ -62,4 +62,5 @@ export enum RefusalCode {
   Behind = 'behind',
   BookRemoved = 'book_removed',
   Unavailable = 'unavailable',
+  NotFound = 'not_found',
 }

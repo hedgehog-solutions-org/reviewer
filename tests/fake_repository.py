@@ -5,7 +5,7 @@ meets it. Every later test runs against it, so it follows that file rule by rule
     with FakeRepository() as fake:               # or fake.start() ... fake.stop()
         repo = HttpRepository(fake.address)      # fake.start() returns the address too
         repo.request_code("olena@example.org")
-        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True)
+        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True, rules=True)
 
 What it answers: `GET /v1`; `GET /v1/books` (`q`, the exact `archive` with `fonds`/`inventory`/`file`,
 `page_size` books a page); a book's summary, document (with `Revision`), `changes?since=`, records
@@ -14,6 +14,10 @@ description; `GET /v1/records` (record search: the protocol's fold, doubt marks 
 word the start of a word of the values, 20 hits a page and 200 a query); sign-in (codes through
 `code_for`, a first sign-in asking for `name` and `consent`, 5 attempts a code, 5 codes an hour,
 `expiresAt`), sign-out, `GET /v1/account`; `POST /v1/books`; `POST /v1/books/{id}/changes`; withdrawing.
+`GET /v1/rules` answers a page for people (`text/html`); `GET /v1/messages` answers the 20 newest
+messages not taken back, newest first. A sign-in without `rules: true` is `422 rules_required`
+unless the account already has the moderator or admin role. Only an explicit confirmation is
+noted in `rules_confirmed` (an account's e-mail, then when).
 A removed book answers `410 book_removed` with its note on every path that names it. HEAD is
 answered as GET, and any path or method the protocol does not list is `404 not_found`
 (`PUT /v1/books/{id}` and `POST /v1/books/{id}/suggestions` among them).
@@ -35,6 +39,15 @@ the caller has not read, the people who may be tagged, writing a comment (text, 
 the protocol says), marking read, and removing one's own comment (or any, as a moderator); the e-mails the
 reference server sends are not imitated. `comment_as(email, book, text, parent=None, via="app")` writes a
 comment as another account would, and `comments` holds them all.
+
+What one request writes in a book is kept together as a commit, and every
+history entry has its `commit`. Publishing (`POST /v1/books`, and `seed`), a push, withdrawing a
+suggestion and each of the moderator's helpers below make one when they write an entry; a push has
+the `message` it was sent (a string of at most 500 characters after trimming, else `invalid_request`;
+empty after trimming: none) and answers the commit's id as `commit`. `GET /v1/books/{id}/commits`
+(`limit` default 50, `before` the `next` of the page before) answers the book's commits newest first,
+with `entries` and `counts`, and `GET /v1/books/{id}/commits/{commit}` the commit and a page of its
+entries (`limit`, `cursor`) as the log has them, oldest first.
 
 The moderator is played by the test, in memory, with no request (each raises ValueError, the
 protocol's code first in the message, where the protocol answers an error):
@@ -83,16 +96,19 @@ import threading
 import time
 import traceback
 import urllib.parse
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from reviewer.domain.search_fold import fold
 from reviewer.vendor.gds_validate import validate_book
 
-PROTOCOL = "1.0"
+PROTOCOL = "1.1"
 SPEC = "1.0"
+MESSAGES_SERVED = 20
 MAX_BODY = 20_000_000
 PUSH_BODY = 2_000_000  # the most a push's body may be
+MESSAGE_LIMIT = 500  # characters of a push's message, after trimming
 SMALL_BODY = 16_384
 OVERSIZE = 26_000_000
 POSITION_STEP = 1024
@@ -102,7 +118,7 @@ EMAIL = re.compile(r"\S+@\S+\.\S+")
 ID_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
 STATUS = {"invalid_request": 400, "unauthorized": 401, "wrong_code": 401, "forbidden": 403, "not_found": 404,
           "behind": 409, "not_waiting": 409, "book_removed": 410, "invalid_document": 422, "name_required": 422,
-          "consent_required": 422, "too_many_requests": 429}
+          "consent_required": 422, "rules_required": 422, "too_many_requests": 429}
 WAITING, ACCEPTED, REJECTED = "waiting", "accepted", "rejected"
 # The actions that can be an item's last line (a `rejected` only of the item itself).
 BLAME_ACTIONS = ("created", "changed", "approved", "accepted", "rejected", "removed")
@@ -334,6 +350,9 @@ class FakeRepository:
         self._last_at = None
         self.strict_roles = False  # True: a helper's `by` must be a moderator's or an admin's
         self.name = "Fake Repository"
+        self.rules_page = "<!DOCTYPE html><html><body><h1>The rules of the Fake Repository</h1></body></html>"
+        self.rules_confirmed: dict[str, str] = {}  # an account's e-mail -> when it last confirmed the rules
+        self.messages: list[dict] = []             # every message sent and not taken back, oldest first
         self.admin_email = "admin@example.org"
         self.page_size = 50
         self.refuse_connections = False
@@ -352,6 +371,8 @@ class FakeRepository:
         self._reads: dict[tuple[str, str], int] = {}  # (account, book): how many comments it has read
         self.discussion_page = 200
         self._order: list[tuple[str, tuple, dict]] = []   # every entry written: (book, item, entry), oldest first
+        self._commit_list: list[dict] = []          # every commit, oldest first: id, book, at, by, email, message?
+        self._writing: dict | None = None            # what the request being served writes: message, commit
         self._codes: dict[str, dict] = {}
         self._issued: dict[str, list[float]] = {}
         self._sessions: dict[str, dict] = {}
@@ -452,6 +473,22 @@ class FakeRepository:
         `Retry-After: <retry_after>`, storing nothing; the push after it is taken."""
         self._throttle = retry_after
 
+    def send_message(self, title: str, text: str, important: bool = False, by: str = "Admin") -> str:
+        """The admin sends a message to everyone, as `POST /v1/messages` would (which is not imitated): its id."""
+        with self._lock:
+            message = {"id": self._new_id(10, [m["id"] for m in self.messages]), "at": self._now(), "by": by,
+                       "title": title, "text": text}
+            if important:
+                message["important"] = True
+            self.messages.append(message)
+            return message["id"]
+
+    def take_back_message(self, message: str) -> None:
+        """The admin takes a message back, as `DELETE /v1/messages/{id}` would. KeyError when there is none."""
+        with self._lock:
+            found = next(m for m in self.messages if m["id"] == message)
+            self.messages.remove(found)
+
     def comment_as(self, email: str, book: str, text: str, parent: str | None = None, via: str = "app",
                    mentions=()) -> str:
         """Write a comment as the account of `email` (which has signed in once) would: its id."""
@@ -475,7 +512,7 @@ class FakeRepository:
     def accept(self, book: str, records=None, part=None, statuses=None, description=False, by=None, revision=None) -> dict:
         """Accept waiting items as a moderator who read the book at `revision`, as
         `POST /v1/books/{id}/accept` does; its answer."""
-        with self._lock:
+        with self._lock, self._commit():
             b, moderator, revision = self._moderating(book, by, revision)
             chosen = self._scope(b, records, part, statuses, description)
             done, skipped, new = 0, [], b.revision + 1
@@ -503,7 +540,7 @@ class FakeRepository:
     def reject_items(self, book: str, note: str, records=None, statuses=None, by=None, part=None, revision=None) -> dict:
         """Reject waiting records and waiting `done` statuses with a note, as
         `POST /v1/books/{id}/reject` does; its answer."""
-        with self._lock:
+        with self._lock, self._commit():
             b, moderator, revision = self._moderating(book, by, revision)
             note = _note(note, True)
             if records is None and part is None and statuses is None:
@@ -534,7 +571,7 @@ class FakeRepository:
 
     def approve(self, suggestion: str, note: str | None = None, by: str | None = None) -> int:
         """Approve a waiting suggestion as a moderator; the book's new revision."""
-        with self._lock:
+        with self._lock, self._commit():
             s = self._waiting(suggestion)
             b = self.books[s.book]
             moderator = self._moderator(by)
@@ -552,7 +589,7 @@ class FakeRepository:
 
     def reject(self, suggestion: str, note: str, by: str | None = None) -> None:
         """Reject a waiting suggestion with a note; the book does not change."""
-        with self._lock:
+        with self._lock, self._commit():
             s = self._waiting(suggestion)
             moderator = self._moderator(by)
             s.note = _note(note, True)
@@ -560,7 +597,7 @@ class FakeRepository:
 
     def remove_book(self, book: str, note: str, by: str | None = None) -> None:
         """Remove a book in which no moderator ever accepted or approved anything."""
-        with self._lock:
+        with self._lock, self._commit():
             b = self.books.get(book)
             if b is None:
                 raise ValueError("not_found: there is no such book")
@@ -610,11 +647,13 @@ class FakeRepository:
     @staticmethod
     def _send(h, status, payload: bytes, content_type: str, headers: dict | None = None, head: bool = False) -> None:
         h.send_response(status)
+        headers = headers or {}
         if status != 204:
-            h.send_header("Content-Type", content_type)
+            h.send_header("Content-Type", headers.get("Content-Type", content_type))
             h.send_header("Content-Length", str(len(payload)))
-        for key, value in (headers or {}).items():
-            h.send_header(key, value)
+        for key, value in headers.items():
+            if key != "Content-Type":
+                h.send_header(key, value)
         h.send_header("Connection", "close")
         h.end_headers()
         if status != 204 and not head:
@@ -661,6 +700,10 @@ class FakeRepository:
         match (method, size, first):
             case ("GET", 0, _):
                 return {"protocol": PROTOCOL, "spec": SPEC, "name": self.name}
+            case ("GET", 1, "rules"):
+                return 200, self.rules_page.encode("utf-8"), {"Content-Type": "text/html; charset=utf-8"}
+            case ("GET", 1, "messages"):
+                return {"messages": list(reversed(self.messages))[:MESSAGES_SERVED]}
             case ("GET", 1, "books"):
                 return self._search(query)
             case ("POST", 1, "books"):
@@ -684,11 +727,13 @@ class FakeRepository:
     def _book_request(self, method, path, query, headers, body, extra):
         rest = tuple(path[2:])
         known = {("GET", ()), ("GET", ("document",)), ("GET", ("changes",)), ("POST", ("changes",)),
-                 ("GET", ("records",)), ("GET", ("description", "history")), ("GET", ("log",))}
+                 ("GET", ("records",)), ("GET", ("description", "history")), ("GET", ("log",)),
+                 ("GET", ("commits",))}
         if rest[:1] == ("discussion",):
             return self._discussion_request(method, path[1], rest[1:], query, headers, body)
         shaped = (method, rest) in known or (method == "GET" and len(rest) == 3 and rest[0] in ("records", "parts")
-                                             and rest[2] == "history")
+                                             and rest[2] == "history") \
+            or (method == "GET" and len(rest) == 2 and rest[0] == "commits")
         if not shaped:
             raise Refusal("not_found", "There is nothing here.")
         if method == "POST":
@@ -707,6 +752,10 @@ class FakeRepository:
                 return self._book_records(b, query, account)
             case ("log",):
                 return self._log_page(b, query, account)
+            case ("commits",):
+                return self._commits_page(b, query)
+            case ("commits", commit):
+                return self._commit_page(b, commit, query, account)
             case ("description", "history"):
                 return {"entries": self._entries(b, ("description",))}
             case ("records", record, _):
@@ -839,30 +888,85 @@ class FakeRepository:
     def _log_page(self, b: Book, query, account) -> dict:
         """A page of the book's log: every entry of every item, newest first, each with `item`, and a
         record's `record`, `part` and `title`; the diffs of a rejected record only to those who may."""
+        limit = self._limit(query)
+        offset = self._offset((query.get("before") or [None])[0])
+        found = list(reversed(self._written_entries(b)))
+        page = found[offset:offset + limit]
+        more = offset + limit < len(found)
+        return {"entries": [self._logged(b, item, entry, account) for item, entry in page],
+                "next": self._cursor(offset + limit) if more else None}
+
+    @staticmethod
+    def _limit(query) -> int:
         limit = (query.get("limit") or ["50"])[0]
         if not limit.isascii() or not limit.isdigit() or not 1 <= int(limit) <= 100:
             raise Refusal("invalid_request", "limit must be a whole number from 1 to 100.")
+        return int(limit)
+
+    def _written_entries(self, b: Book) -> list[tuple[tuple, dict]]:
+        """Every entry of the book still kept, oldest first, each (item, entry)."""
+        return [(item, entry) for book, item, entry in self._order
+                if book == b.id and any(e is entry for e in self._history[(book, *item)])]
+
+    def _logged(self, b: Book, item: tuple, entry: dict, account) -> dict:
+        """An entry as the log gives it."""
+        shown = copy.deepcopy(entry) | {"item": item[0]}
+        if item[0] == "record":
+            row = b.rows[item[1]]
+            shown |= {"record": row.id, "part": row.part}
+            if row.review == REJECTED and not self._may_read(row, account):
+                shown.pop("diff", None)
+            else:
+                title = self._title(b, row)
+                if title is not None:
+                    shown["title"] = title
+        elif item[0] == "status":
+            shown["part"] = item[1]
+        return shown
+
+    # Commits
+
+    def _commit_of(self, holder: dict):
+        """The commit a request made, None when it kept no entry."""
+        commit = holder["commit"]
+        return commit if commit is not None and self._commit_entries(commit) else None
+
+    def _commit_entries(self, commit: dict) -> list[tuple[tuple, dict]]:
+        return [(item, entry) for item, entry in self._written_entries(self.books[commit["book"]])
+                if entry.get("commit") == commit["id"]]
+
+    def _commit_shown(self, commit: dict) -> dict:
+        """A commit as the protocol has it: who, when, its message, how many entries and what they did."""
+        found = self._commit_entries(commit)
+        counts: dict[str, dict[str, int]] = {}
+        for item, entry in found:
+            actions = counts.setdefault(item[0], {})
+            actions[entry["action"]] = actions.get(entry["action"], 0) + 1
+        shown = {key: commit[key] for key in ("id", "at", "by", "email", "message") if key in commit}
+        return shown | {"entries": len(found), "counts": counts}
+
+    def _commits_page(self, b: Book, query) -> dict:
+        """A page of the book's commits, newest first."""
+        limit = self._limit(query)
         offset = self._offset((query.get("before") or [None])[0])
-        found = [(item, entry) for book, item, entry in reversed(self._order)
-                 if book == b.id and any(e is entry for e in self._history[(book, *item)])]
-        page = found[offset:offset + int(limit)]
-        entries = []
-        for item, entry in page:
-            shown = copy.deepcopy(entry) | {"item": item[0]}
-            if item[0] == "record":
-                row = b.rows[item[1]]
-                shown |= {"record": row.id, "part": row.part}
-                if row.review == REJECTED and not self._may_read(row, account):
-                    shown.pop("diff", None)
-                else:
-                    title = self._title(b, row)
-                    if title is not None:
-                        shown["title"] = title
-            elif item[0] == "status":
-                shown["part"] = item[1]
-            entries.append(shown)
-        more = offset + int(limit) < len(found)
-        return {"entries": entries, "next": self._cursor(offset + int(limit)) if more else None}
+        found = [c for c in reversed(self._commit_list) if c["book"] == b.id and self._commit_entries(c)]
+        more = offset + limit < len(found)
+        return {"commits": [self._commit_shown(c) for c in found[offset:offset + limit]],
+                "next": self._cursor(offset + limit) if more else None}
+
+    def _commit_page(self, b: Book, commit_id: str, query, account) -> dict:
+        """One commit of the book, and a page of its entries, oldest first."""
+        commit = next((c for c in self._commit_list if c["id"] == commit_id and c["book"] == b.id
+                       and self._commit_entries(c)), None)
+        if commit is None:
+            raise Refusal("not_found", "There is no such commit.")
+        limit = self._limit(query)
+        offset = self._offset((query.get("cursor") or [None])[0])
+        found = self._commit_entries(commit)
+        more = offset + limit < len(found)
+        return {"commit": self._commit_shown(commit),
+                "entries": [self._logged(b, item, entry, account) for item, entry in found[offset:offset + limit]],
+                "next": self._cursor(offset + limit) if more else None}
 
     # The discussion
 
@@ -1117,7 +1221,14 @@ class FakeRepository:
                 raise Refusal("invalid_request", "The name must be 1 to 80 characters.")
             if data.get("consent") is not True:
                 raise Refusal("consent_required", "A first sign-in needs consent.")
+        confirms_rules = data.get("rules") is True
+        if not confirms_rules and (account is None or account["role"] not in ("moderator", "admin")):
+            raise Refusal("rules_required",
+                          "This sign-in requires confirmation of the repository rules: use an up-to-date client that shows them.")
+        if account is None:
             account = self._made(email, name.strip())
+        if confirms_rules:
+            self.rules_confirmed[email] = self._now()
         del self._codes[email]
         token = secrets.token_urlsafe(32)
         expires = datetime.now(timezone.utc) + timedelta(days=7)
@@ -1191,6 +1302,10 @@ class FakeRepository:
             b.text_day = b.updated_at[:10]
 
     def _store(self, document, account: dict) -> Book:
+        with self._commit():
+            return self._stored(document, account)
+
+    def _stored(self, document, account: dict) -> Book:
         if not isinstance(document, dict):
             raise _problems(["the file is not a JSON object"])
         book_id = self._new_id(10, self.books)
@@ -1235,6 +1350,9 @@ class FakeRepository:
         inputs = data.get("changes")
         if not isinstance(inputs, list) or len(inputs) > 500:
             raise Refusal("invalid_request", "changes must be a list of at most 500.")
+        message = data.get("message")
+        if message is not None and (not isinstance(message, str) or len(message.strip()) > MESSAGE_LIMIT):
+            raise Refusal("invalid_request", "message must be text of at most 500 characters.")
         if self._throttle is not None:
             extra["Retry-After"] = str(self._throttle)
             self._throttle = None
@@ -1246,13 +1364,14 @@ class FakeRepository:
                   for p in b.parts}
         push = {"revision": b.revision + 1, "applied": False, "items": set(), "stored": stored, "made": []}
         results = []
-        for item in inputs:
-            try:
-                results.append(self._judge(b, account, item, push))
-            except Refusal as refusal:
-                results.append(refusal.body())
-            if results[-1].get("suggestion") and isinstance(item, dict) and item.get("kind") == "status":
-                push["made"].append((len(results) - 1, results[-1]["suggestion"]))
+        with self._commit(message.strip() if isinstance(message, str) else None) as commit:
+            for item in inputs:
+                try:
+                    results.append(self._judge(b, account, item, push))
+                except Refusal as refusal:
+                    results.append(refusal.body())
+                if results[-1].get("suggestion") and isinstance(item, dict) and item.get("kind") == "status":
+                    push["made"].append((len(results) - 1, results[-1]["suggestion"]))
         if push["applied"]:
             for index, suggestion_id in push["made"]:
                 s = self.suggestions[suggestion_id]
@@ -1264,7 +1383,8 @@ class FakeRepository:
                 else:
                     s.keys["revision"] = push["revision"]
             self._moved(b, push["revision"], text=True)
-        return {"revision": b.revision, "results": results}
+        made = self._commit_of(commit)
+        return {"revision": b.revision} | ({"commit": made["id"]} if made else {}) | {"results": results}
 
     def _judge(self, b: Book, account: dict, item, push: dict) -> dict:
         if not isinstance(item, dict) or item.get("kind") not in ("edit", "add", "remove", "status", "description"):
@@ -1543,13 +1663,31 @@ class FakeRepository:
             raise Refusal("forbidden", "Only the author may withdraw a suggestion.")
         if s.status != WAITING:
             raise Refusal("not_waiting", "The suggestion was already decided.")
-        self._decide(s, "withdrawn", account["name"])
+        with self._commit():
+            self._decide(s, "withdrawn", account["name"])
         return None
 
     # Deciding
 
+    @contextmanager
+    def _commit(self, message: str | None = None):
+        """What one request writes: the entries `_log` writes inside it are one commit, made when
+        the first is written (a request that writes none makes none). Yields what holds the commit."""
+        outer, self._writing = self._writing, {"message": message or None, "commit": None}
+        try:
+            yield self._writing
+        finally:
+            self._writing = outer
+
     def _log(self, b: Book, item: tuple, by: str, action: str, **keys) -> None:
         entry = {"at": self._now(), "by": by, "email": self._email_of(by), "action": action, **keys}
+        if self._writing["commit"] is None:
+            self._writing["commit"] = {"id": self._new_id(10, {c["id"] for c in self._commit_list}), "book": b.id,
+                                       "at": entry["at"], "by": by, "email": entry["email"]}
+            if self._writing["message"]:
+                self._writing["commit"]["message"] = self._writing["message"]
+            self._commit_list.append(self._writing["commit"])
+        entry["commit"] = self._writing["commit"]["id"]
         self._history.setdefault((b.id, *item), []).append(entry)
         self._order.append((b.id, item, entry))
 

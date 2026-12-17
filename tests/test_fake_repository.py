@@ -53,6 +53,8 @@ class Client:
                 status, raw, headers = answer.status, answer.read(), answer.headers
         except urllib.error.HTTPError as error:
             status, raw, headers = error.code, error.read(), error.headers
+        if raw and "json" not in (headers.get("Content-Type") or ""):
+            return Answer(status, raw.decode("utf-8"), headers)
         return Answer(status, json.loads(raw) if raw else None, headers)
 
     def get(self, path, token=None):
@@ -75,7 +77,7 @@ class FakeCase(unittest.TestCase):
     def sign_in(self, email, name):
         self.assertEqual(self.http.call("POST", "/v1/auth/code", {"email": email}).status, 204)
         answer = self.http.call("POST", "/v1/auth/session",
-                                {"email": email, "code": self.fake.code_for(email), "name": name, "consent": True})
+                                {"email": email, "code": self.fake.code_for(email), "name": name, "consent": True, "rules": True})
         return answer.body["token"]
 
     def changes(self, since=0, token=None):
@@ -192,6 +194,7 @@ class PublishingTest(FakeCase):
 class RecordsTest(FakeCase):
     def test_an_own_waiting_record_is_changed_in_place(self):
         answer = self.push(self.olena, self.edit(child="Дунай Володимир"))
+        self.assertIsInstance(answer.pop("commit"), str)
         self.assertEqual(answer, {"revision": 2, "results": [{"applied": {"version": 2}}]})
         entry = self.entry(R1)
         self.assertEqual((entry["version"], entry["review"], entry["last"]["action"], entry["last"]["by"]),
@@ -208,8 +211,8 @@ class RecordsTest(FakeCase):
         entry = self.entry(R1)
         self.assertEqual((entry["version"], entry["last"]["action"]), (1, "created"))  # never the suggestion
         self.assertEqual(self.fake.books[self.book].revision, 1)
-        self.assertEqual(self.history(R1)[-1] | {"at": None},
-                         {"at": None, "by": "Bohdan", "email": BOHDAN, "action": "suggested", "suggestion": suggestion,
+        self.assertEqual(self.history(R1)[-1] | {"at": None, "commit": None},
+                         {"at": None, "commit": None, "by": "Bohdan", "email": BOHDAN, "action": "suggested", "suggestion": suggestion,
                           "diff": [{"path": "fields.child", "before": "Дунай __Володя__", "after": "Інше"}]})
         self.assertEqual(self.changes(token=self.bohdan)["suggestions"],
                          [{"id": suggestion, "kind": "edit", "record": R1, "status": "waiting"}])
@@ -235,8 +238,8 @@ class RecordsTest(FakeCase):
         self.assertEqual(self.order(), [R1, NEW3, NEW2, NEW, R2])
         entry = self.entry(NEW)
         self.assertEqual((entry["review"], entry["author"]["name"], entry["last"]["action"]), ("waiting", "Bohdan", "created"))
-        self.assertEqual(self.history(NEW)[0] | {"at": None},
-                         {"at": None, "by": "Bohdan", "email": BOHDAN, "action": "created", "version": 1})
+        self.assertEqual(self.history(NEW)[0] | {"at": None, "commit": None},
+                         {"at": None, "commit": None, "by": "Bohdan", "email": BOHDAN, "action": "created", "version": 1})
 
     def test_adds_at_the_start_and_after_an_add_of_the_same_push(self):
         self.results(self.bohdan, self.add(NEW, None), self.add(NEW2, NEW))
@@ -362,8 +365,8 @@ class RejectedTest(FakeCase):
                          {"version": 2, "review": "rejected", "note": "No such entry on the scan.", "removed": False})
         self.assertEqual((entry["author"]["name"], entry["last"]["action"], entry["last"]["by"]), ("Olena", "rejected", "Admin"))
         self.assertNotIn("content", entry)
-        self.assertEqual(self.history(R1)[-1] | {"at": None},
-                         {"at": None, "by": "Admin", "email": "admin@example.org", "action": "rejected", "version": 2,
+        self.assertEqual(self.history(R1)[-1] | {"at": None, "commit": None},
+                         {"at": None, "commit": None, "by": "Admin", "email": "admin@example.org", "action": "rejected", "version": 2,
                           "note": "No such entry on the scan."})
 
     def test_a_rejected_record_s_content_goes_to_its_author_and_to_moderators(self):
@@ -527,8 +530,8 @@ class AcceptTest(FakeCase):
         self.assertEqual((entry["review"], entry["last"]["action"], entry["last"]["by"], "author" in entry),
                          ("accepted", "accepted", "Maria", False))
         self.assertEqual(entry["version"], 1)
-        self.assertEqual(self.history(R1)[-1] | {"at": None},
-                         {"at": None, "by": "Maria", "email": MARIA, "action": "accepted", "version": 1})
+        self.assertEqual(self.history(R1)[-1] | {"at": None, "commit": None},
+                         {"at": None, "commit": None, "by": "Maria", "email": MARIA, "action": "accepted", "version": 1})
         answer = self.fake.accept(self.book, part="births")
         self.assertEqual((answer["accepted"], answer["skipped"]), (2, []))  # R2 and the waiting done
         self.assertEqual(self.changes()["parts"][0]["review"], "accepted")
@@ -702,13 +705,152 @@ class WrittenAndLogTest(FakeCase):
             self.assertEqual([("diff" in e) for e in entries], [seen], token)
 
 
+class CommitsTest(FakeCase):
+    def commits(self, query="", token=None):
+        answer = self.http.get(f"/v1/books/{self.book}/commits{query}", token)
+        self.assertEqual(answer.status, 200, answer.body)
+        return answer.body
+
+    def commit(self, commit, query="", token=None):
+        answer = self.http.get(f"/v1/books/{self.book}/commits/{commit}{query}", token)
+        self.assertEqual(answer.status, 200, answer.body)
+        return answer.body
+
+    def pushed(self, message=None, token=None, *inputs):
+        body = {"changes": list(inputs or [self.edit(child="Один")])} | ({} if message is None else {"message": message})
+        answer = self.http.call("POST", f"/v1/books/{self.book}/changes", body, token or self.bohdan)
+        self.assertEqual(answer.status, 200, answer.body)
+        return answer.body
+
+    def edit(self, record_id=R1, version=1, **fields):
+        content = copy.deepcopy(next(r for p in self.http.get(f"/v1/books/{self.book}/document").body["parts"]
+                                     for r in p["records"] if r["id"] == record_id))
+        content["fields"].update(fields)
+        return {"kind": "edit", "record": record_id, "version": version, "content": content}
+
+    def test_publishing_made_one_commit_of_every_created_entry(self):
+        [published] = self.commits()["commits"]
+        self.assertEqual((published["by"], published["email"], "message" in published), ("Olena", OLENA, False))
+        self.assertEqual(published["entries"], 1 + 3 + 3)  # the description, three parts, three records
+        self.assertEqual(published["counts"], {"description": {"created": 1}, "status": {"created": 3},
+                                               "record": {"created": 3}})
+        self.assertEqual(self.history(R1)[0]["commit"], published["id"])
+
+    def test_a_push_is_one_commit_with_its_message_trimmed_and_it_answers_its_id(self):
+        answer = self.pushed("  The January births,\nread again.  ")
+        [pushed, _] = self.commits()["commits"]
+        self.assertEqual(answer["commit"], pushed["id"])
+        self.assertEqual((pushed["message"], pushed["by"], pushed["entries"], pushed["counts"]),
+                         ("The January births,\nread again.", "Bohdan", 1, {"record": {"suggested": 1}}))
+        self.assertEqual(self.history(R1)[-1]["commit"], pushed["id"])
+
+    def test_a_push_without_a_message_or_with_an_empty_one_has_none(self):
+        self.pushed(None, self.bohdan, self.edit(child="Один"))
+        self.pushed("  \n ", self.bohdan, self.edit(child="Два"))
+        [second, first, _] = self.commits()["commits"]
+        self.assertEqual(("message" in first, "message" in second), (False, False))
+
+    def test_a_message_that_is_not_text_or_is_too_long_refuses_the_push(self):
+        for message in (5, ["a"], "я" * 501, " " + "я" * 501):
+            answer = self.http.call("POST", f"/v1/books/{self.book}/changes",
+                                    {"changes": [self.edit(child="Один")], "message": message}, self.bohdan)
+            self.assertEqual((answer.status, answer.code), (400, "invalid_request"), message)
+        self.pushed("я" * 500)
+        self.assertEqual(len(self.commits()["commits"]), 2)
+
+    def test_a_push_that_writes_nothing_makes_no_commit(self):
+        answer = self.pushed("Nothing.", self.bohdan)
+        self.assertEqual(len(self.commits()["commits"]), 2)
+        empty = self.http.call("POST", f"/v1/books/{self.book}/changes", {"changes": [], "message": "None."}, self.bohdan)
+        self.assertEqual((empty.status, "commit" in empty.body), (200, False))
+        refused = self.http.call("POST", f"/v1/books/{self.book}/changes",
+                                 {"changes": [{"kind": "remove", "record": "nowhere", "version": 1}], "message": "No."},
+                                 self.bohdan)
+        self.assertEqual("commit" in refused.body, False)
+        self.assertEqual(len(self.commits()["commits"]), 2)
+        self.assertEqual("commit" in answer, True)
+
+    def test_a_withdrawal_and_every_moderation_make_a_commit_each(self):
+        (suggested,) = self.pushed()["results"]
+        withdrawn = self.http.call("DELETE", f"/v1/suggestions/{suggested['suggestion']}", token=self.bohdan)
+        self.assertEqual(withdrawn.status, 204)
+        self.assertEqual(self.commits()["commits"][0]["counts"], {"record": {"withdrawn": 1}})
+        (again,) = self.pushed(None, self.bohdan, self.edit(child="Два"))["results"]
+        self.fake.approve(again["suggestion"], by=MARIA)
+        self.assertEqual(self.commits()["commits"][0]["counts"], {"record": {"approved": 1}})
+        self.fake.accept(self.book, part="births", by=MARIA)
+        accepted = self.commits()["commits"][0]
+        self.assertEqual((accepted["by"], accepted["counts"]), ("Maria", {"record": {"accepted": 1}, "status": {"accepted": 1}}))
+        self.fake.reject_items(self.book, "No.", records=[R3], by=MARIA)
+        self.assertEqual(self.commits()["commits"][0]["counts"], {"record": {"rejected": 1}})
+        self.assertEqual(len(self.commits()["commits"]), 7)
+
+    def test_an_approval_makes_one_commit_of_the_approved_and_the_outdated(self):
+        (first,) = self.pushed(None, self.bohdan, self.edit(child="Один"))["results"]
+        (second,) = self.pushed(None, self.maria, self.edit(child="Інше"))["results"]
+        self.fake.approve(first["suggestion"], by=MARIA)
+        self.assertEqual(self.commits()["commits"][0]["counts"], {"record": {"approved": 1, "outdated": 1}})
+        self.assertEqual(self.fake.suggestions[second["suggestion"]].status, "outdated")
+
+    def test_the_commits_come_newest_first_in_pages(self):
+        for n in range(4):
+            self.pushed(f"Push {n}", self.bohdan, self.edit(child=f"Один {n}", version=1))
+        everything = self.commits()
+        self.assertEqual([c.get("message") for c in everything["commits"]],
+                         ["Push 3", "Push 2", "Push 1", "Push 0", None])
+        self.assertIsNone(everything["next"])
+        first = self.commits("?limit=2")
+        second = self.commits(f"?limit=2&before={first['next']}")
+        third = self.commits(f"?limit=2&before={second['next']}")
+        self.assertEqual(first["commits"] + second["commits"] + third["commits"], everything["commits"])
+        self.assertEqual((len(third["commits"]), third["next"]), (1, None))
+        self.assertEqual(self.http.get(f"/v1/books/{self.book}/commits?limit=0").status, 400)
+        self.assertEqual(self.http.get(f"/v1/books/{self.book}/commits?before=nowhere").status, 400)
+        self.assertEqual(self.http.get("/v1/books/nowhere/commits").status, 404)
+
+    def test_one_commit_gives_its_entries_oldest_first_in_pages(self):
+        [published] = self.commits()["commits"]
+        everything = self.commit(published["id"])
+        self.assertEqual(everything["commit"], published)
+        self.assertEqual((len(everything["entries"]), everything["entries"][0]["item"], everything["next"]),
+                         (7, "description", None))
+        self.assertTrue(all(e["commit"] == published["id"] for e in everything["entries"]))
+        self.assertEqual(everything["entries"][1]["item"], "status")
+        self.assertEqual(everything["entries"][1]["part"], "births")
+        first = self.commit(published["id"], "?limit=3")
+        self.assertEqual(first["commit"], published)
+        second = self.commit(published["id"], f"?limit=3&cursor={first['next']}")
+        third = self.commit(published["id"], f"?limit=3&cursor={second['next']}")
+        self.assertEqual(first["entries"] + second["entries"] + third["entries"], everything["entries"])
+        self.assertIsNone(third["next"])
+        self.assertEqual(self.http.get(f"/v1/books/{self.book}/commits/{published['id']}?cursor=nowhere").status, 400)
+
+    def test_a_commit_of_another_book_or_none_is_not_found(self):
+        [published] = self.commits()["commits"]
+        other = self.http.call("POST", "/v1/books", document(), self.olena).body["id"]
+        for book, commit in ((self.book, "nowhere"), (other, published["id"]), ("nowhere", published["id"])):
+            answer = self.http.get(f"/v1/books/{book}/commits/{commit}")
+            self.assertEqual((answer.status, answer.code), (404, "not_found"), (book, commit))
+
+    def test_a_rejected_records_diffs_in_a_commit_are_for_its_author_and_moderators(self):
+        self.pushed(None, self.olena, self.edit(R1, child="Моє"))
+        self.fake.reject_items(self.book, "No.", records=[R1], by=MARIA)
+        pushed = self.commits()["commits"][1]
+        for token, seen in ((None, False), (self.bohdan, False), (self.olena, True), (self.maria, True)):
+            entries = [e for e in self.commit(pushed["id"], token=token)["entries"] if e["action"] == "changed"]
+            self.assertEqual([("diff" in e) for e in entries], [seen], token)
+
+    def history(self, record_id):
+        return self.http.get(f"/v1/books/{self.book}/records/{record_id}/history").body["entries"]
+
+
 class RemovedBookTest(FakeCase):
     def test_every_request_naming_it_answers_410_with_the_note(self):
         (edit,) = self.results(self.bohdan, self.edit(child="Один"))
         self.fake.remove_book(self.book, "A second upload.")
         for method, path in (("GET", ""), ("GET", "/document"), ("GET", "/changes?since=0"), ("GET", "/records"),
                              ("GET", f"/records/{R1}/history"), ("GET", "/parts/births/history"),
-                             ("GET", "/description/history"), ("POST", "/changes")):
+                             ("GET", "/description/history"), ("GET", "/commits"), ("POST", "/changes")):
             answer = self.http.call(method, f"/v1/books/{self.book}{path}",
                                     {"changes": []} if method == "POST" else None, self.olena)
             self.assertEqual((answer.status, answer.code, answer.body["error"]["note"]),
@@ -841,7 +983,7 @@ class SwitchesTest(FakeCase):
     def test_the_switches_kept(self):
         self.fake.fail_next(503)
         self.assertEqual(self.http.get("/v1").status, 503)
-        self.assertEqual(self.http.get("/v1").body["protocol"], "1.0")
+        self.assertEqual(self.http.get("/v1").body["protocol"], "1.1")
         self.fake.expire(self.olena)
         self.assertEqual(self.http.get("/v1/account", self.olena).status, 401)
         self.assertEqual(self.fake.document_bytes(self.book).decode()[-2:], "}\n")
@@ -858,13 +1000,85 @@ class SwitchesTest(FakeCase):
     def test_it_is_a_context_manager_and_its_address_is_local(self):
         with FakeRepository() as fake:
             self.assertRegex(fake.address, r"^http://127\.0\.0\.1:\d+$")
-            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.0")
+            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.1")
         with self.assertRaises(Exception):
             urllib.request.urlopen(fake.address + "/v1", timeout=1)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RulesAndMessagesTest(FakeCase):
+    def test_the_rules_are_a_page_for_people(self):
+        answer = self.http.get("/v1/rules")
+        self.assertEqual((answer.status, answer.headers["Content-Type"]), (200, "text/html; charset=utf-8"))
+        self.assertEqual(answer.body, self.fake.rules_page)
+
+    def test_the_messages_come_newest_first_and_a_message_taken_back_is_gone(self):
+        self.assertEqual(self.http.get("/v1/messages").body, {"messages": []})
+        first = self.fake.send_message("Maintenance", "On Saturday.\nReading works.", important=True)
+        second = self.fake.send_message("News", "A new release.")
+        messages = self.http.get("/v1/messages").body["messages"]
+        self.assertEqual([m["id"] for m in messages], [second, first])
+        self.assertEqual(messages[1], {"id": first, "at": messages[1]["at"], "by": "Admin", "title": "Maintenance",
+                                       "text": "On Saturday.\nReading works.", "important": True})
+        self.assertNotIn("important", messages[0])
+        self.assertRegex(messages[0]["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+        self.fake.take_back_message(first)
+        self.assertEqual([m["id"] for m in self.http.get("/v1/messages").body["messages"]], [second])
+
+    def test_only_the_twenty_newest_are_served(self):
+        ids = [self.fake.send_message(f"Message {n}", "Text") for n in range(25)]
+        self.assertEqual([m["id"] for m in self.http.get("/v1/messages").body["messages"]], ids[:4:-1])
+
+    def test_a_first_sign_in_requires_rules_even_at_the_admin_address(self):
+        for email, role in (("new@example.org", "contributor"), (self.fake.admin_email, "admin")):
+            with self.subTest(role=role):
+                self.http.call("POST", "/v1/auth/code", {"email": email})
+                body = {"email": email, "code": self.fake.code_for(email), "name": "New account", "consent": True}
+                for rules in ({}, {"rules": False}, {"rules": 1}, {"rules": "true"}):
+                    answer = self.http.call("POST", "/v1/auth/session", body | rules)
+                    self.assertEqual((answer.status, answer.code), (422, "rules_required"), rules)
+                    self.assertNotIn(email, self.fake.rules_confirmed)
+                    with self.assertRaises(KeyError):
+                        self.fake.account_id(email)
+                answer = self.http.call("POST", "/v1/auth/session", body | {"rules": True})
+                self.assertEqual(answer.status, 200)
+                self.assertEqual(answer.body["account"]["role"], role)
+                self.assertRegex(self.fake.rules_confirmed[email], r"^\d{4}-")
+
+    def test_a_returning_contributor_must_confirm_again_regardless_of_a_claimed_role(self):
+        confirmed = self.fake.rules_confirmed[OLENA]
+        self.http.call("POST", "/v1/auth/code", {"email": OLENA})
+        body = {"email": OLENA, "code": self.fake.code_for(OLENA)}
+        for fields in ({}, {"role": "admin", "rules": False}, {"role": "moderator"}):
+            answer = self.http.call("POST", "/v1/auth/session", body | fields)
+            self.assertEqual((answer.status, answer.code), (422, "rules_required"), fields)
+            self.assertEqual(self.fake.rules_confirmed[OLENA], confirmed)
+        answer = self.http.call("POST", "/v1/auth/session", body | {"rules": True})
+        self.assertEqual(answer.status, 200)
+        self.assertGreater(self.fake.rules_confirmed[OLENA], confirmed)
+
+    def test_an_existing_moderator_or_admin_can_sign_in_without_recording_unconfirmed_rules(self):
+        self.sign_in(self.fake.admin_email, "Admin")
+        for email, role in ((MARIA, "moderator"), (self.fake.admin_email, "admin")):
+            with self.subTest(role=role):
+                del self.fake.rules_confirmed[email]
+                confirmed = None
+                for rules in ({}, {"rules": False}, {"rules": True}, {}):
+                    self.http.call("POST", "/v1/auth/code", {"email": email})
+                    answer = self.http.call("POST", "/v1/auth/session",
+                                            {"email": email, "code": self.fake.code_for(email)} | rules)
+                    self.assertEqual(answer.status, 200)
+                    self.assertEqual(answer.body["account"]["role"], role)
+                    if rules.get("rules") is True:
+                        confirmed = self.fake.rules_confirmed[email]
+                        self.assertRegex(confirmed, r"^\d{4}-")
+                    elif confirmed is None:
+                        self.assertNotIn(email, self.fake.rules_confirmed)
+                    else:
+                        self.assertEqual(self.fake.rules_confirmed[email], confirmed)
 
 
 class PlacementTest(FakeCase):
@@ -1001,7 +1215,7 @@ class DeterminismTest(unittest.TestCase):
         http = Client(fake.start())
         http.call("POST", "/v1/auth/code", {"email": OLENA})
         token = http.call("POST", "/v1/auth/session", {"email": OLENA, "code": fake.code_for(OLENA), "name": "Olena",
-                                                       "consent": True}).body["token"]
+                                                       "consent": True, "rules": True}).body["token"]
         book = http.call("POST", "/v1/books", document(), token).body["id"]
         self.assertTrue(book.startswith("id"))
         adds = [{"kind": "add", "part": "births", "after": None, "content": record(f"newrecord000{n}", "Х")} for n in (1, 2)]

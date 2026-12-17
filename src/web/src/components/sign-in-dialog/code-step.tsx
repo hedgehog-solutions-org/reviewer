@@ -2,6 +2,7 @@ import { useSignInForm } from '@contexts/sign-in/sign-in-form';
 import { SignInField } from '@models/sign-in-model';
 import { useTranslator } from '@i18n/provider';
 import { ConsentBlock, NameBlock } from './first-sign-in';
+import { RulesBlock } from './rules-block';
 import PLAIN_TEXT from '../plain-text';
 import Spinner from '../spinner';
 import useFocusRequest from './use-focus-request';
@@ -37,6 +38,7 @@ const CodeStep = () => {
           {i18n.t('signInOtherAddress')}
         </button>
       </div>
+      <RulesBlock />
       {form.asksName && <NameBlock />}
       {form.asksConsent && <ConsentBlock />}
     </div>

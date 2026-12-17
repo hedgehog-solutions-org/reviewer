@@ -1,9 +1,15 @@
-import type { BookLog as BookLogPage, LogEntry } from '@typings/history';
 import BookLogModel from '@models/history/book-log-model';
-import type { BookLogSheet } from './book-log-context';
 
-class LogListing {
-  private entries: readonly LogEntry[] = [];
+export interface ListState<T> {
+  readonly items: readonly T[];
+  readonly selected: number;
+  readonly loading: boolean;
+  readonly failure: string | null;
+  readonly empty: boolean;
+}
+
+class LogListing<T> {
+  private items: readonly T[] = [];
 
   private next: string | null = null;
 
@@ -14,8 +20,6 @@ class LogListing {
   private busy = false;
 
   private failure: string | null = null;
-
-  constructor(readonly bookId: string) {}
 
   get cursor(): string | null {
     return this.next;
@@ -29,8 +33,8 @@ class LogListing {
     return !this.loaded || this.next !== null;
   }
 
-  get selectedEntry(): LogEntry | undefined {
-    return this.entries[this.selected];
+  get selectedItem(): T | undefined {
+    return this.items[this.selected];
   }
 
   ask(): string | null {
@@ -48,31 +52,30 @@ class LogListing {
     this.failure = null;
   }
 
-  add(page: BookLogPage, asked: string | null): void {
+  add(page: readonly T[], next: string | null, asked: string | null): void {
     this.busy = false;
-    this.entries = [...this.entries, ...page.entries];
-    this.next = BookLogModel.nextAfter(page.entries.length, page.next, asked);
+    this.items = [...this.items, ...page];
+    this.next = BookLogModel.nextAfter(page.length, next, asked);
     this.loaded = true;
 
-    if (this.selected === -1 && this.entries.length > 0) {
+    if (this.selected === -1 && this.items.length > 0) {
       this.selected = 0;
     }
   }
 
   select(index: number): void {
-    if (index >= 0 && index < this.entries.length) {
+    if (index >= 0 && index < this.items.length) {
       this.selected = index;
     }
   }
 
-  sheet(): BookLogSheet {
+  state(): ListState<T> {
     return {
-      bookId: this.bookId,
-      entries: this.entries,
+      items: this.items,
       selected: this.selected,
       loading: this.busy,
       failure: this.failure,
-      empty: this.loaded && this.entries.length === 0 && this.next === null,
+      empty: this.loaded && this.items.length === 0 && this.next === null,
     };
   }
 }

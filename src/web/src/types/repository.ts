@@ -39,6 +39,7 @@ export interface SignInRequest {
   readonly code: string;
   readonly name?: string | undefined;
   readonly consent?: boolean | undefined;
+  readonly rules: true;
 }
 
 export interface Archive {

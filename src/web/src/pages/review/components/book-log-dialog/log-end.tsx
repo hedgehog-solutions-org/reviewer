@@ -1,28 +1,28 @@
 import Skeleton from '@components/skeleton';
 import Spinner from '@components/spinner';
-import type { BookLogSheet } from '@contexts/book-log';
 import { useTranslator } from '@i18n/provider';
+import type { ShownList } from './shown-list';
 
 interface Props {
-  readonly sheet: BookLogSheet;
+  readonly shown: ShownList;
   onRetry(): void;
 }
 
 const FIRST_ROWS = 8;
 
-const LogEnd = ({ sheet, onRetry }: Props) => {
+const LogEnd = ({ shown, onRetry }: Props) => {
   const i18n = useTranslator();
-  const failed = sheet.failure !== null;
+  const failed = shown.failure !== null;
   // WHY: the first page has the shape of the rows to come; a later one is a wait at their end.
-  const first = sheet.loading && sheet.entries.length === 0;
-  const more = sheet.loading && !first;
+  const first = shown.loading && shown.count === 0;
+  const more = shown.loading && !first;
   let text = '';
 
   if (more) {
     text = i18n.t('logLoading');
-  } else if (sheet.failure !== null) {
-    text = sheet.failure;
-  } else if (sheet.empty) {
+  } else if (shown.failure !== null) {
+    text = shown.failure;
+  } else if (shown.empty) {
     text = i18n.t('logEmpty');
   }
 

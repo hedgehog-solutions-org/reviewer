@@ -5,6 +5,7 @@ import type { CommitSheet } from '@typings/commit-context';
 import { useTranslator } from '@i18n/provider';
 import { labelTip } from '@components/tooltip/tip';
 import ChangeList from './change-list';
+import MessageField from './message-field';
 import Pane from './pane';
 import PushButton from './push-button';
 import Top from './top';
@@ -51,6 +52,7 @@ const CommitBox = ({ sheet }: { sheet: CommitSheet }) => {
         </div>
         <Pane sheet={sheet} />
       </div>
+      <MessageField />
       <footer className="commit__foot">
         <p className="commit__withdrawn" hidden={withdrawals === 0}>
           {withdrawals > 0 ? i18n.tc(withdrawals, 'commitWithdrawn', { n: String(withdrawals) }) : ''}

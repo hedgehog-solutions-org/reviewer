@@ -13,7 +13,7 @@ export interface LogRow {
   readonly no: string | null;
   readonly title: string | null;
   readonly who: string;
-  readonly email: string | null;
+  readonly email: string;
   readonly record: string | null;
   readonly inBook: boolean;
 }
@@ -55,7 +55,7 @@ class BookLogModel {
       no,
       title,
       who: entry.by,
-      email: entry.email ?? null,
+      email: entry.email,
       record,
       inBook: place >= 0,
     };
