@@ -11,7 +11,7 @@ import { UpdateStatus } from '@domain/update';
 import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import { getElement } from '../../support/elements';
-import fakeHttp, { callsBesidesMessages, ok } from '../../support/fake-http';
+import fakeHttp, { callsBesidesStartReads, ok } from '../../support/fake-http';
 import flush from '../../support/flush';
 import renderApp from '../../support/render-app';
 import {
@@ -74,7 +74,7 @@ describe('<UpdateProvider>', () => {
     const http = fakeHttp({});
     renderApp(<Probe />, { http, state: appState() });
     await flush();
-    expect(callsBesidesMessages(http)).toEqual([]);
+    expect(callsBesidesStartReads(http)).toEqual([]);
   });
 
   it('asks for the latest release once, at the start', async () => {
@@ -83,7 +83,7 @@ describe('<UpdateProvider>', () => {
     await reads('status', UpdateStatus.Available);
     await flush();
 
-    expect(callsBesidesMessages(http))
+    expect(callsBesidesStartReads(http))
       .toEqual([{ method: 'POST', path: '/api/update/check', body: undefined }]);
   });
 

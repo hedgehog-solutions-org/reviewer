@@ -21,6 +21,7 @@ from pathlib import Path
 from reviewer.composition import (
     build_accounts,
     build_downloads,
+    build_local_search,
     build_messages,
     build_session,
     build_syncing,
@@ -57,7 +58,8 @@ def build_server(argv=None):
     syncing = build_syncing(session, accounts)
     server = make_server(session, args.port, accounts=accounts, syncing=syncing,
                          downloads=build_downloads(session, accounts, syncing.lock),
-                         messages=build_messages(accounts, settings), updating=updating)
+                         messages=build_messages(accounts, settings), updating=updating,
+                         local=build_local_search(session, syncing.lock, accounts=accounts))
     return server, not args.no_open
 
 

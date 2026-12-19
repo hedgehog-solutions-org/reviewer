@@ -74,6 +74,7 @@ class Session:
             "theme": self.settings.theme,
             "language": self.settings.language,
             "split": self.settings.split,
+            "identity": self.settings.identity,
             "version": VERSION,
             "spec": SPEC,
             "desktop": self.desktop,

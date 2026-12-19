@@ -12,6 +12,7 @@ export interface PublishQuestion {
   readonly repositories: readonly Repository[];
   readonly choice: number;
   readonly question: string;
+  readonly named: string;
   readonly books: readonly BookSummary[];
   readonly adoptable: boolean;
   readonly again: string;

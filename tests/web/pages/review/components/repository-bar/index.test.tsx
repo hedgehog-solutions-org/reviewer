@@ -12,7 +12,9 @@ import type { Change, SyncView } from '@typings/sync';
 import Transcript from '@pages/review/components/transcript';
 import RepositoryBar from '@pages/review/components/repository-bar';
 import deferred from '../../../../support/deferred';
-import { allElements, findElement, getElement } from '../../../../support/elements';
+import {
+  allElements, findElement, getElement, queryElement,
+} from '../../../../support/elements';
 import { type Route, ok } from '../../../../support/fake-http';
 import mountReview from '../../../../support/mount-review';
 import { LOCAL, linked } from '../../../../support/sync-views';
@@ -83,6 +85,15 @@ const publish = () => getElement('.repository-bar__button--publish');
 const signIn = () => getElement('.repository-bar__button--sign-in');
 const keep = () => getElement('.repository-bar__button--keep');
 const notice = () => getElement('.repository-bar__notice');
+const noticeLabel = () => getElement('.repository-bar__notice-label');
+const conflicts = () => getElement('.repository-bar__button--conflicts');
+const status = () => getElement('.dialog.status');
+const REMOVAL_NOTE = 'A second upload of the same archive file.';
+
+const CONFLICT = {
+  record: 'r1', part: null, title: 'Ivan', mine: null, theirs: null,
+};
+
 const hidden = (element: HTMLElement) => element.hidden;
 const withKey = (words: string, key: string) => `${words} (${ModKey.label(key)})`;
 
@@ -173,20 +184,33 @@ describe('<RepositoryBar>', () => {
       expect(push()).toHaveClass('repository-bar__button--conflict');
     });
 
-    it('the first notice is shown and all of them are its tip', async () => {
+    it('the first notice is shown in a few words, with how many more there are', async () => {
       await mount(linked({ problems: ['one', 'two'], needsPull: true }));
-      const problems = t('noticeProblems', { problems: `2 ${tc(2, 'problem')}` });
-      await waitFor(() => expect(notice().textContent).toBe(problems));
-      expect(tipOf(notice())).toBe([problems, t('noticeNeedsPull')].join('\n'));
+      await waitFor(() => expect(noticeLabel().textContent).toBe(`2 ${tc(2, 'problem')}`));
+      expect(notice()).toHaveClass('repository-bar__notice--problems');
+      expect(getElement('.repository-bar__notice-more').textContent).toBe('+1');
     });
 
-    it('a book its repository removed offers to keep it as a local book, the note given the room', async () => {
-      await mount(linked({ bookRemoved: { note: null } }));
+    it('a book with nothing the matter shows no notice', async () => {
+      await mount(linked());
+      await waitFor(() => expect(hidden(pull())).toBe(false));
+      expect(hidden(notice())).toBe(true);
+    });
+
+    it('a book its repository removed offers to keep it as a local book, the moderator’s note kept out of the bar', async () => {
+      await mount(linked({ bookRemoved: { note: REMOVAL_NOTE } }));
       await waitFor(() => expect(keep()).toBeVisible());
       expect(keep().textContent).toBe(t('keepLocal'));
-      expect(bar()).toHaveClass('repository-bar--wide');
-      expect(notice()).toHaveClass('repository-bar__notice--wide');
+      expect(noticeLabel().textContent).toBe(t('noticeRemovedLabel'));
+      expect(hidden(getElement('.repository-bar__notice-more'))).toBe(true);
+      expect(bar().textContent).not.toContain(REMOVAL_NOTE);
       expect(hidden(pull())).toBe(true);
+    });
+
+    it('conflicts are counted on a button of their own beside Push, and none is shown without them', async () => {
+      await mount(linked());
+      await waitFor(() => expect(hidden(pull())).toBe(false));
+      expect(hidden(conflicts())).toBe(true);
     });
 
     it('a link that only a signed-in pull can bring up to date offers Sign in', async () => {
@@ -284,6 +308,15 @@ describe('<RepositoryBar>', () => {
       await act(async () => late.resolve(ok(LOCAL)));
     });
 
+    it('the conflicts button asks for the push, where they are settled', async () => {
+      await mount(linked({ conflicts: [CONFLICT, CONFLICT] }));
+      await waitFor(() => expect(conflicts()).toBeVisible());
+      expect(conflicts().textContent).toBe(tc(2, 'barConflicts', { n: '2' }));
+      expect(tipOf(conflicts())).toBe(t('pushConflicts'));
+      fireEvent.click(conflicts());
+      await findProbeReading('push asked', '1');
+    });
+
     it('a button pressed by a key has the focus back once its action ends', async () => {
       const late = deferred<RawAnswer>();
       await mount(SENDABLE, { 'POST /api/books/a/pull': () => late.promise });
@@ -294,6 +327,100 @@ describe('<RepositoryBar>', () => {
       act(() => (document.activeElement as HTMLElement | null)?.blur());
       await act(async () => late.resolve(ok(SENDABLE)));
       await waitFor(() => expect(pull()).toHaveFocus());
+    });
+  });
+
+  describe('what a notice says when it is pressed', () => {
+    it('one notice is said whole under its own words, and Close and Escape take it away', async () => {
+      const { user } = await mount(linked({ needsPull: true }));
+      await waitFor(() => expect(notice()).toBeVisible());
+      await user.click(notice());
+      expect(getElement('.dialog__title', status()).textContent).toBe(t('noticeNeedsPullLabel'));
+      expect(getElement('.status__text').textContent).toBe(t('noticeNeedsPull'));
+      expect(queryElement('.status__label')).toBeNull();
+      await user.click(getElement('.status__close'));
+      expect(queryElement('.dialog.status')).toBeNull();
+      expect(notice()).toHaveFocus();
+      await user.click(notice());
+      await user.keyboard('{Escape}');
+      expect(queryElement('.dialog.status')).toBeNull();
+    });
+
+    it('several notices are each said under their own words, the validator’s problems one to a line', async () => {
+      const { user } = await mount(linked({ problems: ['one', 'two'], needsPull: true }));
+      await waitFor(() => expect(notice()).toBeVisible());
+      await user.click(notice());
+      expect(getElement('.dialog__title', status()).textContent).toBe(t('noticesTitle'));
+
+      expect(allElements('.status__label').map((label) => label.textContent))
+        .toEqual([`2 ${tc(2, 'problem')}`, t('noticeNeedsPullLabel')]);
+
+      expect(allElements('.status__line').map((line) => line.textContent)).toEqual(['one', 'two']);
+    });
+
+    it('the note of the moderator who removed the book is shown whole, as plain text, and the book can be kept from there', async () => {
+      const note = `${REMOVAL_NOTE}\n<b>See the other book.</b>`;
+
+      const { user, http } = await mount(linked({ bookRemoved: { note } }), {
+        'POST /api/books/a/sync/unlink': ok(LOCAL),
+      });
+
+      await waitFor(() => expect(notice()).toBeVisible());
+      await user.click(notice());
+      expect(getElement('.status__note-text').textContent).toBe(note);
+      expect(status().querySelector('b')).toBeNull();
+      await user.click(getElement('.status__keep'));
+      expect(queryElement('.dialog.status')).toBeNull();
+
+      await waitFor(() => expect(http.calls.some((call) => call.path === '/api/books/a/sync/unlink'))
+        .toBe(true));
+    });
+
+    it('a removal with no note shows none', async () => {
+      const { user } = await mount(linked({ bookRemoved: { note: null } }));
+      await waitFor(() => expect(notice()).toBeVisible());
+      await user.click(notice());
+      expect(queryElement('.status__note')).toBeNull();
+    });
+
+    it('a notice that a pull settles offers the pull, and the pull closes it', async () => {
+      const { user, http } = await mount(linked({ needsPull: true }), {
+        'POST /api/books/a/pull': ok(linked()),
+      });
+
+      await waitFor(() => expect(notice()).toBeVisible());
+      await user.click(notice());
+      await user.click(getElement('.status__pull'));
+      expect(queryElement('.dialog.status')).toBeNull();
+      await waitFor(() => expect(http.calls.some((call) => call.path === '/api/books/a/pull')).toBe(true));
+    });
+
+    it('a notice that only a sign-in settles offers it, and one that neither settles offers only Close', async () => {
+      const view = await mount(linked({ rebaseNeedsSignIn: true }));
+      await waitFor(() => expect(notice()).toBeVisible());
+      await view.user.click(notice());
+      expect(getElement('.status__sign-in')).toBeVisible();
+      expect(queryElement('.status__pull')).toBeNull();
+      view.unmount();
+      const other = await mount(linked({ problems: ['one'] }));
+      await waitFor(() => expect(notice()).toBeVisible());
+      await other.user.click(notice());
+      expect(allElements('.dialog__button', status())).toEqual([getElement('.status__close')]);
+    });
+
+    it('closes by itself when what it told of is over', async () => {
+      const held = deferred<RawAnswer>();
+
+      const { user } = await mount(linked({ needsPull: true, problems: ['one'] }), {
+        'POST /api/books/a/pull': () => held.promise,
+      });
+
+      await waitFor(() => expect(notice()).toBeVisible());
+      fireEvent.click(pull());
+      await user.click(notice());
+      expect(status()).toBeInTheDocument();
+      await act(async () => held.resolve(ok(linked())));
+      await waitFor(() => expect(queryElement('.dialog.status')).toBeNull());
     });
   });
 });

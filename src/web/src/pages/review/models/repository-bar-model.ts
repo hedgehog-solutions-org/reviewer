@@ -4,6 +4,29 @@ import Enums from '@domain/enums';
 import type { Translator } from '@i18n/translator';
 import WaitWords from '@models/sync/wait-words';
 
+export enum NoticeKind {
+  UnreadableLink = 'unreadable-link',
+  Removed = 'removed',
+  SignIn = 'sign-in',
+  Throttled = 'throttled',
+  Unavailable = 'unavailable',
+  Shadowed = 'shadowed',
+  Problems = 'problems',
+  OutOfDate = 'out-of-date',
+  PullCutShort = 'pull-cut-short',
+  NeedsPull = 'needs-pull',
+  Publishing = 'publishing',
+}
+
+// WHY: the bar has room for a few words; the whole of it is said where there is room to read it.
+export interface BarNotice {
+  readonly kind: NoticeKind;
+  readonly label: string;
+  readonly text: string;
+  readonly note: string | null;
+  readonly lines: readonly string[];
+}
+
 class RepositoryBarModel {
   private static readonly SENDABLE: readonly ChangeState[] = [
     ChangeState.Local, ChangeState.Rejected, ChangeState.Outdated,
@@ -149,6 +172,18 @@ class RepositoryBarModel {
     return this.showPush && this.view.conflicts.length > 0;
   }
 
+  get conflicts(): number {
+    return this.showPush ? this.view.conflicts.length : 0;
+  }
+
+  get offerPull(): boolean {
+    const asking: readonly NoticeKind[] = [
+      NoticeKind.OutOfDate, NoticeKind.PullCutShort, NoticeKind.NeedsPull, NoticeKind.Publishing,
+    ];
+
+    return this.showPull && this.notices.some((notice) => asking.includes(notice.kind));
+  }
+
   get pushTitle(): string {
     const { view, i18n } = this;
 
@@ -175,60 +210,82 @@ class RepositoryBarModel {
     return i18n.t('pushSee');
   }
 
-  get notices(): string[] {
+  get notices(): BarNotice[] {
     const { view, i18n } = this;
 
     if (view.unreadableLink) {
-      return [i18n.t('noticeUnreadableLink')];
+      return [this.notice(NoticeKind.UnreadableLink, 'noticeUnreadableLink')];
     }
 
     if (this.removed) {
-      const note = this.removedNote;
-
-      return [note ? i18n.t('noticeRemovedNote', { note }) : i18n.t('noticeRemoved')];
+      return [{ ...this.notice(NoticeKind.Removed, 'noticeRemoved'), note: this.removedNote }];
     }
 
     if (this.offerSignIn) {
-      return [i18n.t('noticeRebaseSignIn')];
+      return [this.notice(NoticeKind.SignIn, 'noticeRebaseSignIn')];
     }
 
-    const notices: string[] = [];
+    const notices: BarNotice[] = [];
     const { throttled } = view;
 
     if (throttled) {
-      notices.push(i18n.t('noticeTryAgain', { minutes: WaitWords.say(throttled.minutes, i18n) }));
+      const minutes = WaitWords.say(throttled.minutes, i18n);
+      notices.push(this.notice(NoticeKind.Throttled, 'noticeTryAgain', { minutes }));
     }
 
     if (this.closed) {
       const { closedMinutes } = this;
 
-      notices.push(closedMinutes === null ? i18n.t('noticeClosed')
-        : i18n.t('noticeClosedFor', { wait: WaitWords.say(closedMinutes, i18n) }));
+      notices.push(closedMinutes === null
+        ? this.notice(NoticeKind.Unavailable, 'noticeClosed')
+        : {
+          ...this.notice(NoticeKind.Unavailable, 'noticeClosed'),
+          text: i18n.t('noticeClosedFor', { wait: WaitWords.say(closedMinutes, i18n) }),
+        });
     }
 
     if (view.shadowed !== null) {
-      notices.push(i18n.t('noticeShadowed', { file: view.shadowed }));
+      notices.push(this.notice(NoticeKind.Shadowed, 'noticeShadowed', { file: view.shadowed }));
     }
 
     if (view.problems.length > 0) {
-      notices.push(i18n.t('noticeProblems', { problems: i18n.tn(view.problems.length, 'problem') }));
+      const problems = i18n.tn(view.problems.length, 'problem');
+
+      notices.push({
+        ...this.notice(NoticeKind.Problems, 'noticeProblems', { problems }),
+        lines: view.problems,
+      });
     }
 
     if (!this.local && view.rebasing) {
-      notices.push(i18n.t('noticeRebase'));
+      notices.push(this.notice(NoticeKind.OutOfDate, 'noticeRebase'));
     }
 
     if (view.pullCutShort) {
-      notices.push(i18n.t('noticePullCutShort'));
+      notices.push(this.notice(NoticeKind.PullCutShort, 'noticePullCutShort'));
     } else if (view.needsPull) {
-      notices.push(i18n.t('noticeNeedsPull'));
+      notices.push(this.notice(NoticeKind.NeedsPull, 'noticeNeedsPull'));
     }
 
     if (view.publishing) {
-      notices.push(i18n.t('noticePublishing'));
+      notices.push(this.notice(NoticeKind.Publishing, 'noticePublishing'));
     }
 
     return notices;
+  }
+
+  private notice(
+    kind: NoticeKind,
+    key: string,
+    values?: Readonly<Record<string, string>>,
+  ): BarNotice {
+    return {
+      kind,
+      label: this.i18n.t(`${key}Label`, values),
+      text: this.i18n.t(key, values),
+      note: null,
+      lines: [],
+    };
   }
 
   private static sendable(change: Change): boolean {

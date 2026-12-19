@@ -1,0 +1,94 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+// WHY: a filter as a rounded control: grey while not set, blue once set, ringed while open
+.chip {
+  @include no-select;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: $chip-height;
+  max-width: $chip-max-width;
+  border: 1px solid var(--control-line);
+  border-radius: $chip-height * .5;
+  background: var(--control);
+  color: var(--muted);
+  font: $weight-medium #{$text-sm}/1 $font-ui;
+
+  &--set {
+    border-color: var(--info-strong-line);
+    background: var(--info);
+    color: var(--info-text);
+  }
+
+  &--open {
+    border-color: var(--selected-edge);
+    box-shadow: 0 0 0 2px var(--value-focus);
+    color: var(--text);
+  }
+
+  &__button,
+  &__clear {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    border: 0;
+    border-radius: $chip-height * .5;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -1px;
+    }
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+  }
+
+  &__button {
+    gap: 6px;
+    min-width: 0;
+    padding: 0 6px 0 9px;
+  }
+
+  &--set &__button {
+    padding-right: 3px;
+  }
+
+  &__icon {
+    display: flex;
+    flex: none;
+  }
+
+  &__glyph {
+    width: 16px;
+    height: 16px;
+  }
+
+  &__text {
+    @include ellipsis;
+    min-width: 0;
+  }
+
+  &__down {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    color: var(--faint);
+  }
+
+  &__clear {
+    flex: none;
+    padding: 0 6px 0 3px;
+  }
+
+  &__cross {
+    width: 14px;
+    height: 14px;
+  }
+}

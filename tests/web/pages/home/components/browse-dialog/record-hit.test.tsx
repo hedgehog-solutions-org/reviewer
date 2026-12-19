@@ -1,9 +1,10 @@
 import {
   describe, expect, it, vi,
 } from 'vitest';
+import { Match } from '@domain/search';
 import type { RecordHit as Hit } from '@typings/repository';
 import translatorFor from '@i18n/translator-for';
-import type { HitRow } from '@models/search/record-search-model';
+import type { ResultHit } from '@typings/search-context';
 import RecordHitText from '@models/search/record-hit-text';
 import SearchFold from '@models/search/search-fold';
 import RecordHit from '@pages/home/components/browse-dialog/record-hit';
@@ -17,12 +18,12 @@ import { t } from '../../../../support/words';
 const RECORD_NO = 'r1';
 const DATE = '11.01.1946';
 const PART_TITLE = 'Народження';
-const PART_ID = 'births';
 const WRITER = 'Olena';
 const WRITER_EMAIL = 'olena@example.org';
 const VALUE_LABEL = 'Child';
 const VALUE = 'Дунай Володя';
 const WORD = 'Дунай';
+const CLOSE_WORD = 'Дунуй';
 const DOUBTFUL_VALUE = '__Дунай__ Володя';
 const UNREADABLE = '[unreadable]';
 const MARKUP = '<b>Дунай</b>';
@@ -30,8 +31,10 @@ const FAILURE = 'Nope.';
 
 interface Options {
   words?: string;
+  match?: Match;
   held?: boolean;
   busy?: boolean;
+  downloadable?: boolean;
   downloading?: boolean;
   error?: string | null;
 }
@@ -40,26 +43,28 @@ const show = (given: Hit, options: Options = {}) => {
   const words = SearchFold.words(options.words ?? WORD);
   const text = new RecordHitText(translatorFor('en'), (iso) => iso.slice(0, 10));
 
-  const row: HitRow = {
-    key: RecordHitText.key(given),
-    hit: given,
-    lines: text.lines(given, words),
-    downloading: options.downloading ?? false,
-    error: options.error ?? null,
-  };
-
   const onDownload = vi.fn();
   const onOpen = vi.fn();
+
+  const row: ResultHit = {
+    key: RecordHitText.key(given),
+    part: given.part.title || given.part.id,
+    lines: text.lines(given, words, options.match ?? Match.Exact),
+    held: options.held ?? false,
+    downloadable: options.downloadable ?? true,
+    downloading: options.downloading ?? false,
+    error: options.error ?? null,
+    open: onOpen,
+    download: onDownload,
+  };
 
   const view = renderApp(
     <ul>
       <RecordHit
-        row={row}
+        hit={row}
         words={words}
-        held={options.held ?? false}
+        match={options.match ?? Match.Exact}
         busy={options.busy ?? false}
-        onDownload={onDownload}
-        onOpen={onOpen}
       />
     </ul>,
     { state: appState() },
@@ -74,16 +79,52 @@ const within = (given: Hit, more: Partial<Hit>): Hit => ({ ...given, ...more });
 const piece = (selector: string) => queryElement(selector);
 
 describe('<RecordHit>', () => {
-  it('heads its line with the record\'s number, date and type, and names the part of the book it is in', () => {
-    const { row } = show(hit('b1', RECORD_NO));
-    expect(piece('.browse__hit-headline')?.textContent?.startsWith(`№ ${RECORD_NO} · ${DATE} · `)).toBe(true);
-    expect(piece('.browse__hit-headline')).toHaveTextContent(row.lines.headline);
-    expect(piece('.browse__hit-part')).toHaveTextContent(PART_TITLE);
+  it('heads its line with the record\'s number and date, then its type and the part of the book it is in', () => {
+    show(hit('b1', RECORD_NO));
+    expect(piece('.browse__hit-headline')?.textContent).toBe(`№ ${RECORD_NO} · ${DATE}`);
+    expect(piece('.browse__hit-type')?.textContent).toBe(t('recordTypeBirth'));
+    expect(piece('.browse__hit-part')?.textContent).toBe(`${t('recordTypeBirth')} · ${PART_TITLE}`);
   });
 
-  it('names the part by its id when the part has no title', () => {
-    show(within(hit('b1', RECORD_NO), { part: { id: PART_ID, title: '' } }));
-    expect(piece('.browse__hit-part')).toHaveTextContent(PART_ID);
+  it('says the word once when the part is named as its records\' type', () => {
+    const given = hit('b1', RECORD_NO);
+    const named = t('recordTypeBirth').toUpperCase();
+    show(within(given, { part: { ...given.part, title: named } }));
+    expect(piece('.browse__hit-part')?.textContent).toBe(t('recordTypeBirth'));
+  });
+
+  it('shows its type on a tile: a birth, a marriage, a death, and any other or none as other', () => {
+    const tileOf = (type?: string) => {
+      const { unmount } = show(within(hit('b1', RECORD_NO), {
+        record: type === undefined ? { id: RECORD_NO } : { id: RECORD_NO, type },
+      }));
+
+      const { className } = getElement('.browse__tile');
+      unmount();
+
+      return className;
+    };
+
+    expect(['birth', 'marriage', 'death', 'census', undefined].map(tileOf)).toEqual([
+      'browse__tile browse__tile--birth', 'browse__tile browse__tile--marriage',
+      'browse__tile browse__tile--death', 'browse__tile browse__tile--other',
+      'browse__tile browse__tile--other',
+    ]);
+  });
+
+  it('marks a word that only comes close as close, and says so with a sign whose tip explains it', () => {
+    show(hit('b1', RECORD_NO, `${CLOSE_WORD} Володя`), { match: Match.Typos });
+    const close = getElement('mark.browse__match');
+    expect(close).toHaveClass('browse__match--close');
+    expect(close.textContent).toBe(CLOSE_WORD);
+    expect(getElement('.browse__close-sign')).toHaveAccessibleName(t('searchCloseTip'));
+    expect(tipOf(getElement('.browse__close-sign'))).toBe(t('searchCloseTip'));
+  });
+
+  it('marks a word found as typed as found, and has no sign of closeness', () => {
+    show(hit('b1', RECORD_NO), { match: Match.Typos });
+    expect(getElement('mark.browse__match')).not.toHaveClass('browse__match--close');
+    expect(piece('.browse__close-sign')).toBeNull();
   });
 
   it('says quietly when the record is not reviewed', () => {
@@ -134,12 +175,12 @@ describe('<RecordHit>', () => {
     expect(getElement('.browse__hit-value')).toHaveTextContent(`${VALUE_LABEL}: ${MARKUP}`);
   });
 
-  it('downloads its book on Download…, which says it opens at this record', async () => {
-    const { user, onDownload, row } = show(hit('b1', RECORD_NO));
+  it('downloads its book on Download, which says it opens at this record', async () => {
+    const { user, onDownload } = show(hit('b1', RECORD_NO));
     const button = getElement('.browse__download');
     expect(tipOf(button)).toBe(t('recordDownloadTitle'));
     await user.click(button);
-    expect(onDownload).toHaveBeenCalledWith(row);
+    expect(onDownload).toHaveBeenCalledTimes(1);
   });
 
   it('says it is downloading while it is', () => {
@@ -153,10 +194,16 @@ describe('<RecordHit>', () => {
   });
 
   it('opens its book there on Open', async () => {
-    const { user, onOpen, row } = show(hit('b1', RECORD_NO), { held: true });
+    const { user, onOpen } = show(hit('b1', RECORD_NO), { held: true });
     expect(getElement('.browse__open')).not.toHaveAttribute('hidden');
     await user.click(getElement('.browse__open'));
-    expect(onOpen).toHaveBeenCalledWith(row);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('a record of this computer has nothing to download: Open alone', () => {
+    show(hit('b1', RECORD_NO), { held: true, downloadable: false });
+    expect(piece('.browse__download')).toBeNull();
+    expect(getElement('.browse__open')).toBeEnabled();
   });
 
   it('offers neither button while the search is busy', () => {

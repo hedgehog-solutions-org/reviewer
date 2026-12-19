@@ -97,7 +97,6 @@ const signIn = async () => {
   fireEvent.input(await findElement('.sign-in__input--email'), { target: { value: EMAIL } });
   fireEvent.click(getElement('.sign-in__submit'));
   fireEvent.input(await findElement('.sign-in__input--code'), { target: { value: CODE } });
-  fireEvent.click(getElement('.sign-in__rules-checkbox'));
   fireEvent.click(getElement('.sign-in__submit'));
 };
 

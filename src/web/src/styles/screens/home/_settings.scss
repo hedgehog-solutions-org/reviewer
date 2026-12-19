@@ -2,25 +2,69 @@
 @use "../../abstracts/mixins" as *;
 
 .settings {
+  // WHY: a window of its own, as tall with few settings as with many: the sections do not make it jump
   &__box {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / #{$settings-nav-width} minmax(0, 1fr);
+    width: $settings-width;
+    height: $settings-height;
+    max-height: calc(100vh - 40px);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  &__title {
+    grid-area: 1 / 1;
+    margin: 0;
+    padding: 20px 18px 12px;
+    background: var(--panel);
+    border-right: 1px solid var(--card-line);
+  }
+
+  &__sections {
+    grid-area: 2 / 1 / 4 / 2;
     display: flex;
     flex-direction: column;
-    width: $settings-width;
-    max-height: calc(100vh - 40px);
+    gap: 2px;
+    padding: 0 10px 14px;
+    background: var(--panel);
+    border-right: 1px solid var(--card-line);
+  }
+
+  &__tab {
+    @include no-select;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--text);
+    font: $weight-medium #{$text-md} $font-ui;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--control-hover);
+    }
+
+    &[aria-selected="true"] {
+      background: var(--selected);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -2px;
+    }
   }
 
   &__body {
-    position: relative;
-    flex: 0 1 auto;
+    grid-area: 1 / 2 / 3 / 3;
     min-height: 0;
-    margin: 0 -22px;
-    padding: 0 22px;
+    padding: 8px 24px 16px;
     overflow-y: auto;
-    border-bottom: 1px solid var(--card-line);
   }
 
   &__section {
-    padding: 12px 0 14px;
+    padding: 14px 0 18px;
 
     & + & {
       border-top: 1px solid var(--card-line);
@@ -30,7 +74,7 @@
   &__heading {
     @include no-select;
     cursor: default;
-    margin: 0 0 8px;
+    margin: 0 0 10px;
     color: var(--muted);
     font: $weight-semibold #{$text-xs} $font-ui;
     letter-spacing: .08em;
@@ -52,14 +96,59 @@
 
   &__select {
     flex: none;
-    min-width: 160px;
+    min-width: 180px;
     padding: 4px 6px;
     color: var(--text);
     font: #{$text-md} $font-ui;
   }
 
   &__buttons {
-    flex: none;
-    margin-top: 14px;
+    grid-area: 3 / 2;
+    padding: 12px 24px 16px;
+    border-top: 1px solid var(--card-line);
+  }
+}
+
+.identity {
+  &__fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  &__field {
+    display: block;
+    min-width: 0;
+  }
+
+  &__label {
+    display: block;
+    margin-bottom: 3px;
+    font-size: $text-sm;
+    font-weight: $weight-medium;
+  }
+
+  &__input {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-md;
+    background: var(--control);
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+
+    &[aria-invalid="true"] {
+      border-color: var(--error-line);
+    }
+  }
+
+  &__hint {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: $text-sm;
+
+    &--error {
+      color: var(--error-text);
+    }
   }
 }

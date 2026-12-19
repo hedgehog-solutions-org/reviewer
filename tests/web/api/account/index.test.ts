@@ -34,12 +34,12 @@ describe('AccountApi', () => {
     expect(answer.data).toEqual({ account });
   });
 
-  it('a first sign-in sends the name and the consent along', async () => {
+  it('a first sign-in sends the name along', async () => {
     const account = { id: 'a1', name: 'Olena', role: 'contributor' };
     const http = fakeHttp({ 'POST /api/repositories/session': ok({ account }) });
 
     const request = {
-      repository: 'r', email: 'e', code: 'c', name: 'Olena', consent: true, rules: true,
+      repository: 'r', email: 'e', code: 'c', name: 'Olena', rules: true,
     } as const;
 
     await new AccountApi(http).signIn(request);

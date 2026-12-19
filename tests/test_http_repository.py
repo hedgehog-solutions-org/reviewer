@@ -6,6 +6,7 @@ import struct
 import threading
 import time
 import unittest
+import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
@@ -199,7 +200,7 @@ class RepositoryCase(unittest.TestCase):
 
     def sign_in(self, email=EMAIL, name="Olena"):
         self.repo.request_code(email)
-        return self.repo.open_session(email, self.fake.code_for(email), name, True, rules=True)
+        return self.repo.open_session(email, self.fake.code_for(email), name, rules=True)
 
     def publish(self, token=None, book=None):
         token = token or self.sign_in()["token"]
@@ -213,7 +214,7 @@ class RepositoryCase(unittest.TestCase):
 
 class ReadingTest(RepositoryCase):
     def test_info(self):
-        self.assertEqual(self.repo.info(), {"protocol": "1.1", "spec": "1.0", "name": self.fake.name})
+        self.assertEqual(self.repo.info(), {"protocol": "1.2", "spec": "1.0", "name": self.fake.name})
 
     def test_requests_say_what_they_are(self):
         self.repo.info()
@@ -245,6 +246,7 @@ class ReadingTest(RepositoryCase):
         ids = [b["id"] for b in first["books"] + second["books"]]
         self.assertEqual(len(set(ids)), 4)
         self.assertEqual([b["id"] for b in self.repo.search({"archive": "ДАХмО"}, None)["books"]], [other_id])
+        self.assertEqual([b["id"] for b in self.repo.search({"archiveName": "ДАХмО"}, None)["books"]], [other_id])
         self.assertEqual([b["id"] for b in self.repo.search({"q": "ІНША", "archive": "", "fonds": ""}, None)["books"]], [other_id])
         self.fake.page_size = 50
         same = self.repo.search({"archive": "ДАДнО", "fonds": "Р-6508", "inventory": "14", "file": "164"}, None)
@@ -439,6 +441,98 @@ class ReadingTest(RepositoryCase):
         self.assertEqual([r["headers"].get("Authorization") for r in self.fake.requests], ["Bearer tok"] * 3 + [None])
         self.assertTrue(all("tok" not in r["path"] for r in self.fake.requests))
 
+    def test_a_book_search_sends_the_match_and_the_filters_it_is_given(self):
+        self.refused(self.repo.search, {"q": "бугай", "match": 90, "place": "Дом", "yearFrom": 1900, "yearTo": 1946,
+                                        "archiveName": "ДАДнО", "archive": "ДАДнО", "reference": "Р-6508", "type": "birth",
+                                        "book": "x", "fonds": "Р-6508"}, "abc")
+        path = urllib.parse.unquote(self.fake.requests[-1]["path"])
+        self.assertEqual(path, "/v1/books?q=бугай&match=90&place=Дом&yearFrom=1900&yearTo=1946&archiveName=ДАДнО&archive=ДАДнО"
+                               "&fonds=Р-6508&reference=Р-6508&cursor=abc")
+
+    def test_a_match_of_100_and_what_is_empty_are_left_out(self):
+        self.repo.search({"q": "бугай", "match": 100, "place": "", "yearFrom": None, "reference": ""}, None)
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/books?q=%D0%B1%D1%83%D0%B3%D0%B0%D0%B9")
+        self.repo.records({"q": "бугай", "match": 100, "type": "", "yearTo": None, "archiveName": ""}, None)
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/records?q=%D0%B1%D1%83%D0%B3%D0%B0%D0%B9")
+
+    def test_a_book_search_finds_by_the_match_and_the_filters(self):
+        close = book_copy()
+        close["title"], close["place"] = "Бугаєнко", "Кам'янське"
+        close_id = self.fake.seed(close)
+        self.fake.seed(book_copy())
+        self.assertEqual(self.repo.search({"q": "бугай"}, None)["books"], [])
+        self.assertEqual([b["id"] for b in self.repo.search({"q": "бугай", "match": 90}, None)["books"]], [close_id])
+        self.assertEqual(len(self.repo.search({"place": "камянське"}, None)["books"]), 1)
+        self.assertEqual(len(self.repo.search({"yearFrom": 1947}, None)["books"]), 0)
+        self.assertEqual(len(self.repo.search({"yearTo": 1946, "reference": "р-6508-14-164"}, None)["books"]), 2)
+
+    def test_a_record_search_sends_the_match_and_the_filters_it_is_given(self):
+        self.refused(self.repo.records, {"q": "бугай", "match": 75, "book": "b1", "type": "birth,other", "yearFrom": 1900,
+                                         "yearTo": 1946, "place": "Дом", "archiveName": "ДАДнО", "archive": "ДАДнО", "reference": "164",
+                                         "fonds": "ignored"}, "abc")
+        path = urllib.parse.unquote(self.fake.requests[-1]["path"])
+        self.assertEqual(path, "/v1/records?q=бугай&match=75&book=b1&type=birth,other&yearFrom=1900&yearTo=1946&place=Дом"
+                               "&archiveName=ДАДнО&reference=164&cursor=abc")  # `archive` is for the duplicate check of books only
+
+    def test_a_record_search_finds_by_the_match_and_the_filters(self):
+        book_id = self.fake.seed(book_copy())
+        self.assertEqual(self.repo.records({"q": "дунаю"}, None)["hits"], [])
+        self.assertEqual([h["book"]["id"] for h in self.repo.records({"q": "дунаю", "match": 90}, None)["hits"]], [book_id])
+        found = self.repo.records({"q": "дунай", "type": "birth", "yearFrom": 1946, "yearTo": 1946, "place": "домоткань",
+                                   "archiveName": "ДАДнО", "reference": "164"}, None)
+        self.assertEqual(len(found["hits"]), 1)  # an archive is found by its name, whatever the reference
+        found = self.repo.records({"q": "дунай", "archive": "Інший"}, None)
+        self.assertEqual(len(found["hits"]), 1)  # `archive` is not sent
+        self.assertEqual(len(self.repo.records({"q": "дунай", "archiveName": "Інший"}, None)["hits"]), 0)
+        found = self.repo.records({"q": "дунай", "type": "birth,death", "yearFrom": 1946, "yearTo": 1946, "place": "домоткань",
+                                   "reference": "164"}, None)
+        self.assertEqual(len(found["hits"]), 1)
+        self.assertEqual(len(self.repo.records({"q": "дунай", "type": "death"}, None)["hits"]), 0)
+        error = self.refused(self.repo.records, {"q": "дунай", "match": 60}, None)
+        self.assertEqual((error.code, error.status), ("invalid_request", 400))
+        error = self.refused(self.repo.search, {"yearFrom": 0}, None)
+        self.assertEqual((error.code, error.status), ("invalid_request", 400))
+
+    def test_places_and_archives(self):
+        self.assertEqual(self.repo.places(""), {"places": []})
+        self.assertEqual(self.repo.archives(), {"archives": []})
+        other = book_copy()
+        other["place"] = "Арциз"
+        other["archive"] = {"name": "ДАХмО"}
+        self.fake.seed(book_copy())
+        self.fake.seed(book_copy())
+        self.fake.seed(other)
+        self.assertEqual(self.repo.places(""), {"places": [{"place": "Домоткань", "books": 2}, {"place": "Арциз", "books": 1}]})
+        self.assertEqual(self.repo.places("АРЦ"), {"places": [{"place": "Арциз", "books": 1}]})
+        self.assertEqual(self.repo.archives(), {"archives": [{"name": "ДАДнО", "books": 2}, {"name": "ДАХмО", "books": 1}]})
+
+    def test_places_and_archives_are_asked_with_the_text_only(self):
+        self.repo.places("Кам'янське & повіт")
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/places?q=" + urllib.parse.quote("Кам'янське & повіт", safe=""))
+        self.assertIn("%26", self.fake.requests[-1]["path"])
+        self.repo.places("")
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/places")
+        self.repo.archives()
+        self.assertEqual((self.fake.requests[-1]["method"], self.fake.requests[-1]["path"]), ("GET", "/v1/archives"))
+
+    def test_an_answer_of_places_or_archives_that_is_not_one_is_not_a_repository(self):
+        for body in (b'{"unexpected": true}', b'{"places": {}, "archives": "x"}', b'{"places": null, "archives": null}', b"[]"):
+            with self.subTest(body=body), Canned(200, {"Content-Type": "application/json"}, body) as site:
+                repo = HttpRepository(site.address, timeout=5)
+                self.assertEqual(self.refused(lambda: repo.places("")).code, "not_a_repository")
+                self.assertEqual(self.refused(repo.archives).code, "not_a_repository")
+        self.fake.answer_html = True
+        self.assertEqual(self.refused(self.repo.places, "").code, "not_a_repository")
+        self.assertEqual(self.refused(self.repo.archives).code, "not_a_repository")
+
+    def test_places_and_archives_pass_a_repository_s_refusal_through(self):
+        self.fake.fail_next(429, {"error": {"code": "too_many_requests", "message": "Slow down."}}, {"Retry-After": "7"})
+        error = self.refused(self.repo.places, "")
+        self.assertEqual((error.code, error.status, error.extra), ("too_many_requests", 429, {"retryAfter": 7}))
+        self.fake.fail_next(429, None, {"Retry-After": "9"})
+        error = self.refused(self.repo.archives)
+        self.assertEqual((error.code, error.status, error.extra), ("too_many_requests", 429, {"retryAfter": 9}))
+
     def test_a_book_s_records_by_review_and_part_a_page_at_a_time(self):
         self.fake.page_size = 1
         token = self.sign_in()["token"]
@@ -520,21 +614,19 @@ class SigningInTest(RepositoryCase):
     def test_rules_are_sent_only_when_given(self):
         self.repo.request_code(EMAIL)
         code = self.fake.code_for(EMAIL)
-        error = self.refused(self.repo.open_session, EMAIL, code, "Olena", True)
+        error = self.refused(self.repo.open_session, EMAIL, code, "Olena")
         self.assertEqual((error.status, error.code), (422, "rules_required"))
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
-        self.repo.open_session(EMAIL, code, "Olena", True, rules=True)
+        self.repo.open_session(EMAIL, code, "Olena", rules=True)
         self.assertIs(json.loads(self.fake.requests[-1]["body"])["rules"], True)
         self.assertIn(EMAIL, self.fake.rules_confirmed)
 
-    def test_a_first_sign_in_asks_for_a_name_then_consent(self):
+    def test_a_first_sign_in_asks_for_a_name(self):
         self.repo.request_code(EMAIL)
         code = self.fake.code_for(EMAIL)
         error = self.refused(self.repo.open_session, EMAIL, code)
         self.assertEqual((error.code, error.status), ("name_required", 422))
-        error = self.refused(self.repo.open_session, EMAIL, code, "Olena")
-        self.assertEqual(error.code, "consent_required")
-        session = self.repo.open_session(EMAIL, code, "Olena", True, rules=True)
+        session = self.repo.open_session(EMAIL, code, "Olena", rules=True)
         self.assertEqual(session["account"]["name"], "Olena")
         self.assertEqual(session["account"]["role"], "contributor")
         self.assertRegex(session["expiresAt"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
@@ -846,6 +938,7 @@ class FailingTest(RepositoryCase):
         with Canned(200, {"Content-Type": "application/json", "Revision": "1"}, b'{"unexpected": true}') as site:
             repo = HttpRepository(site.address, timeout=5)
             for call in (repo.info, lambda: repo.search({}, None), lambda: repo.summary("b"), lambda: repo.changes("b", 0, None),
+                         lambda: repo.places(""), repo.archives,
                          lambda: repo.history("b", "r"), lambda: repo.open_session("e", "c"), lambda: repo.account("t"),
                          lambda: repo.publish("t", b"{}"), lambda: repo.records({"q": "x"}, None),
                          lambda: repo.book_records("b", None, None, None, None), lambda: repo.part_history("b", "p"),
@@ -946,8 +1039,8 @@ class FailingTest(RepositoryCase):
     def test_a_proxy_in_the_environment_is_not_used_for_this_computer(self):
         with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:1", "HTTP_PROXY": "http://127.0.0.1:1",
                                           "https_proxy": "http://127.0.0.1:1", "HTTPS_PROXY": "http://127.0.0.1:1"}):
-            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.1")
-            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.1")
+            self.assertEqual(HttpRepository(self.address, timeout=5).info()["protocol"], "1.2")
+            self.assertEqual(HttpRepository(self.address.replace("127.0.0.1", "localhost"), timeout=5).info()["protocol"], "1.2")
 
     def test_no_proxy_for_any_spelling_of_this_computer(self):
         for address, local in (("http://[::1]", True), ("https://[::1]", True), ("http://[::1]:8080", True),
@@ -981,13 +1074,13 @@ class FailingTest(RepositoryCase):
         self.repo.request_code(EMAIL)
         code = self.fake.code_for(EMAIL)
         self.fake.age_codes(601)
-        self.assertEqual(self.refused(self.repo.open_session, EMAIL, code, "Olena", True).code, "wrong_code")
+        self.assertEqual(self.refused(self.repo.open_session, EMAIL, code, "Olena").code, "wrong_code")
         self.fake.fail_next(503, {"error": {"code": "internal", "message": "Down."}})
         error = self.refused(self.repo.info)
         self.assertEqual((error.code, error.status, error.message), ("internal", 503, "Down."))
         self.fake.fail_next(500)
         self.assertEqual(self.refused(self.repo.info).code, "internal")
-        self.assertEqual(self.repo.info()["protocol"], "1.1")
+        self.assertEqual(self.repo.info()["protocol"], "1.2")
 
     def test_the_token_is_not_in_a_url(self):
         token = self.sign_in()["token"]

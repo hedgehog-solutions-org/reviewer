@@ -1,66 +1,73 @@
+import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import Approx from '@components/icons/approx';
+import ChevronDown from '@components/icons/chevron-down';
+import Search from '@components/icons/search';
 import PLAIN_TEXT from '@components/plain-text';
+import { PopoverRole } from '@components/popover';
 import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
-import { SearchMode } from '@models/search/browse-model';
-import RecordSearchModel from '@models/search/record-search-model';
-import { labelTip } from '@components/tooltip/tip';
 
+// WHY: a search for books takes this much; one for records refuses a longer text by itself.
 const BOOK_TEXT_MAX = 200;
 
-const MODES: readonly { mode: SearchMode; label: string }[] = [
-  { mode: SearchMode.Books, label: 'searchBooks' },
-  { mode: SearchMode.Records, label: 'searchRecords' },
-];
+interface Props {
+  matchRef: RefObject<HTMLButtonElement | null>;
+  matchOpen: boolean;
+  onMatch(): void;
+}
 
-const SearchField = () => {
+// WHY: what to look for, and at its end how close a word must be to it.
+const SearchField = ({ matchRef, matchOpen, onMatch }: Props) => {
   const i18n = useTranslator();
 
   const {
-    mode, query, busy, setMode, setQuery,
+    query, filters, busy, setQuery,
   } = useSearch();
 
   const fieldRef = useRef<HTMLInputElement>(null);
 
   useLayoutEffect(() => {
     fieldRef.current?.focus();
-  }, [mode]);
+  }, []);
 
-  const records = mode === SearchMode.Records;
-  const hint = i18n.t(records ? 'recordsSearch' : 'browseSearch');
+  const hint = i18n.t('browseSearch');
 
   return (
-    <>
-      <div className="browse__modes" role="group" {...labelTip(i18n.t('searchModeTitle'))}>
-        {MODES.map((each) => (
-          <button
-            key={each.mode}
-            className="browse__mode"
-            type="button"
-            data-mode={each.mode}
-            aria-pressed={each.mode === mode ? 'true' : 'false'}
-            disabled={busy}
-            onClick={() => setMode(each.mode)}
-          >
-            {i18n.t(each.label)}
-          </button>
-        ))}
-      </div>
+    <div className="browse__field">
+      <label className="browse__field-label" htmlFor="browse-search">
+        <Search className="browse__field-icon" />
 
-      <input
-        ref={fieldRef}
-        className="browse__search"
-        type="search"
-        maxLength={records ? RecordSearchModel.MAX_TEXT : BOOK_TEXT_MAX}
-        {...PLAIN_TEXT}
-        autoComplete="off"
-        placeholder={hint}
-        aria-label={hint}
-        value={query}
+        <input
+          ref={fieldRef}
+          id="browse-search"
+          className="browse__search"
+          type="search"
+          maxLength={BOOK_TEXT_MAX}
+          {...PLAIN_TEXT}
+          autoComplete="off"
+          placeholder={hint}
+          aria-label={hint}
+          value={query}
+          disabled={busy}
+          onInput={(event) => setQuery(event.currentTarget.value)}
+        />
+      </label>
+
+      <button
+        ref={matchRef}
+        className={matchOpen ? 'browse__match-control browse__match-control--open' : 'browse__match-control'}
+        type="button"
+        aria-haspopup={PopoverRole.Menu}
+        aria-expanded={matchOpen ? 'true' : 'false'}
         disabled={busy}
-        onInput={(event) => setQuery(event.currentTarget.value)}
-      />
-    </>
+        onClick={onMatch}
+      >
+        <Approx className="browse__match-icon" />
+        <span className="browse__match-text">{i18n.t('searchMatch', { match: filters.match })}</span>
+        <ChevronDown className="browse__match-down" />
+      </button>
+    </div>
   );
 };
 

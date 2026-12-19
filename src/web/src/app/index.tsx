@@ -4,6 +4,7 @@ import type { AppState } from '@typings/app';
 import { AppProvider, Page, useApp } from '@contexts/app';
 import { RepositoryMessagesProvider } from '@contexts/repository-messages';
 import { SignInProvider } from '@contexts/sign-in';
+import ImportantMessages from '@components/important-messages';
 import RepositoryMessagesDialog from '@components/repository-messages-dialog';
 import { UpdateProvider } from '@contexts/update';
 import Tooltip from '@components/tooltip';
@@ -12,6 +13,7 @@ import { I18nProvider } from '@i18n/provider';
 import HomePage from '@pages/home';
 import ReviewPage from '@pages/review';
 import type { DesktopBridge } from '@platform/desktop-bridge';
+import RepositoryNames from './repository-names';
 import SignInQuestion from './sign-in-question';
 import DesktopWindow from './window';
 
@@ -37,9 +39,11 @@ export const AppProviders = ({
         <UpdateProvider>
           <RepositoryMessagesProvider>
             <SignInProvider>
+              <RepositoryNames />
               {children}
               <SignInQuestion />
               <RepositoryMessagesDialog />
+              <ImportantMessages />
             </SignInProvider>
           </RepositoryMessagesProvider>
         </UpdateProvider>

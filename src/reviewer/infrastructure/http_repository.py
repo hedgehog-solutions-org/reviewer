@@ -19,6 +19,7 @@ import urllib.request
 
 from reviewer.application.refusals import BAD_ANSWER
 from reviewer.application.repository import RepositoryError
+from reviewer.domain.search_fit import DEFAULT_MATCH
 from reviewer.version import VERSION
 
 MAX_ANSWER = 25_000_000
@@ -34,6 +35,10 @@ RETRY_AFTER_MOST = 86400  # a wait taken as at most a day, and at least a second
 # What a record search may say: the repository takes 2 to 100 characters; a text that cannot be
 # written as UTF-8 (a lone surrogate) or is longer is refused here, before it is sent.
 MOST_QUERY = 100
+# What a search of books and one of records may send besides its cursor (the port's `query`).
+BOOK_PARAMETERS = ("q", "match", "place", "yearFrom", "yearTo", "archiveName", "archive", "fonds", "inventory", "file",
+                   "reference")
+RECORD_PARAMETERS = ("q", "match", "book", "type", "yearFrom", "yearTo", "place", "archiveName", "reference")
 COMMITS_PAGE = 50  # commits, or entries of a commit, asked at a time
 BAD_QUERY = "The search must be 2 to 100 characters of text."
 RETRY_AFTER_DEFAULT = 60
@@ -188,7 +193,8 @@ class HttpRepository:
         return self._shaped(data, protocol=_is_text, name=_is_text)
 
     def search(self, query: dict, cursor: str | None) -> dict:
-        wanted = {key: query.get(key) for key in ("q", "archive", "fonds", "inventory", "file")}
+        wanted = {key: query.get(key) for key in BOOK_PARAMETERS}
+        wanted["match"] = self._match(wanted["match"])
         wanted["cursor"] = cursor
         data = self._json("GET", "/v1/books" + self._query(wanted))
         return self._shaped(data, books=lambda v: isinstance(v, list), next=_is_cursor)
@@ -219,9 +225,19 @@ class HttpRepository:
         text = query.get("q")
         if isinstance(text, str) and (len(text) > MOST_QUERY or not _encodable(text)):
             raise RepositoryError("invalid_request", BAD_QUERY, 400)
-        wanted = {"q": text, "book": query.get("book"), "cursor": cursor}
+        wanted = {key: query.get(key) for key in RECORD_PARAMETERS}
+        wanted["match"] = self._match(wanted["match"])
+        wanted["cursor"] = cursor
         data = self._json("GET", "/v1/records" + self._query(wanted))
         return self._shaped(data, hits=lambda v: isinstance(v, list), next=_is_cursor)
+
+    def places(self, q: str) -> dict:
+        data = self._json("GET", "/v1/places" + self._query({"q": q}))
+        return self._shaped(data, places=lambda v: isinstance(v, list))
+
+    def archives(self) -> dict:
+        data = self._json("GET", "/v1/archives")
+        return self._shaped(data, archives=lambda v: isinstance(v, list))
 
     def history(self, book: str, record: str, token: str | None = None) -> dict:
         return self._entries(f"{self._book(book)}/records/{self._quote(record)}/history", token)
@@ -278,13 +294,11 @@ class HttpRepository:
     def messages(self) -> dict:
         return self._shaped(self._json("GET", "/v1/messages"), messages=lambda v: isinstance(v, list))
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+    def open_session(self, email: str, code: str, name: str | None = None,
                      rules: bool | None = None) -> dict:
         body = {"email": email, "code": code}
         if name is not None:
             body["name"] = name
-        if consent is not None:
-            body["consent"] = consent
         if rules is not None:
             body["rules"] = rules
         data = self._json("POST", "/v1/auth/session", body=body)
@@ -322,6 +336,11 @@ class HttpRepository:
 
     def _book(self, book: str) -> str:
         return f"/v1/books/{self._quote(book)}"
+
+    @staticmethod
+    def _match(value):
+        """`value`, a search's `match`, as it is sent: not at all when it is the default, 100."""
+        return None if value == DEFAULT_MATCH else value
 
     @staticmethod
     def _query(values: dict) -> str:

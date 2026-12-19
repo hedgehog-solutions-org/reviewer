@@ -4,64 +4,52 @@ import {
 } from '@models/sign-in-model';
 
 const typed = {
-  email: ' o@example.org ', code: ' 123456 ', name: ' Olena ', consent: false, rules: true,
+  email: ' o@example.org ', code: ' 123456 ', name: ' Olena ', rules: false,
 };
-
-const none = { name: false, consent: false };
 
 describe('SignInModel', () => {
   describe('checkSignIn', () => {
     it('an empty code asks for the code field and says nothing', () => {
-      expect(checkSignIn({ ...typed, code: '  ' }, none)).toEqual({ field: SignInField.Code, complaint: null });
+      expect(checkSignIn({ ...typed, code: '  ' }, false)).toEqual({ field: SignInField.Code, complaint: null });
     });
 
-    it('a name that is asked for and empty complains and points at the name', () => {
-      expect(checkSignIn({ ...typed, name: ' ' }, { ...none, name: true })).toEqual({
+    it('a sign-in that is not a first one needs no tick: signing in is agreeing to the rules', () => {
+      expect(checkSignIn(typed, false)).toBeNull();
+    });
+
+    it('a first sign-in with an empty name complains and points at the name', () => {
+      expect(checkSignIn({ ...typed, name: ' ' }, true)).toEqual({
         field: SignInField.Name, complaint: Complaint.NameMissing,
       });
     });
 
-    it('a consent that is asked for and not ticked complains and points at the box', () => {
-      expect(checkSignIn(typed, { ...none, consent: true })).toEqual({
-        field: SignInField.Consent, complaint: Complaint.ConsentMissing,
-      });
-    });
-
-    it('unticked rules complain and point at their box', () => {
-      expect(checkSignIn({ ...typed, rules: false }, none)).toEqual({
+    it('a first sign-in without its tick complains and points at the box, after the name', () => {
+      expect(checkSignIn(typed, true)).toEqual({
         field: SignInField.Rules, complaint: Complaint.RulesMissing,
       });
-    });
 
-    it('the rules are asked before the name and the consent of a first sign-in', () => {
-      expect(checkSignIn({ ...typed, rules: false, name: '' }, { name: true, consent: true })).toEqual({
-        field: SignInField.Rules, complaint: Complaint.RulesMissing,
-      });
+      expect(checkSignIn({ ...typed, name: '' }, true)?.field).toBe(SignInField.Name);
     });
 
     it('a name that is not asked for may stay empty', () => {
-      expect(checkSignIn({ ...typed, name: '' }, none)).toBeNull();
+      expect(checkSignIn({ ...typed, name: '' }, false)).toBeNull();
     });
 
     it('everything asked for and given passes', () => {
-      const given = { ...typed, consent: true };
-
-      expect(checkSignIn(given, { name: true, consent: true })).toBeNull();
+      expect(checkSignIn({ ...typed, rules: true }, true)).toBeNull();
     });
   });
 
   describe('signInRequest', () => {
-    it('sends the trimmed e-mail and code and rules true, without name or consent unless requested', () => {
-      expect(signInRequest('https://r.example.org', typed, none)).toEqual({
+    it('sends the trimmed e-mail and code and rules true, without a name unless it is a first sign-in', () => {
+      expect(signInRequest('https://r.example.org', typed, false)).toEqual({
         repository: 'https://r.example.org', email: 'o@example.org', code: '123456', rules: true,
       });
     });
 
-    it('adds the trimmed name when it is asked for and consent true when it is asked for', () => {
-      const given = { ...typed, consent: true };
-
-      expect(signInRequest('r', given, { ...none, name: true, consent: true })).toEqual({
-        repository: 'r', email: 'o@example.org', code: '123456', name: 'Olena', consent: true, rules: true,
+    it('a first sign-in sends the trimmed name', () => {
+      expect(signInRequest('r', typed, true)).toEqual({
+        repository: 'r', email: 'o@example.org', code: '123456', name: 'Olena', rules: true,
       });
     });
   });

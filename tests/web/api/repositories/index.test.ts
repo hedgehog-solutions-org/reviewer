@@ -29,6 +29,17 @@ describe('RepositoriesApi', () => {
     expect(answer.data).toEqual(LIST);
   });
 
+  it('asks POST /api/repositories/refresh and gives the list with the names of now', async () => {
+    const http = fakeHttp({ 'POST /api/repositories/refresh': ok(LIST) });
+    const answer = await new RepositoriesApi(http).refresh();
+
+    expect(http.calls[0]).toEqual({
+      method: 'POST', path: '/api/repositories/refresh', body: undefined,
+    });
+
+    expect(answer.data).toEqual(LIST);
+  });
+
   it('asks POST /api/repositories with the address', async () => {
     const http = fakeHttp({ 'POST /api/repositories': ok(LIST) });
     const answer = await new RepositoriesApi(http).create('https://other.example.org');

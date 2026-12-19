@@ -46,7 +46,9 @@ test.describe('<HomePage>', () => {
     await expect(page.locator('.settings .dialog__title')).toHaveText(ukrainian('settings'));
   });
 
-  test('settings and sign-in expose the rules without protocol metadata', async ({ page }) => {
+  test('a repository’s rules are met in the last line of its sign-in, not in the settings', async ({
+    page,
+  }) => {
     const repository = {
       address: 'https://ged.example.org', name: 'Archive', builtIn: true, account: null,
     };
@@ -57,11 +59,14 @@ test.describe('<HomePage>', () => {
 
     await page.goto('/');
     await page.locator('.home-foot__settings').click();
+    await page.locator('.settings__tab--collaboration').click();
     const settings = page.locator('.dialog.settings');
-    await expect(settings.getByRole('button', { name: t('repositoryRules') })).toBeVisible();
-    await settings.getByRole('button', { name: t('repositorySignIn') }).click();
+    await expect(settings.locator('.repositories__item')).toHaveCount(1);
+    await expect(settings.locator('.repositories__item button')).toHaveCount(1);
+    await settings.locator('.repositories__button--sign-in').click();
     const signIn = page.locator('.dialog.sign-in');
-    await expect(signIn.getByRole('button', { name: t('repositoryRules') })).toBeVisible();
+    await expect(signIn.locator('.sign-in__agreement .sign-in__rules-link')).toBeVisible();
+    await expect(signIn.locator('.sign-in__rules-link')).toHaveCount(1);
     await expect(signIn.getByRole('checkbox')).toHaveCount(0);
   });
 });

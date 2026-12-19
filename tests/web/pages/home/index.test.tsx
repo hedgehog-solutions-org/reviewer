@@ -12,7 +12,7 @@ import deferred from '../../support/deferred';
 import {
   allElements, findElement, getElement, queryElement,
 } from '../../support/elements';
-import fakeHttp, { ok, callsBesidesMessages } from '../../support/fake-http';
+import fakeHttp, { ok, callsBesidesStartReads } from '../../support/fake-http';
 import flush from '../../support/flush';
 import renderApp from '../../support/render-app';
 import tipOf from '../../support/tips';
@@ -71,8 +71,8 @@ describe('<HomePage>', () => {
       expect(recentOpen(0)).toBeEnabled();
       await user.click(recentOpen(0));
 
-      expect(callsBesidesMessages(http)).toContainEqual(expect.objectContaining({ path: '/api/open' }));
-      expect(callsBesidesMessages(http)[0]?.body).toEqual({ path: FOLDER_PATH });
+      expect(callsBesidesStartReads(http)).toContainEqual(expect.objectContaining({ path: '/api/open' }));
+      expect(callsBesidesStartReads(http)[0]?.body).toEqual({ path: FOLDER_PATH });
     });
 
     it('marks a folder that no longer exists, says so in its tip and cannot open it', async () => {
@@ -85,7 +85,7 @@ describe('<HomePage>', () => {
       expect(missing.closest('li')).toHaveClass('recent__item--missing');
       expect(allElements('.recent__item--missing')).toHaveLength(1);
       await user.click(missing);
-      expect(callsBesidesMessages(http)).toEqual([]);
+      expect(callsBesidesStartReads(http)).toEqual([]);
     });
 
     it('removes a folder from the list without touching the folder', async () => {
@@ -98,9 +98,9 @@ describe('<HomePage>', () => {
       expect(tipOf(forget)).toBe(t('recentForget'));
       expect(forget).toHaveAccessibleName(t('recentForget'));
       await user.click(forget);
-      await waitFor(() => expect(callsBesidesMessages(http)).toHaveLength(1));
+      await waitFor(() => expect(callsBesidesStartReads(http)).toHaveLength(1));
 
-      expect(callsBesidesMessages(http)[0]).toEqual({
+      expect(callsBesidesStartReads(http)[0]).toEqual({
         method: 'DELETE', path: '/api/recent', body: { path: FOLDER_PATH },
       });
 
@@ -126,7 +126,7 @@ describe('<HomePage>', () => {
       expect(pick).toHaveBeenCalledOnce();
 
       await waitFor(() => {
-        expect(callsBesidesMessages(http)[0]?.body).toEqual({ path: PICKED_PATH });
+        expect(callsBesidesStartReads(http)[0]?.body).toEqual({ path: PICKED_PATH });
       });
     });
 
@@ -138,7 +138,7 @@ describe('<HomePage>', () => {
       });
 
       await user.click(openButton());
-      expect(callsBesidesMessages(http)).toEqual([]);
+      expect(callsBesidesStartReads(http)).toEqual([]);
     });
 
     it('is disabled with a tip, and the drop hint is not shown, when the server says this is not the desktop window', () => {
@@ -152,7 +152,7 @@ describe('<HomePage>', () => {
       const http = fakeHttp({});
       const { user } = renderApp(<HomePage />, { state: appState({ desktop: true }), http });
       await user.click(openButton());
-      expect(callsBesidesMessages(http)).toEqual([]);
+      expect(callsBesidesStartReads(http)).toEqual([]);
     });
 
     it('reports a bug in the system dialog instead of swallowing it', async () => {
@@ -279,7 +279,7 @@ describe('<HomePage>', () => {
       const bell = getElement('.home-foot__bell');
 
       expect(bell.nextElementSibling).toBe(getElement('.home-foot__github'));
-      await waitFor(() => expect(http.calls).toHaveLength(1));
+      await waitFor(() => expect(http.calls.map((call) => call.path)).toContain('/api/messages'));
       expect(tipOf(bell)).toBe(t('repositoryMessagesTitle'));
       expect(getElement('.messages-bell__dot', bell)).not.toBeVisible();
       await user.click(bell);

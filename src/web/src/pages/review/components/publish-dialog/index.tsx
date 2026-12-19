@@ -1,5 +1,6 @@
 import { useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
+import Emphasised from '@components/emphasised';
 import Spinner from '@components/spinner';
 import { PublishStep, usePublish } from '@contexts/publish';
 import type { PublishQuestion } from '@typings/publish-context';
@@ -33,7 +34,7 @@ const PublishBox = ({ question }: { question: PublishQuestion }) => {
 
       <p className="publish__question" hidden={!question.question}>
         {question.step === PublishStep.Checking && <Spinner inline />}
-        {question.question}
+        <Emphasised text={question.question} strong={question.named} className="publish__named" />
       </p>
 
       <CandidateBooks question={question} />

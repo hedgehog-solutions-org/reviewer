@@ -1,3 +1,4 @@
+import type { RecordType } from '@domain/book';
 import type { RecordHit } from '@typings/repository';
 
 export interface HitValue {
@@ -10,6 +11,9 @@ export interface HitValue {
 export interface HitLines {
   readonly key: string;
   readonly headline: string;
+  readonly type: RecordType;
+  readonly typeWord: string;
+  readonly close: boolean;
   readonly values: readonly HitValue[];
   readonly notReviewed: boolean;
   readonly last: string;

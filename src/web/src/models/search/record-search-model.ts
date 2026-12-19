@@ -1,4 +1,6 @@
+import SearchAsk, { NO_FILTERS } from '@domain/search';
 import type { RecordHit, RecordSearch } from '@typings/repository';
+import type { SearchFilters } from '@typings/search-filters';
 import { RefusalCode } from '@domain/sync';
 import type { Translator } from '@i18n/translator';
 import type { BrowseFailure, SearchAnswer, Timer } from '@typings/browse-model';
@@ -13,6 +15,7 @@ export type RecordSearcher = (
   repository: string,
   text: string,
   cursor: string | null,
+  filters: SearchFilters,
 ) => Promise<SearchAnswer<RecordSearch>>;
 
 export interface HitRow {
@@ -43,17 +46,21 @@ class RecordSearchModel {
 
   private typed = '';
 
+  private wanted: SearchFilters = NO_FILTERS;
+
   private query = '';
+
+  private filters: SearchFilters = NO_FILTERS;
 
   private asked: string[] = [];
 
   private ticket = 0;
 
+  private readOn = 0;
+
   private hits: RecordHit[] = [];
 
   private next: string | null = null;
-
-  private answered = false;
 
   private pageLoading = false;
 
@@ -78,6 +85,25 @@ class RecordSearchModel {
     this.text = new RecordHitText(i18n, (iso) => dates.format(iso));
   }
 
+  // WHY: what a repository would refuse of a text, in its own words; such a text asks nothing.
+  static refused(query: string): string | null {
+    const words = SearchFold.words(query);
+
+    if ([...query].length > RecordSearchModel.MAX_TEXT) {
+      return 'the search text is too long';
+    }
+
+    if (words.length === 0) {
+      return 'type a word of two letters or more';
+    }
+
+    if (words.length > SearchFold.MAX_WORDS) {
+      return 'type at most 8 words';
+    }
+
+    return null;
+  }
+
   get groups(): HitRowGroup[] {
     return RecordHitText.groups(this.hits).map((group) => ({
       book: group.book,
@@ -87,7 +113,7 @@ class RecordSearchModel {
         return {
           key,
           hit,
-          lines: this.text.lines(hit, this.asked),
+          lines: this.text.lines(hit, this.asked, this.filters.match),
           downloading: key === this.downloadingKey,
           error: this.errors.get(key) ?? null,
         };
@@ -97,6 +123,10 @@ class RecordSearchModel {
 
   get words(): readonly string[] {
     return this.asked;
+  }
+
+  get match(): SearchFilters['match'] {
+    return this.filters.match;
   }
 
   get loading(): boolean {
@@ -111,16 +141,9 @@ class RecordSearchModel {
     return this.next !== null;
   }
 
-  get empty(): string | null {
-    if (this.pageLoading || this.failed || this.hits.length > 0) {
-      return null;
-    }
-
-    if (!this.query) {
-      return this.i18n.t('recordsPrompt');
-    }
-
-    return this.answered ? this.i18n.t('browseNothing') : null;
+  // WHY: a text no search for records can take (too short, no text) asks nothing and is no failure.
+  get unasked(): boolean {
+    return this.query === '' || RecordSearchModel.refused(this.query) !== null;
   }
 
   get capped(): string | null {
@@ -137,35 +160,31 @@ class RecordSearchModel {
     return this.downloadingKey !== null;
   }
 
-  errorOf(key: string): string | null {
-    return this.errors.get(key) ?? null;
-  }
-
-  open(repository: string, text = ''): void {
+  open(repository: string, text = '', filters: SearchFilters = this.wanted): void {
     this.repository = repository;
     this.typed = text;
-    this.run(text);
-  }
-
-  choose(repository: string): void {
-    this.repository = repository;
-    this.run(this.typed);
+    this.wanted = filters;
+    this.run();
   }
 
   type(text: string): void {
     this.typed = text;
-    this.timer.clear();
+    this.later();
+  }
 
-    this.timer.set(BrowseModel.DELAY, () => {
-      if (text.trim() !== this.query || this.failed) {
-        this.run(text);
-      }
-    });
+  filter(filters: SearchFilters): void {
+    this.wanted = filters;
+    this.run();
+  }
+
+  filterSoon(filters: SearchFilters): void {
+    this.wanted = filters;
+    this.later();
   }
 
   submit(text: string): void {
     this.typed = text;
-    this.run(text);
+    this.run();
   }
 
   more(): void {
@@ -177,6 +196,7 @@ class RecordSearchModel {
 
     this.moreLoading = true;
     this.failed = null;
+    this.readOn = 0;
     this.changed();
     this.read(next);
   }
@@ -189,12 +209,13 @@ class RecordSearchModel {
     }
 
     if (cursor === null) {
-      this.run(this.query);
+      this.run(this.query, this.filters);
 
       return;
     }
 
     this.moreLoading = true;
+    this.readOn = 0;
     this.failed = null;
     this.changed();
     this.read(cursor);
@@ -230,18 +251,31 @@ class RecordSearchModel {
     this.changed();
   }
 
-  private run(text: string): void {
+  private later(): void {
+    this.timer.clear();
+
+    this.timer.set(BrowseModel.DELAY, () => {
+      const same = SearchAsk.same(this.wanted, this.filters);
+
+      if (this.typed.trim() !== this.query || !same || this.failed) {
+        this.run();
+      }
+    });
+  }
+
+  private run(text = this.typed, filters = this.wanted): void {
     this.timer.clear();
     this.ticket += 1;
     this.query = text.trim();
+    this.filters = filters;
+    this.readOn = 0;
     this.asked = SearchFold.words(this.query);
     this.hits = [];
     this.next = null;
-    this.answered = false;
     this.errors.clear();
     this.failed = null;
     this.moreLoading = false;
-    const refused = this.query ? this.refusedHere() : null;
+    const refused = this.query ? RecordSearchModel.refused(this.query) : null;
     this.pageLoading = this.query !== '' && refused === null;
 
     if (refused) {
@@ -255,22 +289,6 @@ class RecordSearchModel {
     }
   }
 
-  private refusedHere(): string | null {
-    if ([...this.query].length > RecordSearchModel.MAX_TEXT) {
-      return 'the search text is too long';
-    }
-
-    if (this.asked.length === 0) {
-      return 'type a word of two letters or more';
-    }
-
-    if (this.asked.length > SearchFold.MAX_WORDS) {
-      return 'type at most 8 words';
-    }
-
-    return null;
-  }
-
   private read(cursor: string | null): void {
     const { repository, ticket } = this;
 
@@ -278,7 +296,7 @@ class RecordSearchModel {
       return;
     }
 
-    this.search(repository, this.query, cursor).then((answer) => {
+    this.search(repository, this.query, cursor, this.filters).then((answer) => {
       if (ticket === this.ticket) {
         this.take(answer, cursor);
       }
@@ -313,7 +331,15 @@ class RecordSearchModel {
 
     this.hits = [...this.hits, ...fresh];
     this.next = typeof next === 'string' ? next : null;
-    this.answered = true;
+
+    if (fresh.length === 0 && this.next !== null && this.readOn < BrowseModel.READ_ON) {
+      this.readOn += 1;
+      this.read(this.next);
+
+      return;
+    }
+
+    this.readOn = 0;
     this.pageLoading = false;
     this.moreLoading = false;
     this.changed();

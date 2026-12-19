@@ -54,32 +54,35 @@ describe('BookSummaryText', () => {
     expect(BookSummaryText.years(book({ yearFrom: undefined, yearTo: undefined }))).toBe('');
   });
 
-  it('the archive reference is its name, then the fonds, inventory and file it has', () => {
-    expect(en.reference(book())).toBe([
-      ARCHIVE,
-      t('archiveFonds', { value: '12' }),
-      t('archiveInventory', { value: '3' }),
-      t('archiveFile', { value: '45' }),
-    ].join(', '));
-
-    expect(uk.reference(book())).toBe([
-      ARCHIVE,
-      tu('archiveFonds', { value: '12' }),
-      tu('archiveInventory', { value: '3' }),
-      tu('archiveFile', { value: '45' }),
-    ].join(', '));
+  it('the archive reference is the fonds, inventory and file it has, with "-" between, beside the archive', () => {
+    expect(BookSummaryText.archiveReference(book())).toEqual({ name: ARCHIVE, reference: '12-3-45' });
   });
 
-  it('the archive reference leaves out what the book does not have', () => {
-    expect(en.reference(book({ archive: { name: ARCHIVE, inventory: '3' } })))
-      .toBe(`${ARCHIVE}, ${t('archiveInventory', { value: '3' })}`);
+  it('the archive reference leaves out a key that is not there or only white space', () => {
+    expect(BookSummaryText.archiveReference(book({ archive: { name: ARCHIVE, inventory: '3', file: ' ' } })))
+      .toEqual({ name: ARCHIVE, reference: '3' });
 
-    expect(en.reference(book({ archive: { name: ARCHIVE } }))).toBe(ARCHIVE);
+    expect(BookSummaryText.archiveReference(book({ archive: { name: ARCHIVE } })))
+      .toEqual({ name: ARCHIVE, reference: '' });
   });
 
-  it('a book with no archive name has no reference, whatever else it has', () => {
-    expect(en.reference(book({ archive: undefined }))).toBe('');
-    expect(en.reference(book({ archive: { name: '', fonds: '12' } }))).toBe('');
+  it('a reference that is not three numbers is shown as it is written', () => {
+    const lublin = { name: 'AP Lublin', fonds: '88/689/0/-/19' };
+    expect(BookSummaryText.archiveReference(book({ archive: lublin }))?.reference).toBe('88/689/0/-/19');
+  });
+
+  it('a book with no archive name has no archive reference, whatever else it has', () => {
+    expect(BookSummaryText.archiveReference(book({ archive: undefined }))).toBeNull();
+    expect(BookSummaryText.archiveReference(book({ archive: { name: ' ', fonds: '12' } }))).toBeNull();
+  });
+
+  it('the facts of a book are its place, its years and its archive file', () => {
+    expect(BookSummaryText.facts(book())).toEqual({
+      place: PLACE, years: '1946–1948', archive: { name: ARCHIVE, reference: '12-3-45' },
+    });
+
+    expect(BookSummaryText.facts(book({ place: undefined, archive: undefined })))
+      .toEqual({ place: '', years: '1946–1948', archive: null });
   });
 
   it('a book is accepted when every record and the description are', () => {
@@ -142,29 +145,46 @@ describe('BookSummaryText', () => {
     expect(tones(book({ accepted: 340, descriptionReview: 'accepted' }))[2]).toBe(SummaryTone.Accepted);
   });
 
-  it('a result is two lines: where, when and which archive file, then, smaller, how far along', () => {
+  it('a result is its title and, smaller, how far along it is (where, when and which file are its facts)', () => {
     const { title, lines } = en.result(book());
     expect(title).toBe(TITLE);
-    expect(lines.map((line) => line.size)).toEqual([SummarySize.Normal, SummarySize.Small]);
-    expect(texts(lines[0])).toEqual([PLACE, '1946–1948', en.reference(book())]);
+    expect(lines.map((line) => line.size)).toEqual([SummarySize.Small]);
 
-    expect(texts(lines[1])).toEqual([
+    expect(texts(lines[0])).toEqual([
       records(340), progress(212, 340), t('bookUploader', { name: UPLOADER }), 'Nov 27, 2026',
     ]);
   });
 
   it('a result shows the day of the last change in the page\'s language', () => {
     const expected = new Intl.DateTimeFormat('uk', { dateStyle: 'medium' }).format(Date.parse('2026-11-27T12:00:00.000Z'));
-    expect(texts(uk.result(book()).lines[1]).at(-1)).toBe(expected);
+    expect(texts(uk.result(book()).lines[0]).at(-1)).toBe(expected);
   });
 
   it('a result shows a time that cannot be read as it came', () => {
-    expect(texts(en.result(book({ updatedAt: 'yesterday-ish' })).lines[1]).at(-1)).toBe('yesterday-ish');
+    expect(texts(en.result(book({ updatedAt: 'yesterday-ish' })).lines[0]).at(-1)).toBe('yesterday-ish');
+  });
+
+  it('a book of this computer says how many records it has and where it lies', () => {
+    const { title, lines } = en.local({
+      folder: '/books', name: 'births/1946', title: TITLE, place: PLACE, description: '', records: 3, yearFrom: 1946,
+    });
+
+    expect(title).toBe(TITLE);
+    expect(lines.map((line) => line.size)).toEqual([SummarySize.Small]);
+    expect(texts(lines[0])).toEqual([records(3), '/books/births/1946']);
+  });
+
+  it('a recent folder that is itself the book is named once', () => {
+    const own = {
+      title: TITLE, place: '', description: '', records: 1,
+    };
+
+    expect(texts(en.local({ ...own, folder: '/books/1946', name: '1946' }).lines[0]).at(-1)).toBe('/books/1946');
+    expect(texts(en.local({ ...own, folder: 'C:\\books\\1946', name: '1946' }).lines[0]).at(-1)).toBe('C:\\books\\1946');
   });
 
   it('a result leaves out what the book does not say', () => {
     const { lines } = en.result(book({ place: undefined, archive: undefined, uploader: '' }));
-    expect(texts(lines[0])).toEqual(['1946–1948']);
-    expect(texts(lines[1])).toEqual([records(340), progress(212, 340), 'Nov 27, 2026']);
+    expect(texts(lines[0])).toEqual([records(340), progress(212, 340), 'Nov 27, 2026']);
   });
 });

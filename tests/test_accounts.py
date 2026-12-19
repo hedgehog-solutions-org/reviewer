@@ -55,12 +55,7 @@ class AccountsCase(unittest.TestCase):
             accounts.sign_in(address, EMAIL, code)
         self.assertEqual(asked.exception.code, "name_required")
         accounts.request_code(address, EMAIL)
-        code = fake.code_for(EMAIL)
-        with self.assertRaises(RepositoryError) as asked:
-            accounts.sign_in(address, EMAIL, code, "Олена")
-        self.assertEqual(asked.exception.code, "consent_required")
-        accounts.request_code(address, EMAIL)
-        return accounts.sign_in(address, EMAIL, fake.code_for(EMAIL), "Олена", True, rules=True)
+        return accounts.sign_in(address, EMAIL, fake.code_for(EMAIL), "Олена", rules=True)
 
 
 class ListTest(AccountsCase):
@@ -171,7 +166,7 @@ class SignInTest(AccountsCase):
 
     def test_the_rules_confirmed_are_sent_with_the_sign_in(self):
         self.accounts.request_code(self.address, EMAIL)
-        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", True, True)
+        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", rules=True)
         self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
         self.accounts.sign_out(self.address)
         self.accounts.request_code(self.address, EMAIL)
@@ -181,7 +176,7 @@ class SignInTest(AccountsCase):
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
         self.assertIsNone(self.accounts.token(self.address))
 
-    def test_a_first_sign_in_needs_a_name_then_consent(self):
+    def test_a_first_sign_in_needs_a_name(self):
         account = self.sign_in()
         self.assertEqual(account["name"], "Олена")
         self.assertEqual(set(account), {"id", "name", "role"})
@@ -192,7 +187,7 @@ class SignInTest(AccountsCase):
         self.fake.refuse_connections = True
         self.assertEqual(self.accounts.list()[0]["account"]["name"], "Олена")
 
-    def test_a_later_sign_in_needs_no_name_or_consent(self):
+    def test_a_later_sign_in_needs_no_name(self):
         self.sign_in()
         self.accounts.sign_out(self.address)
         self.accounts.request_code(self.address, EMAIL)
@@ -361,6 +356,82 @@ class NameTest(AccountsCase):
                 self.accounts.add(third.address)
 
 
+class RefreshNamesTest(AccountsCase):
+    def setUp(self):
+        super().setUp()
+        self.other = FakeRepository()
+        self.other.name = "Archive"
+        self.addCleanup(self.other.stop)
+        self.accounts.add(self.other.start())
+
+    def names(self, listed=None):
+        return [entry["name"] for entry in (listed if listed is not None else self.accounts.list())]
+
+    def test_every_repository_is_named_as_it_names_itself_now(self):
+        self.assertEqual(self.names(), [BUILT_IN_NAME, "Archive"])
+        self.fake.name, self.other.name = "The  Repository ", "Archive of Dnipro"
+        self.assertEqual(self.names(self.accounts.refresh_names()), ["The Repository", "Archive of Dnipro"])
+
+    def test_the_names_outlive_the_app_and_need_no_connection(self):
+        self.fake.name = "The Repository"
+        self.accounts.refresh_names()
+        self.fake.requests.clear()
+        again = build_accounts(make_settings(self.settings_path), self.settings_path, self.clock,
+                               built_in_address=self.address)
+        self.assertEqual(self.names(again.list()), ["The Repository", "Archive"])
+        self.assertEqual(self.fake.requests, [])
+
+    def test_one_that_cannot_be_asked_keeps_its_name(self):
+        self.other.name = "Renamed"
+        self.other.refuse_connections = True
+        self.fake.name = "The Repository"
+        self.assertEqual(self.names(self.accounts.refresh_names()), ["The Repository", "Archive"])
+
+    def test_a_name_that_cannot_be_used_is_not_taken(self):
+        for bad in ("  ", "x" * 101, "a\u202eb", "FAKE repository"):
+            self.other.name = bad
+            self.assertEqual(self.names(self.accounts.refresh_names()), ["Fake Repository", "Archive"], bad)
+        self.fake.name = "archive"
+        self.assertEqual(self.names(self.accounts.refresh_names()), ["Fake Repository", "Archive"])
+
+    def test_what_does_not_answer_as_a_repository_keeps_its_name(self):
+        self.other.name = "Renamed"
+        self.other.answer_html = True
+        self.assertEqual(self.names(self.accounts.refresh_names()), ["Fake Repository", "Archive"])
+
+    def test_a_repository_removed_meanwhile_is_not_put_back(self):
+        accounts, other = self.accounts, self.other
+
+        class Removing:
+            def __init__(self, address):
+                self._inner = HttpRepository(address)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+            def info(self):
+                answer = self._inner.info()
+                if self._inner.address == other.address:
+                    accounts.remove(other.address)
+                return answer
+
+        self.other.name = "Renamed"
+        slow = build_accounts(self.settings, self.settings_path, self.clock, factory=Removing,
+                              built_in_address=self.address)
+        self.assertEqual(self.names(slow.refresh_names()), ["Fake Repository"])
+        self.assertEqual(make_settings(self.settings_path).repositories, [])
+
+    def test_a_new_repository_may_not_take_the_built_in_ones_new_name(self):
+        self.fake.name = "The Repository"
+        self.accounts.refresh_names()
+        with FakeRepository() as third:
+            third.name = "the repository"
+            with self.assertRaises(Invalid):
+                self.accounts.add(third.address)
+            third.name = BUILT_IN_NAME
+            self.assertEqual(self.names(self.accounts.add(third.address))[-1], BUILT_IN_NAME)
+
+
 class UnreadableListTest(AccountsCase):
     def test_what_does_not_normalise_duplicates_or_is_the_built_in_one_is_dropped(self):
         self.settings.add_repository("HTTP://127.0.0.1:1/", "Loud")
@@ -386,7 +457,7 @@ class Odd:
         self.answer = answer
         self.closed = []
 
-    def open_session(self, email, code, name=None, consent=None, rules=None):
+    def open_session(self, email, code, name=None, rules=None):
         return self.answer
 
     def close_session(self, token):
@@ -556,8 +627,8 @@ class RemovedMeanwhileTest(AccountsCase):
             class Racing:
                 closed = []
 
-                def open_session(self, email, code, name=None, consent=None, rules=None):
-                    answer = real.open_session(email, code, name, consent, rules)
+                def open_session(self, email, code, name=None, rules=None):
+                    answer = real.open_session(email, code, name, rules)
                     accounts.remove(other.address)  # the person removes it while the code is being checked
                     return answer
 
@@ -570,7 +641,7 @@ class RemovedMeanwhileTest(AccountsCase):
             other.request_code = None
             real.request_code(EMAIL)
             with self.assertRaises(Invalid) as refused:
-                accounts.sign_in(other.address, EMAIL, other.code_for(EMAIL), "Олена", True, rules=True)
+                accounts.sign_in(other.address, EMAIL, other.code_for(EMAIL), "Олена", rules=True)
             self.assertEqual(str(refused.exception), "no such repository")
             self.assertEqual(len(racing.closed), 1)
             self.assertNotIn(other.address, self.tokens_path.read_text() if self.tokens_path.exists() else "")
@@ -646,5 +717,5 @@ class TimestampTest(unittest.TestCase):
                                       factory=lambda address: HttpRepository(address, timeout=5),
                                       built_in_address=fake.address)
             accounts.request_code(fake.address, EMAIL)
-            accounts.sign_in(fake.address, EMAIL, fake.code_for(EMAIL), "Олена", True, rules=True)
+            accounts.sign_in(fake.address, EMAIL, fake.code_for(EMAIL), "Олена", rules=True)
             self.assertIsNotNone(accounts.token(fake.address))

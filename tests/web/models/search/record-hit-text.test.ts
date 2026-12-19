@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { RecordType } from '@domain/book';
+import { Match } from '@domain/search';
 import type { RecordHit } from '@typings/repository';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
@@ -7,9 +9,6 @@ import RecordHitText from '@models/search/record-hit-text';
 import SearchFold from '@models/search/search-fold';
 import { t } from '../../support/words';
 import { tu } from '../../support/ukrainian-words';
-
-const ENGLISH = Translator.dictionaries[Language.English];
-const UKRAINIAN = Translator.dictionaries[Language.Ukrainian];
 
 const dates = (iso: string): string => `<${iso.slice(0, 10)}>`;
 
@@ -37,8 +36,34 @@ const hit = (book: string, record: string, more: Partial<RecordHit> = {}): Recor
 const english = new RecordHitText(new Translator(), dates);
 
 describe('RecordHitText', () => {
-  it('a hit\'s row has its number, date and type for a headline', () => {
-    expect(english.lines(hit('b1', 'r1'), []).headline).toBe(`№ 12 · 11.01.1946 · ${ENGLISH.types.birth}`);
+  it('a hit\'s row has its number and date for a headline, and its type apart, with its word', () => {
+    const lines = english.lines(hit('b1', 'r1'), []);
+    expect(lines.headline).toBe('№ 12 · 11.01.1946');
+    expect([lines.type, lines.typeWord]).toEqual([RecordType.Birth, t('recordTypeBirth')]);
+  });
+
+  it('a record of no type, or of one that is none of the three, is of the other type', () => {
+    const typeOf = (type?: string) => english.lines(hit('b1', 'r1', {
+      record: type === undefined ? { id: 'r1' } : { id: 'r1', type },
+    }), []);
+
+    expect([typeOf(), typeOf('census'), typeOf('other')].map((lines) => [lines.type, lines.typeWord]))
+      .toEqual(Array.from({ length: 3 }, () => [RecordType.Other, t('recordTypeOther')]));
+
+    expect(typeOf('death').type).toBe(RecordType.Death);
+  });
+
+  it('at a looser match a value whose word only fits is matched, and the hit is close', () => {
+    const lines = english.lines(hit('b1', 'r1'), SearchFold.words('ганни'), Match.Typos);
+    expect(lines.values.filter((value) => value.matched).map((value) => value.value)).toEqual(['Ганна']);
+    expect(lines.close).toBe(true);
+    expect(english.lines(hit('b1', 'r1'), SearchFold.words('ганни')).values[0]?.matched).toBe(false);
+  });
+
+  it('a hit with every word asked found as typed is not close, though another word only fits', () => {
+    const lines = english.lines(hit('b1', 'r1'), SearchFold.words('бугай ган'), Match.LongShot);
+    expect(lines.close).toBe(false);
+    expect(english.lines(hit('b1', 'r1'), SearchFold.words('бугаи')).close).toBe(false);
   });
 
   it('a hit\'s row shows the values the search matched first, doubt marks kept as written', () => {
@@ -80,7 +105,7 @@ describe('RecordHitText', () => {
 
   it('a record\'s type is named in the page\'s language', () => {
     const uk = new RecordHitText(new Translator(Language.Ukrainian), dates);
-    expect(uk.lines(hit('b1', 'r1'), []).headline).toBe(`№ 12 · 11.01.1946 · ${UKRAINIAN.types.birth}`);
+    expect(uk.lines(hit('b1', 'r1'), []).typeWord).toBe(tu('recordTypeBirth'));
   });
 
   it('a record with no date says its year instead', () => {
@@ -99,18 +124,6 @@ describe('RecordHitText', () => {
   it('a record whose review state is unknown or rejected is not called not reviewed', () => {
     expect(english.lines(hit('b1', 'r1', { review: 'archived' }), []).notReviewed).toBe(false);
     expect(english.lines(hit('b1', 'r1', { review: 'rejected' }), []).notReviewed).toBe(false);
-  });
-
-  it('a record of the type other has no type in its headline; the others name theirs', () => {
-    const other = english.lines(hit('b1', 'r1', {
-      record: {
-        id: 'r1', no: '12', date: '11.01.1946', type: 'other',
-      },
-    }), []);
-
-    expect(other.headline).toBe('№ 12 · 11.01.1946');
-    const death = english.lines(hit('b1', 'r1', { record: { id: 'r1', no: '3', type: 'death' } }), []);
-    expect(death.headline).toBe(`№ 3 · ${ENGLISH.types.death}`);
   });
 
   it('hits are grouped by book in the answer\'s order, a book seen again starting a new group', () => {
@@ -135,6 +148,28 @@ describe('RecordHitText', () => {
     expect(RecordHitText.heading({
       id: 'b3', title: '', place: '', yearFrom: 1946, yearTo: 1946,
     })).toEqual({ title: 'b3', detail: '1946' });
+  });
+
+  it('a book of this computer is headed by its name where it has no title, with the years it gives', () => {
+    expect(RecordHitText.headingOf({ title: '', place: 'Домоткань', yearFrom: 1946 }, 'births/1946'))
+      .toEqual({ title: 'births/1946', detail: 'Домоткань · 1946' });
+
+    expect(RecordHitText.headingOf({ title: 'Книга', place: '' }, 'x')).toEqual({ title: 'Книга', detail: '' });
+  });
+
+  it('a hit of this computer has its lines under the key it is given, with no review and no last line', () => {
+    const { book, ...found } = hit('b1', 'r1', { review: 'waiting' });
+
+    const local = {
+      ...found, folder: '/books', name: 'own', book: { title: book.title, place: book.place },
+    };
+
+    const lines = english.localLines(local, 'the key', SearchFold.words('Бугай'));
+    expect(lines.key).toBe('the key');
+    expect(lines.notReviewed).toBe(false);
+    expect(lines.last).toBe('');
+    expect(lines.headline).toBe(english.lines(hit('b1', 'r1'), []).headline);
+    expect(lines.values.filter((value) => value.matched).map((value) => value.key)).toEqual(['child', 'father']);
   });
 
   describe('a hit stays one compact row', () => {

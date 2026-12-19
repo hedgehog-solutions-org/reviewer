@@ -7,6 +7,7 @@ from pathlib import Path
 from reviewer.application.accounts import Accounts
 from reviewer.application.downloads import Downloads
 from reviewer.application.library import Library
+from reviewer.application.local_search import LocalSearch
 from reviewer.application.publishing import finish_locally
 from reviewer.application.repository_messages import RepositoryMessages
 from reviewer.application.session import Session
@@ -75,6 +76,12 @@ def build_downloads(session: Session, accounts: Accounts, lock: threading.Lock) 
     """Searching repositories and downloading their books into folders, which `session` then
     opens. `lock` is the server's (the Syncing's), the one folder switches are made under."""
     return Downloads(accounts, session, FolderLookup(), NewBookFolders(), SyncFiles(), lock)
+
+
+def build_local_search(session: Session, lock: threading.Lock, clock=None, accounts: Accounts | None = None) -> LocalSearch:
+    """Searching the books beneath the recent folders of `session` that belong to no repository,
+    and opening one. `lock` is the server's, the one folder switches are made under."""
+    return LocalSearch(session, FolderLookup(), lambda root: open_library(root, clock, accounts), lock)
 
 
 def build_messages(accounts: Accounts, settings: Settings) -> RepositoryMessages:

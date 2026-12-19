@@ -8,6 +8,7 @@ export const appState = (more: Partial<AppState> = {}): AppState => ({
   theme: Theme.System,
   language: 'en',
   split: 50,
+  identity: { name: '', email: '' },
   version: '1.2.3',
   spec: '1.0',
   desktop: true,

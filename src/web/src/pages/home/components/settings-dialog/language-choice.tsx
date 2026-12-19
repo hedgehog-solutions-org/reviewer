@@ -8,7 +8,7 @@ const LanguageChoice = () => {
 
   return (
     <section className="settings__section settings__section--language">
-      <h4 className="settings__heading">{i18n.t('language')}</h4>
+      <h4 className="settings__heading">{i18n.t('settingsLanguage')}</h4>
 
       <label className="settings__field" htmlFor="settings-language">
         <span className="settings__label">{i18n.t('settingsInterfaceLanguage')}</span>

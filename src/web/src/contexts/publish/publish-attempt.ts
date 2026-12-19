@@ -11,6 +11,7 @@ export interface StepShown {
   readonly books?: readonly BookSummary[];
   readonly adoptable?: boolean;
   readonly again?: string;
+  readonly named?: string;
 }
 
 class PublishAttempt {
@@ -28,6 +29,9 @@ class PublishAttempt {
   private waiting = false;
 
   private question = '';
+
+  // WHY: the repository's name as the question has it, which the dialog sets apart.
+  private named = '';
 
   private books: readonly BookSummary[] = [];
 
@@ -90,6 +94,7 @@ class PublishAttempt {
   show(step: PublishStep, question: string, shown: StepShown = {}): void {
     this.shownStep = step;
     this.question = question;
+    this.named = shown.named ?? '';
     this.books = shown.books ?? [];
     this.adoptable = shown.adoptable ?? false;
     this.again = shown.again ?? this.i18n.t('publishAgain');
@@ -123,6 +128,7 @@ class PublishAttempt {
       repositories: this.repositories,
       choice: this.choice,
       question: this.question,
+      named: this.named,
       books: this.books,
       adoptable: this.adoptable,
       again: this.again,

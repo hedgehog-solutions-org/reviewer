@@ -33,17 +33,56 @@
     }
   }
 
+  // WHY: a few words that say what is the matter; pressed, it says all of it and what to do
   &__notice {
-    @include ellipsis;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
     min-width: 0;
-    max-width: 280px;
-    padding: 1px 7px;
+    max-width: 240px;
+    padding: 1px 8px;
     border-radius: $radius-pill;
     background: var(--notice);
     border: 1px solid var(--notice-line);
+    color: var(--text);
+    font: inherit;
+    font-weight: $weight-medium;
+    cursor: pointer;
 
-    &--wide {
-      max-width: none;
+    &[hidden] {
+      display: none;
+    }
+
+    &:hover {
+      filter: $hover-dim;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+
+    &--removed,
+    &--unreadable-link {
+      background: var(--error);
+      border-color: var(--error-line);
+      color: var(--error-text);
+    }
+  }
+
+  &__notice-label {
+    @include ellipsis;
+    min-width: 0;
+  }
+
+  &__notice-more {
+    flex: none;
+    color: var(--muted);
+    font-size: $text-xs;
+    font-variant-numeric: tabular-nums;
+
+    &[hidden] {
+      display: none;
     }
   }
 
@@ -119,10 +158,22 @@
       cursor: progress;
     }
 
-    &--publish {
+    // WHY: the one thing the bar asks the person to do next has the brand's colour
+    &--publish,
+    &--sign-in {
       @include brand-button;
       border-radius: $radius-md;
       padding: 3px 10px;
+    }
+
+    &--conflicts {
+      @include change-tone(conflict);
+      border-radius: $radius-md;
+
+      &:hover:not(:disabled) {
+        background: var(--error-text);
+        filter: $hover-dim;
+      }
     }
   }
 
@@ -172,9 +223,63 @@
   &--busy {
     cursor: progress;
   }
+}
 
-  &--wide {
-    max-width: 66%;
+.status {
+  &__box {
+    width: $dialog-width + 80px;
+  }
+
+  &__notices {
+    max-height: min(420px, calc(100vh - 200px));
+    margin: 6px 0 18px;
+    overflow-y: auto;
+  }
+
+  &__notice + &__notice {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--card-line);
+  }
+
+  &__label {
+    margin: 0 0 4px;
+    font-size: $text-md;
+    font-weight: $weight-semibold;
+  }
+
+  &__text {
+    margin: 0;
+    font-size: $text-md;
+  }
+
+  &__note {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-left: 3px solid var(--notice-strong-line);
+    border-radius: $radius-sm;
+    background: var(--panel);
+  }
+
+  &__note-title {
+    margin-bottom: 2px;
+    color: var(--muted);
+    font-size: $text-xs;
+    font-weight: $weight-semibold;
+  }
+
+  &__note-text {
+    margin: 0;
+    font-size: $text-md;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  &__lines {
+    margin: 8px 0 0;
+    padding: 0 0 0 18px;
+    font-size: $text-sm;
+    overflow-wrap: anywhere;
   }
 }
 

@@ -9,7 +9,7 @@ import dialogStack from '@hooks/dialog-stack';
 import { appState, reviewingAppState } from '../../support/app-state';
 import deferred from '../../support/deferred';
 import { getElement } from '../../support/elements';
-import fakeHttp, { ok, callsBesidesMessages } from '../../support/fake-http';
+import fakeHttp, { ok, callsBesidesStartReads } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
 import { t } from '../../support/words';
 
@@ -71,7 +71,7 @@ describe('<AppProvider>', () => {
     await reads('recent', '1947');
     expect(reading('page')).toBe(Page.Home);
 
-    expect(callsBesidesMessages(http)).toEqual([
+    expect(callsBesidesStartReads(http)).toEqual([
       { method: 'POST', path: '/api/open', body: { path: '/books/1946' } },
       { method: 'GET', path: '/api/state', body: undefined },
     ]);
@@ -115,7 +115,7 @@ describe('<AppProvider>', () => {
     await click(user, 'stay');
     await click(user, 'back');
     await flush();
-    expect(callsBesidesMessages(http)).toEqual([]);
+    expect(callsBesidesStartReads(http)).toEqual([]);
     expect(reading('page')).toBe(Page.Review);
   });
 
@@ -125,7 +125,7 @@ describe('<AppProvider>', () => {
     await click(user, 'agree');
     await click(user, 'back');
     await reads('page', Page.Home);
-    expect(callsBesidesMessages(http)).toEqual([{ method: 'POST', path: '/api/close', body: undefined }]);
+    expect(callsBesidesStartReads(http)).toEqual([{ method: 'POST', path: '/api/close', body: undefined }]);
   });
 
   it('going back to the folders with no review page asking leaves at once', async () => {
@@ -139,7 +139,7 @@ describe('<AppProvider>', () => {
     const http = fakeHttp({ 'POST /api/close': new Error('offline') });
     const { user } = renderApp(<Probe />, { http, state: reviewingAppState() });
     await click(user, 'back');
-    await waitFor(() => expect(callsBesidesMessages(http)).toHaveLength(1));
+    await waitFor(() => expect(callsBesidesStartReads(http)).toHaveLength(1));
     await flush();
     expect(reading('page')).toBe(Page.Review);
   });
@@ -152,7 +152,7 @@ describe('<AppProvider>', () => {
     host.reviewerDropped?.('/books/1947');
     await flush();
 
-    expect(callsBesidesMessages(http)).toEqual([
+    expect(callsBesidesStartReads(http)).toEqual([
       { method: 'POST', path: '/api/open', body: { path: '/books/1946' } },
     ]);
   });
@@ -168,7 +168,7 @@ describe('<AppProvider>', () => {
     host.reviewerDropped?.('/books/1946');
     await flush();
     leave();
-    expect(callsBesidesMessages(http)).toEqual([]);
+    expect(callsBesidesStartReads(http)).toEqual([]);
     expect(reading('page')).toBe(Page.Home);
   });
 
@@ -192,7 +192,7 @@ describe('<AppProvider>', () => {
     const { host } = renderApp(<Probe />, { http, state: appState(), desktop: {} });
     host.reviewerDropped?.('');
     await flush();
-    expect(callsBesidesMessages(http)).toEqual([]);
+    expect(callsBesidesStartReads(http)).toEqual([]);
   });
 
   it('closing the window asks the review page first and closes only when it agrees', async () => {
@@ -224,7 +224,7 @@ describe('<AppProvider>', () => {
     expect(reading('recent')).toBe('1946');
     await click(user, 'forget');
     await reads('recent', '');
-    expect(callsBesidesMessages(http)[0]?.body).toEqual({ path: '/books/1946' });
+    expect(callsBesidesStartReads(http)[0]?.body).toEqual({ path: '/books/1946' });
   });
 
   it('a changed setting takes effect before the server answers, and is sent to be saved', async () => {
@@ -233,7 +233,7 @@ describe('<AppProvider>', () => {
     const { user } = renderApp(<Probe />, { http, state: appState() });
     await click(user, 'dark');
     await reads('theme', 'dark');
-    expect(callsBesidesMessages(http)[0]?.body).toEqual({ theme: 'dark' });
+    expect(callsBesidesStartReads(http)[0]?.body).toEqual({ theme: 'dark' });
     saved.resolve(ok(appState({ theme: Theme.Dark, recent: reviewingAppState().recent })));
     await flush();
     expect(reading('recent')).toBe('');
@@ -246,7 +246,7 @@ describe('<AppProvider>', () => {
 
     const { user } = renderApp(<Probe />, { http, state: appState() });
     await click(user, 'dark');
-    await waitFor(() => expect(callsBesidesMessages(http)).toHaveLength(1));
+    await waitFor(() => expect(callsBesidesStartReads(http)).toHaveLength(1));
     await flush();
     expect(reading('theme')).toBe('dark');
     expect(reading('error')).toBe('');

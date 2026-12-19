@@ -11,6 +11,7 @@ const STATE: AppState = {
   theme: Theme.Dark,
   language: 'uk',
   split: 50,
+  identity: { name: 'Olena', email: 'olena@example.org' },
   version: '1.2.3',
   spec: '1.0',
   desktop: true,

@@ -44,6 +44,10 @@ const dialog = () => getElement('.dialog.settings');
 const theme = () => getElement<HTMLSelectElement>('.settings__select--theme');
 const language = () => getElement<HTMLSelectElement>('.settings__select--language');
 const closeButton = () => getElement('.settings__close');
+const tab = (section: string) => getElement(`.settings__tab--${section}`);
+const nameField = () => getElement<HTMLInputElement>('.identity__input--name');
+const emailField = () => getElement<HTMLInputElement>('.identity__input--email');
+const IDENTITY = { name: 'Olena', email: 'olena@example.org' };
 
 const saved = (http: { calls: readonly { path: string; body: unknown }[] }) => (
   http.calls.filter((call) => call.path === '/api/settings').map((call) => call.body)
@@ -56,7 +60,7 @@ describe('<SettingsDialog>', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('opens from the gear on the home page with the theme choice focused and the current theme chosen among the system, light and dark themes', async () => {
+  it('opens from the gear on the home page on its general section, that section’s tab focused, with the current theme chosen among the system, light and dark themes', async () => {
     const { user } = show();
     expect(queryElement('.dialog')).toBeNull();
     await user.click(gear());
@@ -65,7 +69,8 @@ describe('<SettingsDialog>', () => {
     expect(theme()).toHaveAccessibleName(t('theme'));
     expect(language()).toHaveAccessibleName(t('settingsInterfaceLanguage'));
     expect(closeButton()).toHaveAccessibleName(t('close'));
-    expect(theme()).toHaveFocus();
+    expect(tab('general')).toHaveFocus();
+    expect(tab('general')).toHaveAttribute('aria-selected', 'true');
     expect(theme()).toHaveValue(Theme.Dark);
 
     expect(allElements('option', theme()).map((option) => option.textContent))
@@ -94,6 +99,76 @@ describe('<SettingsDialog>', () => {
   it('shows the language the interface is in', async () => {
     await open(Language.Ukrainian);
     expect(language()).toHaveValue(Language.Ukrainian);
+  });
+
+  describe('its sections', () => {
+    it('shows one section at a time: the look of the app, or what working with others needs', async () => {
+      const { user } = await open();
+      expect(queryElement('.identity')).toBeNull();
+      expect(queryElement('.repositories')).toBeNull();
+      await user.click(tab('collaboration'));
+      expect(tab('collaboration')).toHaveAttribute('aria-selected', 'true');
+      expect(tab('general')).toHaveAttribute('aria-selected', 'false');
+      expect(queryElement('.settings__select--theme')).toBeNull();
+      expect(getElement('.identity')).toBeVisible();
+      expect(getElement('.repositories')).toBeVisible();
+      expect(getElement('.settings__body')).toHaveAttribute('aria-labelledby', tab('collaboration').id);
+    });
+  });
+
+  describe('the person’s own name and e-mail address', () => {
+    const openWith = async (identity = IDENTITY) => {
+      const http = fakeHttp({
+        [LIST]: ok({ repositories: [] }),
+        [SAVE]: (body) => ok(appState(body as Partial<AppState>)),
+      });
+
+      const view = renderApp(<Screen />, { http, state: appState({ identity }) });
+      await view.user.click(gear());
+      await view.user.click(tab('collaboration'));
+
+      return { ...view, http };
+    };
+
+    it('shows what was given before', async () => {
+      await openWith();
+      expect(nameField()).toHaveValue(IDENTITY.name);
+      expect(emailField()).toHaveValue(IDENTITY.email);
+    });
+
+    it('saves both, trimmed, once a field is left changed, and nothing when it is left as it was', async () => {
+      const { user, http } = await openWith({ name: '', email: '' });
+      await user.click(nameField());
+      await user.tab();
+      expect(saved(http)).toEqual([]);
+      await user.type(nameField(), ` ${IDENTITY.name} `);
+      await user.type(emailField(), IDENTITY.email);
+      await user.tab();
+
+      await waitFor(() => expect(saved(http)).toEqual([
+        { identity: { name: IDENTITY.name, email: '' } },
+        { identity: IDENTITY },
+      ]));
+    });
+
+    it('keeps what was typed when the section is left and shown again', async () => {
+      const { user } = await openWith({ name: '', email: '' });
+      await user.type(nameField(), IDENTITY.name);
+      await user.click(tab('general'));
+      await user.click(tab('collaboration'));
+      expect(nameField()).toHaveValue(IDENTITY.name);
+    });
+
+    it('does not save what cannot be an e-mail address, and marks the field', async () => {
+      const { user, http } = await openWith({ name: '', email: '' });
+      await user.type(emailField(), 'not an address');
+      await user.tab();
+      expect(emailField()).toHaveAttribute('aria-invalid', 'true');
+      expect(getElement('.identity__hint')).toHaveClass('identity__hint--error');
+      expect(saved(http)).toEqual([]);
+      await user.clear(emailField());
+      expect(emailField()).toHaveAttribute('aria-invalid', 'false');
+    });
   });
 
   it('closes with Close, and the focus goes back to the gear', async () => {

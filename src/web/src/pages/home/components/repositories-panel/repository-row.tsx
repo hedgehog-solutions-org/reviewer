@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import Spinner from '@components/spinner';
-import { tip } from '@components/tooltip/tip';
-import { useApp } from '@contexts/app';
 import { RowControl, useRepositories } from '@contexts/repositories';
-import rulesUrl from '@domain/rules-url';
 import { useTranslator } from '@i18n/provider';
 import { RepositoryAction, type RepositoryRow } from '@models/search/repositories-model';
 
@@ -21,7 +18,6 @@ interface Props {
 
 const RepositoryItem = ({ row }: Props) => {
   const i18n = useTranslator();
-  const { openExternal } = useApp();
 
   const {
     busy, focus, signIn, signOut, remove, confirmRemove, keep,
@@ -81,17 +77,7 @@ const RepositoryItem = ({ row }: Props) => {
         <span className="repositories__name">{row.name}</span>
         {row.builtIn && <span className="repositories__tag">{i18n.t('repositoryBuiltIn')}</span>}
         <span className="repositories__address">{row.address}</span>
-        <button
-          className="repositories__rules"
-          type="button"
-          {...tip(i18n.t('repositoryRulesTitle'))}
-          onClick={() => openExternal(rulesUrl(row.address))}
-        >
-          {i18n.t('repositoryRules')}
-        </button>
       </div>
-
-      {row.added && <p className="repositories__check">{i18n.t('repositoryAddedCheck')}</p>}
 
       <div className="repositories__account">
         <span className="repositories__who">{row.account ?? i18n.t('repositoryNotSignedIn')}</span>
@@ -111,7 +97,7 @@ const RepositoryItem = ({ row }: Props) => {
             () => remove(row.address),
             removing,
           )}
-          {button(RowControl.Keep, 'repositoryKeep', () => keep(row.address))}
+          {button(RowControl.Keep, 'cancel', () => keep(row.address))}
         </div>
       )}
 

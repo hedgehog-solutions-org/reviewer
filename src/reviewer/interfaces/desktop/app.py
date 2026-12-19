@@ -14,6 +14,7 @@ import webview
 from reviewer.composition import (
     build_accounts,
     build_downloads,
+    build_local_search,
     build_messages,
     build_session,
     build_syncing,
@@ -40,7 +41,8 @@ def create(settings_path: Path | None = None, updates: bool = True):
     syncing = build_syncing(session, accounts)
     server = make_server(session, 0, accounts=accounts, syncing=syncing,
                          downloads=build_downloads(session, accounts, syncing.lock),
-                         messages=build_messages(accounts, settings), updating=updating)
+                         messages=build_messages(accounts, settings), updating=updating,
+                         local=build_local_search(session, syncing.lock, accounts=accounts))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     bridge = Bridge(updating)
     window = webview.create_window(

@@ -8,18 +8,12 @@ interface Props {
 const MessageItem = ({ row }: Props) => {
   const i18n = useTranslator();
 
-  const className = row.unseen
-    ? 'repository-messages__item repository-messages__item--unseen'
-    : 'repository-messages__item';
+  const className = ['repository-messages__item', row.unseen && 'repository-messages__item--unseen',
+    row.important && 'repository-messages__item--important'].filter(Boolean).join(' ');
 
   return (
     <li className={className}>
-      <div className="repository-messages__head">
-        <span className="repository-messages__repository">{row.repository}</span>
-        <span className="repository-messages__date">{row.date}</span>
-        <span className="repository-messages__by">
-          {i18n.t('repositoryMessageFrom', { name: row.by })}
-        </span>
+      <div className="repository-messages__tags">
         <span className="repository-messages__tag repository-messages__tag--important" hidden={!row.important}>
           {i18n.t('repositoryMessageImportant')}
         </span>
@@ -29,6 +23,13 @@ const MessageItem = ({ row }: Props) => {
       </div>
       <h4 className="repository-messages__title">{row.title}</h4>
       <p className="repository-messages__text">{row.text}</p>
+      <div className="repository-messages__head">
+        <span className="repository-messages__repository">{row.repository}</span>
+        <span className="repository-messages__date">{row.date}</span>
+        <span className="repository-messages__by">
+          {i18n.t('repositoryMessageFrom', { name: row.by })}
+        </span>
+      </div>
     </li>
   );
 };

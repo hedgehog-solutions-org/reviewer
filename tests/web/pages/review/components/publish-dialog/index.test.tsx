@@ -31,7 +31,6 @@ const UNLISTED = refused(RefusalCode.PublicationUnknown, 'x', {
 });
 
 const FIRST_LABEL = t('repositoryLabelBuiltIn', { name: FIRST.name });
-const SECOND_LABEL = t('repositoryLabel', { name: SECOND.name, address: SECOND.address });
 const ASKED_ABOUT_FIRST = t('publishUnknown', { repository: FIRST_LABEL });
 const ASKED_ABOUT_UNLISTED = t('publishUnknownUnlisted', { repository: UNLISTED_ADDRESS });
 const PROBLEMS = ['no title', 'no year'];
@@ -121,9 +120,12 @@ describe('<PublishDialog>', () => {
       await waitFor(() => expect(first).toHaveFocus());
       expect(first).toBeChecked();
       expect(second).not.toBeChecked();
-      expect(first).toHaveAccessibleName(FIRST_LABEL);
-      expect(second).toHaveAccessibleName(SECOND_LABEL);
-      expect(allElements('.publish__repository-name', box()).map((each) => each.textContent)).toEqual([FIRST_LABEL, SECOND_LABEL]);
+      expect(first).toHaveAccessibleName(`${FIRST.name} ${FIRST.address}`);
+      expect(second).toHaveAccessibleName(`${SECOND.name} ${SECOND.address}`);
+
+      expect(allElements('strong.publish__repository-name', box()).map((each) => each.textContent))
+        .toEqual([FIRST.name, SECOND.name]);
+
       expect(getElement('.dialog__reason', box()).textContent).toBe(t('publishChoose'));
       expect(go().textContent).toBe(t('publishNext'));
       expect(go()).toHaveAccessibleName(t('publishNext'));
@@ -136,6 +138,7 @@ describe('<PublishDialog>', () => {
         t('publishConfirm', { repository: SECOND.name }),
       ));
 
+      expect(getElement('strong.publish__named', question()).textContent).toBe(SECOND.name);
       expect(queryElement('.publish__radio', box())).toBeNull();
     });
   });

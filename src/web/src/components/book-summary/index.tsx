@@ -1,11 +1,18 @@
-import { Fragment } from 'preact';
+import { type ComponentChildren, Fragment } from 'preact';
 import { type SummaryLines, SummaryTone } from '@models/search/book-summary-text';
 
 const SEPARATOR = ' · ';
 
-const BookSummary = ({ summary }: { summary: SummaryLines }) => (
+interface Props {
+  summary: SummaryLines;
+  children?: ComponentChildren;
+}
+
+// WHY: what a screen draws of its own between the title and the lines goes in as children.
+const BookSummary = ({ summary, children }: Props) => (
   <div className="book-summary">
     <div className="book-summary__title">{summary.title}</div>
+    {children}
     {summary.lines.filter((line) => line.pieces.length > 0).map((line, at) => (
       // eslint-disable-next-line react/no-array-index-key
       <div key={at} className={`book-summary__line book-summary__line--${line.size}`}>

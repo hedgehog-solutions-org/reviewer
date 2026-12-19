@@ -1,0 +1,12 @@
+interface Props {
+  className?: string;
+}
+
+const Layers = ({ className }: Props) => (
+  <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 4l8 4-8 4-8-4z" />
+    <path d="M4 12l8 4 8-4M4 16l8 4 8-4" />
+  </svg>
+);
+
+export default Layers;

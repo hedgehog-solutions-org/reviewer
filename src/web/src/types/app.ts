@@ -34,6 +34,11 @@ export interface RecentFolder {
   readonly exists: boolean;
 }
 
+export interface Identity {
+  readonly name: string;
+  readonly email: string;
+}
+
 export interface AppState {
   readonly folder: string | null;
   readonly name: string | null;
@@ -41,6 +46,7 @@ export interface AppState {
   theme: Theme;
   readonly language: string;
   readonly split: number;
+  readonly identity: Identity;
   readonly version: string;
   readonly spec: string;
   readonly desktop: boolean;
@@ -52,4 +58,5 @@ export interface SettingsChange {
   readonly theme?: Theme | undefined;
   readonly language?: string | undefined;
   readonly split?: number | undefined;
+  readonly identity?: Identity | undefined;
 }

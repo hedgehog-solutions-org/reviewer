@@ -188,6 +188,72 @@ class RepositoriesPreferencesTest(unittest.TestCase):
         self.assertEqual([p.name for p in self.path.parent.iterdir()], ["settings.json"])
 
 
+class IdentityTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "Reviewer" / "settings.json"
+
+    def test_none_until_it_is_given(self):
+        self.assertEqual(make_settings(self.path).identity, {"name": "", "email": ""})
+
+    def test_kept_trimmed_and_either_may_be_empty(self):
+        s = make_settings(self.path)
+        s.update(identity={"name": "  Олена Приклад ", "email": " olena@example.org\n"})
+        self.assertEqual(make_settings(self.path).identity, {"name": "Олена Приклад", "email": "olena@example.org"})
+        s.update(identity={"name": "", "email": ""})
+        self.assertEqual(make_settings(self.path).identity, {"name": "", "email": ""})
+
+    def test_what_cannot_be_one_changes_nothing(self):
+        s = make_settings(self.path)
+        s.update(identity={"name": "Olena", "email": "olena@example.org"})
+        for bad in ({"name": "x" * 81, "email": ""}, {"name": "a\u202eb", "email": ""}, {"name": 5, "email": ""},
+                    {"name": "", "email": "x" * 255}, {"name": "", "email": "two words@example.org"},
+                    {"name": "", "email": None}, {"name": "Olena"}, {"name": "", "email": "", "more": 1}, "Olena"):
+            with self.assertRaises(ValueError):
+                s.update(theme="dark", identity=bad)
+        again = make_settings(self.path)
+        self.assertEqual((again.theme, again.identity), ("system", {"name": "Olena", "email": "olena@example.org"}))
+
+    def test_what_is_wrong_is_dropped_on_reading(self):
+        self.path.parent.mkdir(parents=True)
+        self.path.write_text(json.dumps({"name": 5, "email": "two words@example.org", "built_in_name": "a\x00b"}))
+        s = make_settings(self.path)
+        self.assertEqual((s.identity, s.built_in_name), ({"name": "", "email": ""}, ""))
+
+
+class RepositoryNamesTest(unittest.TestCase):
+    A = "https://a.example.org"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "Reviewer" / "settings.json"
+
+    def test_an_added_repository_is_renamed(self):
+        s = make_settings(self.path)
+        s.add_repository(self.A, "A")
+        s.rename_repository(self.A, "Archive")
+        s.rename_repository("https://b.example.org", "Nowhere")
+        self.assertEqual(make_settings(self.path).repositories, [{"address": self.A, "name": "Archive"}])
+
+    def test_the_built_in_name_is_kept(self):
+        s = make_settings(self.path)
+        self.assertEqual(s.built_in_name, "")
+        s.set_built_in_name("The Repository")
+        self.assertEqual(make_settings(self.path).built_in_name, "The Repository")
+
+    def test_a_name_that_cannot_be_one_is_refused(self):
+        s = make_settings(self.path)
+        s.add_repository(self.A, "A")
+        for bad in ("", "x" * 101, "a\u200bb", 5):
+            with self.assertRaises(ValueError):
+                s.rename_repository(self.A, bad)
+            with self.assertRaises(ValueError):
+                s.set_built_in_name(bad)
+        self.assertEqual((s.repositories, s.built_in_name), ([{"address": self.A, "name": "A"}], ""))
+
+
 class SeenMessagesTest(unittest.TestCase):
     A, B = "https://a.example.org", "https://b.example.org"
 

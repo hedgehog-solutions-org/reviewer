@@ -24,10 +24,10 @@ describe('Answer', () => {
   });
 
   it('a 422 answer with a code the page reacts to exposes that code', () => {
-    const payload = { code: 'sign_in_needed', need: 'consent' };
+    const payload = { code: 'sign_in_needed', need: 'name' };
     const answer = Answer.parse({ status: 422, payload }, book);
     expect(answer.code).toBe(RefusalCode.SignInNeeded);
-    expect(answer.need).toBe(SignInNeed.Consent);
+    expect(answer.need).toBe(SignInNeed.Name);
   });
 
   it('a refusal with a code this version does not know is still an answer', () => {

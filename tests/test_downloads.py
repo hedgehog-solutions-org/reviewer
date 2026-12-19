@@ -5,6 +5,7 @@ import os
 import tempfile
 import threading
 import unittest
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +13,7 @@ from fake_repository import FakeRepository
 from fixtures import JPEG, R1, R2, R3, FixedClock, book_copy, dump, make_settings, three_parts
 from reviewer.application.downloads import Downloads
 from reviewer.application.repository import RepositoryError
+from reviewer.application.search_filters import SearchFilters, search_filters
 from reviewer.application.syncing import Refused, Syncing
 from reviewer.composition import build_accounts, build_downloads, build_session
 from reviewer.domain.errors import Invalid
@@ -64,7 +66,7 @@ class DownloadCase(unittest.TestCase):
     def remove_one(self):
         """Bohdan's remove of R2, approved: the book has a removed record."""
         self.repo.request_code(OTHER)
-        token = self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)["token"]
+        token = self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)["token"]
         row = next(r for r in self.repo.changes(self.book, 0, None)["records"] if r["id"] == R2)
         [taken] = self.repo.push(token, self.book, [{"kind": "remove", "record": R2, "version": row["version"]}])["results"]
         self.fake.approve(taken["suggestion"])
@@ -119,7 +121,7 @@ class DownloadTest(DownloadCase):
     def test_signed_in_the_state_notes_the_account_and_knows_what_is_its_own(self):
         email = "olena@example.org"
         self.accounts.request_code(self.address, email)
-        self.accounts.sign_in(self.address, email, self.fake.code_for(email), "Олена", True, rules=True)
+        self.accounts.sign_in(self.address, email, self.fake.code_for(email), "Олена", rules=True)
         own = self.fake.seed(book_copy(), uploader=email)
         self.downloads.download(self.address, own, str(self.folder))
         state = json.loads((self.folder / ".repository.json").read_text(encoding="utf-8"))
@@ -451,6 +453,124 @@ class SearchTest(DownloadCase):
         self.fake.refuse_connections = True
         with self.assertRaises(RepositoryError):
             self.downloads.search(self.address, "", None)
+
+
+class SearchFiltersTest(DownloadCase):
+    """What a search asks besides its text goes to the repository as the protocol's parameters."""
+
+    def path(self):
+        return urllib.parse.unquote(self.fake.requests[-1]["path"])
+
+    def test_a_book_search_sends_the_filters_but_no_type(self):
+        filters = search_filters(90, "birth", 1900, 1946, "Дом", "ДАДнО", "164")
+        found = self.downloads.search(self.address, " тестов ", None, filters)
+        self.assertEqual(self.path(), "/v1/books?q=тестов&match=90&place=Дом&yearFrom=1900&yearTo=1946&archiveName=ДАДнО&reference=164")
+        self.assertEqual([b["id"] for b in found["books"]], [self.book])  # the archive is found by its name alone
+        found = self.downloads.search(self.address, " тестов ", None, search_filters(90, archive="ДАКО"))
+        self.assertEqual(self.path(), "/v1/books?q=тестов&match=90&archiveName=ДАКО")
+        self.assertEqual(found["books"], [])
+        found = self.downloads.search(self.address, "бугай", None, search_filters(90, place="домоткань", reference="р-6508"))
+        self.assertEqual(self.path(), "/v1/books?q=бугай&match=90&place=домоткань&reference=р-6508")
+        self.assertEqual(found["books"], [])
+        found = self.downloads.search(self.address, "тестав", None, search_filters(90, place="домоткань", reference="р-6508"))
+        self.assertEqual([b["id"] for b in found["books"]], [self.book])
+
+    def test_a_book_search_without_filters_sends_the_text_only(self):
+        self.downloads.search(self.address, "  тестова ", None)
+        self.assertEqual(self.path(), "/v1/books?q=тестова")
+        self.downloads.search(self.address, "", None, SearchFilters())
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/books")
+
+    def test_a_record_search_sends_the_filters_with_the_types(self):
+        filters = search_filters(75, "other,birth", 1946, 1946, "домоткань", None, "р-6508")
+        found = self.downloads.search_records(self.address, " Дунай Володя ", None, filters)
+        self.assertEqual(self.path(), "/v1/records?q=Дунай Володя&match=75&type=birth,other&yearFrom=1946&yearTo=1946"
+                                      "&place=домоткань&reference=р-6508")
+        found = self.downloads.search_records(self.address, "дунай", None, search_filters(archive="ДАДнО"))
+        self.assertEqual(self.path(), "/v1/records?q=дунай&archiveName=ДАДнО")
+        self.assertEqual([h["record"]["id"] for h in found["hits"]], [R1])
+        self.assertEqual([h["record"]["id"] for h in found["hits"]], [R1])
+        found = self.downloads.search_records(self.address, "бугай", None, search_filters(types="other"))
+        self.assertEqual([h["record"]["id"] for h in found["hits"]], [R3])
+        found = self.downloads.search_records(self.address, "бугай", None, search_filters(types="birth"))
+        self.assertEqual(found, {"hits": [], "next": None})
+
+    def test_a_record_search_fits_its_words_at_the_match(self):
+        self.assertEqual(self.downloads.search_records(self.address, "дунаю", None)["hits"], [])
+        found = self.downloads.search_records(self.address, "дунаю", None, search_filters(90))
+        self.assertEqual([h["record"]["id"] for h in found["hits"]], [R1])
+        self.assertEqual(self.downloads.search_records(self.address, "дануй", None, search_filters(30))["hits"], [])
+
+    def test_a_record_search_checks_its_text_before_anything_is_asked(self):
+        asked = len(self.fake.requests)
+        with self.assertRaises(Invalid):
+            self.downloads.search_records(self.address, "а", None, search_filters(90))
+        self.assertEqual(len(self.fake.requests), asked)
+
+    def test_places(self):
+        other = book_copy()
+        other["place"] = "Арциз"
+        self.fake.seed(other)
+        self.assertEqual(self.downloads.places(self.address, ""), {"places": [{"place": "Арциз", "books": 1},
+                                                                              {"place": "Домоткань", "books": 1}]})
+        self.assertEqual(self.downloads.places(self.address, "  АРЦИ "), {"places": [{"place": "Арциз", "books": 1}]})
+        self.assertEqual(self.path(), "/v1/places?q=АРЦИ")
+
+    def test_archives(self):
+        other = book_copy()
+        other["archive"] = {"name": "ДАХмО"}
+        self.fake.seed(other)
+        self.fake.seed(three_parts())
+        found = self.downloads.archives(self.address)
+        self.assertEqual(found, {"archives": [{"name": "ДАДнО", "books": 2}, {"name": "ДАХмО", "books": 1}]})
+        self.assertEqual(self.path(), "/v1/archives")
+
+    def test_places_and_archives_of_a_repository_that_is_not_listed_or_cannot_be_reached(self):
+        with self.assertRaises(Invalid):
+            self.downloads.places("https://elsewhere.example.org", "")
+        with self.assertRaises(Invalid):
+            self.downloads.archives("https://elsewhere.example.org")
+        with self.assertRaises(Invalid) as caught:
+            self.downloads.places(self.address, "а" * 201)
+        self.assertEqual(str(caught.exception), "the search text is too long")
+        self.fake.refuse_connections = True
+        with self.assertRaises(RepositoryError):
+            self.downloads.places(self.address, "")
+        with self.assertRaises(RepositoryError):
+            self.downloads.archives(self.address)
+
+    def test_a_repository_s_refusal_is_passed_on(self):
+        self.fake.fail_next(429, {"error": {"code": "too_many_requests", "message": "Slow down."}}, {"Retry-After": "5"})
+        with self.assertRaises(RepositoryError) as caught:
+            self.downloads.search(self.address, "", None, search_filters(90))
+        self.assertEqual(caught.exception.code, "too_many_requests")
+
+
+class CountsAnswerTest(DownloadCase):
+    def test_an_answer_of_places_or_archives_is_checked(self):
+        class Answering:
+            def __init__(self, inner, answer):
+                self.inner, self.answer = inner, answer
+
+            def __getattr__(self, name):
+                return getattr(self.inner, name)
+
+            def places(self, q):
+                return self.answer
+
+            def archives(self):
+                return self.answer
+
+        self.wrap = lambda repository: Answering(repository, {"places": [{"place": "А", "books": 2, "x": 1}, {"place": "Б"}, 5, None],
+                                                              "archives": [{"name": "В", "books": 1, "x": 1}, {"name": 3, "books": 1}]})
+        self.assertEqual(self.downloads.places(self.address, ""), {"places": [{"place": "А", "books": 2}]})
+        self.assertEqual(self.downloads.archives(self.address), {"archives": [{"name": "В", "books": 1}]})
+        for answer in ({}, {"places": {}, "archives": "x"}, {"places": None, "archives": None}):
+            self.wrap = lambda repository, answer=answer: Answering(repository, answer)
+            for call in (lambda: self.downloads.places(self.address, ""), lambda: self.downloads.archives(self.address)):
+                with self.assertRaises(RepositoryError) as caught:
+                    call()
+                self.assertEqual(caught.exception.code, "bad_answer")
 
 
 if __name__ == "__main__":

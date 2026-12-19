@@ -13,6 +13,7 @@ interface Props {
   title: string;
   onCancel(): void;
   onEscape?(): void;
+  onShade?(): void;
   onKey?(event: KeyboardEvent): void;
   children?: ComponentChildren;
   className?: string;
@@ -29,7 +30,7 @@ interface Props {
 const classes = (...names: (string | undefined)[]): string => names.filter(Boolean).join(' ');
 
 const Dialog = ({
-  title, onCancel, onEscape, onKey, children, className, boxClassName, titleClassName,
+  title, onCancel, onEscape, onShade, onKey, children, className, boxClassName, titleClassName,
   hideTitle = false, mayCancel = true, keepsFocus = false, busy, as = Box.Div, onSubmit,
 }: Props) => {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,12 +39,12 @@ const Dialog = ({
   useExitCopy(rootRef);
 
   const latestRef = useRef({
-    onCancel, onEscape, onKey, mayCancel,
+    onCancel, onEscape, onShade, onKey, mayCancel,
   });
 
   useLayoutEffect(() => {
     latestRef.current = {
-      onCancel, onEscape, onKey, mayCancel,
+      onCancel, onEscape, onShade, onKey, mayCancel,
     };
   });
 
@@ -91,6 +92,25 @@ const Dialog = ({
 
     return () => root.removeEventListener('mousedown', keep);
   }, [keepsFocus]);
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+
+    if (!root) {
+      return undefined;
+    }
+
+    // WHY: a press on the shade itself, not one that began in the box and ended outside it.
+    const pressed = (event: MouseEvent) => {
+      if (event.target === root) {
+        latestRef.current.onShade?.();
+      }
+    };
+
+    root.addEventListener('mousedown', pressed);
+
+    return () => root.removeEventListener('mousedown', pressed);
+  }, []);
 
   const boxClass = classes('dialog__box', boxClassName);
 

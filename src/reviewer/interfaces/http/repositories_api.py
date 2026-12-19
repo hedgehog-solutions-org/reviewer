@@ -3,16 +3,25 @@ downloading a book of it.
 
     GET    /api/repositories                  the list, each with who is signed in
     POST   /api/repositories {address}        add one
+    POST   /api/repositories/refresh          the list, after every repository that answers was asked
+                                              what it calls itself now
     DELETE /api/repositories {address}        remove an added one
     POST   /api/repositories/code {repository, email}
-    POST   /api/repositories/session {repository, email, code, name?, consent?, rules?}
+    POST   /api/repositories/session {repository, email, code, name?, rules?}
     DELETE /api/repositories/session {repository}   {sessionEnded}: false when the repository
                                                     could not be reached or refused (the session
                                                     is forgotten here either way)
-    GET    /api/repositories/books?repository=&q=&cursor=   {books, next}, as the repository says
-    GET    /api/repositories/records?repository=&q=&cursor=   {hits, next}: records whose values hold
-                                                    every word of q (trimmed, at most 100 characters,
-                                                    a word of two letters or more, at most 8), names only
+    GET    /api/repositories/books?repository=&q=&cursor=&match=&place=&yearFrom=&yearTo=&archive=&reference=
+                                                    {books, next}, as the repository says; every parameter
+                                                    but `repository` may be left out (`match` 100, 90, 75,
+                                                    50 or 30; the years whole numbers from 1 to 9999)
+    GET    /api/repositories/records?repository=&q=&cursor=&match=&type=&yearFrom=&yearTo=&place=&archive=&reference=
+                                                    {hits, next}: records whose values fit every word of q
+                                                    (trimmed, at most 100 characters, a word of two letters
+                                                    or more, at most 8) at `match`; `type` is one or more of
+                                                    birth, marriage, death and other, with commas between
+    GET    /api/repositories/places?repository=&q=   {places: [{place, books}]}: the places that hold q
+    GET    /api/repositories/archives?repository=    {archives: [{name, books}]}
     POST   /api/repositories/download {repository, book, folder, record?}   the app state, that folder
                                                     open (at `record`, its `position`, when the book has it)
     GET    /api/repositories/held?repository=&books=id,id   {held}: those of the books already in one of the
@@ -20,19 +29,21 @@ downloading a book of it.
     POST   /api/repositories/open {repository, book, record?}   the app state, the recent folder that holds
                                                     the book open (at `record`, as a download is)
 
-E-mail addresses and codes come in bodies only, are passed on and kept nowhere, and are not
-in any answer. A repository's own message is passed as it comes; the app's own are fixed
+The e-mail addresses and codes of a sign-in come in bodies only, are passed on and kept
+nowhere, and are not in any answer (the address the person typed into the settings is another
+matter: preferences.py). A repository's own message is passed as it comes; the app's own are fixed
 English (see api.py).
 """
 from reviewer.application.accounts import NOT_A_REPOSITORY, Accounts, SessionNotRemoved, SignInNeeded
 from reviewer.application.downloads import Downloads
 from reviewer.application.refusals import Refused
 from reviewer.application.repository import RepositoryError
+from reviewer.application.search_filters import search_filters
 from reviewer.domain.errors import Invalid
 from reviewer.interfaces.http.api import MALFORMED, NOT_FOUND, Json, Request, Response, error
 
 UNREACHABLE = "the repository cannot be reached"
-FIRST_SIGN_IN = {"name_required": "name", "consent_required": "consent"}
+FIRST_SIGN_IN = {"name_required": "name"}
 LOCAL_FAILURES = ("unreachable", "not_a_repository", "too_large")
 
 
@@ -55,11 +66,17 @@ class RepositoriesApi:
                 return Json(200, self._search(request))
             if sub == ["records"] and method == "GET" and self._downloads is not None:
                 return Json(200, self._search_records(request))
+            if sub == ["places"] and method == "GET" and self._downloads is not None:
+                return Json(200, self._downloads.places(self._repository(request), request.param("q") or ""))
+            if sub == ["archives"] and method == "GET" and self._downloads is not None:
+                return Json(200, self._downloads.archives(self._repository(request)))
             if sub == ["held"] and method == "GET" and self._downloads is not None:
                 repository, books = request.param("repository"), request.param("books")
                 if not repository or books is None:
                     raise KeyError("repository")
                 return Json(200, {"held": self._downloads.held(repository, books.split(","))})
+            if sub == ["refresh"] and method == "POST":
+                return Json(200, {"repositories": self._accounts.refresh_names()})
             body = request.body() if method != "GET" else {}
             if sub == [] and method in ("POST", "DELETE"):
                 address = self._text(body, "address")
@@ -109,25 +126,32 @@ class RepositoriesApi:
             raise TypeError
         return value
 
-    def _search(self, request: Request) -> dict:
-        repository, text, cursor = request.param("repository"), request.param("q") or "", request.param("cursor")
+    @staticmethod
+    def _repository(request: Request) -> str:
+        repository = request.param("repository")
         if not repository:
             raise KeyError("repository")
-        return self._downloads.search(repository, text, cursor or None)
+        return repository
+
+    def _search(self, request: Request) -> dict:
+        repository, text, cursor = self._repository(request), request.param("q") or "", request.param("cursor")
+        filters = search_filters(request.param("match"), None, request.param("yearFrom"), request.param("yearTo"),
+                                 request.param("place"), request.param("archive"), request.param("reference"))
+        return self._downloads.search(repository, text, cursor or None, filters)
 
     def _search_records(self, request: Request) -> dict:
-        repository, text, cursor = request.param("repository"), request.param("q") or "", request.param("cursor")
-        if not repository:
-            raise KeyError("repository")
-        return self._downloads.search_records(repository, text, cursor or None)
+        repository, text, cursor = self._repository(request), request.param("q") or "", request.param("cursor")
+        filters = search_filters(request.param("match"), request.param("type"), request.param("yearFrom"),
+                                 request.param("yearTo"), request.param("place"), request.param("archive"),
+                                 request.param("reference"))
+        return self._downloads.search_records(repository, text, cursor or None, filters)
 
     def _sign_in(self, body: dict) -> dict:
-        name, consent, rules = body.get("name"), body.get("consent"), body.get("rules")
-        if (name is not None and not isinstance(name, str)) or any(
-                value is not None and not isinstance(value, bool) for value in (consent, rules)):
+        name, rules = body.get("name"), body.get("rules")
+        if (name is not None and not isinstance(name, str)) or (rules is not None and not isinstance(rules, bool)):
             raise TypeError
         return self._accounts.sign_in(self._text(body, "repository"), self._text(body, "email"),
-                                      self._text(body, "code"), name, consent, rules)
+                                      self._text(body, "code"), name, rules)
 
 
 FAILURES = (SignInNeeded, RepositoryError)

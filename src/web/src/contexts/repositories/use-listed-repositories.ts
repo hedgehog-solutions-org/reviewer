@@ -43,6 +43,7 @@ const useListedRepositories = (): ListedRepositories => {
   const [problem, setProblem] = useState<Problem | null>(null);
   const aliveRef = useAliveRef();
   const { run: readList } = useRequest(() => repositories.getAll());
+  const { run: askNames } = useRequest(() => repositories.refresh());
   const redraw = useCallback(() => setDrawn((count) => count + 1), []);
 
   const read = useCallback(async () => {
@@ -63,9 +64,19 @@ const useListedRepositories = (): ListedRepositories => {
     redraw();
   }, [aliveRef, readList, model, redraw]);
 
+  // WHY: the list is shown as it was last known, then each repository is asked its name of now.
+  const rename = useCallback(async () => {
+    const answer = await askNames();
+
+    if (aliveRef.current && answer?.ok && !model.busy) {
+      model.take(answer.data);
+      redraw();
+    }
+  }, [aliveRef, askNames, model, redraw]);
+
   useEffect(() => {
-    read().catch(reportBug);
-  }, [read]);
+    read().then(rename).catch(reportBug);
+  }, [read, rename]);
 
   return {
     model, loading, problem, drawn, aliveRef, read, redraw, setProblem,

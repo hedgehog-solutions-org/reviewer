@@ -25,6 +25,10 @@ export const hasUnseenImportant = (messages: readonly RepositoryMessage[]): bool
   messages.some((message) => message.important && !message.seen)
 );
 
+export const unseenImportant = (
+  messages: readonly RepositoryMessage[],
+): readonly RepositoryMessage[] => messages.filter((message) => message.important && !message.seen);
+
 export const unseenKeys = (messages: readonly RepositoryMessage[]): ReadonlySet<string> => (
   new Set(messages.filter((message) => !message.seen).map(messageKey))
 );
