@@ -73,7 +73,7 @@ describe('<RepositoryMessagesDialog>', () => {
   });
 
   it('marks an important message so', async () => {
-    await open({ [MESSAGES]: served(message('a', { important: true }), message('b')) });
+    await open({ [MESSAGES]: served(message('a', { important: true, seen: true }), message('b')) });
 
     expect(inItem(0, '.repository-messages__tag--important')).toBeVisible();
     expect(inItem(0, '.repository-messages__tag--important').textContent).toBe(t('repositoryMessageImportant'));
@@ -104,6 +104,14 @@ describe('<RepositoryMessagesDialog>', () => {
     await open({ [MESSAGES]: new Error('offline') });
 
     expect(getElement('.repository-messages__none')).toBeVisible();
+  });
+
+  it('closes with a press on the page beside it, and not with one inside it', async () => {
+    const { user } = await open({ [MESSAGES]: served(message('a')) });
+    await user.pointer({ keys: '[MouseLeft]', target: getElement('.repository-messages__title') });
+    expect(dialog()).toBeInTheDocument();
+    await user.pointer({ keys: '[MouseLeft]', target: dialog() });
+    expect(queryElement('.dialog.repository-messages')).toBeNull();
   });
 
   it('closes with its button, and with Escape', async () => {

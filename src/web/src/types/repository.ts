@@ -38,7 +38,6 @@ export interface SignInRequest {
   readonly email: string;
   readonly code: string;
   readonly name?: string | undefined;
-  readonly consent?: boolean | undefined;
   readonly rules: true;
 }
 
@@ -104,6 +103,61 @@ export interface RecordHit {
 export interface RecordSearch {
   readonly hits: readonly RecordHit[];
   readonly next: string | null;
+}
+
+// WHY: a book of no repository, beneath a recent folder: named by that folder and its name in it.
+export interface LocalBook {
+  readonly folder: string;
+  readonly name: string;
+  readonly title: string;
+  readonly place: string;
+  readonly description: string;
+  readonly records: number;
+  readonly yearFrom?: number | undefined;
+  readonly yearTo?: number | undefined;
+  readonly archive?: Archive | undefined;
+}
+
+export interface LocalBookSearch {
+  readonly books: readonly LocalBook[];
+}
+
+export interface LocalHit {
+  readonly folder: string;
+  readonly name: string;
+  readonly book: {
+    readonly title: string;
+    readonly place: string;
+    readonly yearFrom?: number | undefined;
+    readonly yearTo?: number | undefined;
+    readonly archive?: Archive | undefined;
+  };
+  readonly part: RecordHit['part'];
+  readonly record: RecordHit['record'];
+  readonly values: RecordHit['values'];
+}
+
+export interface LocalRecordSearch {
+  readonly hits: readonly LocalHit[];
+  readonly capped: boolean;
+}
+
+export interface PlaceCount {
+  readonly place: string;
+  readonly books: number;
+}
+
+export interface PlaceList {
+  readonly places: readonly PlaceCount[];
+}
+
+export interface ArchiveCount {
+  readonly name: string;
+  readonly books: number;
+}
+
+export interface ArchiveList {
+  readonly archives: readonly ArchiveCount[];
 }
 
 export interface HeldAnswer {

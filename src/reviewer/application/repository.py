@@ -62,8 +62,10 @@ class Repository(Protocol):
         """`GET /v1`: {protocol, spec, name}."""
 
     def search(self, query: dict, cursor: str | None) -> dict:
-        """`GET /v1/books`: {books: [BookSummary], next}. `query` holds any of q, archive,
-        fonds, inventory, file; empty values are not sent."""
+        """`GET /v1/books`: {books: [BookSummary], next}. `query` holds any of q, match, place,
+        yearFrom, yearTo, archiveName, archive, fonds, inventory, file, reference (`archive` with
+        fonds, inventory and file is the duplicate check; `archiveName` narrows by the name alone);
+        empty values are not sent, nor is a `match` of 100."""
 
     def summary(self, book: str) -> dict:
         """A book's BookSummary."""
@@ -83,8 +85,16 @@ class Repository(Protocol):
         to its author."""
 
     def records(self, query: dict, cursor: str | None) -> dict:
-        """`GET /v1/records`, the record search: {hits: [RecordHit], next}. `query` holds `q`
-        and, to search one book, `book`; empty values are not sent."""
+        """`GET /v1/records`, the record search: {hits: [RecordHit], next}. `query` holds `q` and any
+        of match, book (to search one book), type (the types with commas between), yearFrom, yearTo,
+        place, archiveName, reference; empty values are not sent, nor is a `match` of 100."""
+
+    def places(self, q: str) -> dict:
+        """`GET /v1/places`: {places: [{place, books}]}, those that hold the text `q` (all when it
+        is empty), the most books first."""
+
+    def archives(self) -> dict:
+        """`GET /v1/archives`: {archives: [{name, books}]}, the most books first."""
 
     def history(self, book: str, record: str, token: str | None = None) -> dict:
         """A record's history: {entries: [HistoryEntry]}, oldest first. With a valid token the
@@ -132,10 +142,10 @@ class Repository(Protocol):
     def request_code(self, email: str) -> None:
         """Have a sign-in code mailed to `email`."""
 
-    def open_session(self, email: str, code: str, name: str | None = None, consent: bool | None = None,
+    def open_session(self, email: str, code: str, name: str | None = None,
                      rules: bool | None = None) -> dict:
-        """Sign in: {token, expiresAt, account}. A first sign-in needs `name`, then `consent`;
-        without them the error is `name_required` or `consent_required`. `rules` confirms the
+        """Sign in: {token, expiresAt, account}. A first sign-in needs `name`;
+        without it the error is `name_required`. `rules` confirms the
         repository's rules; without it the repository can refuse with `rules_required`."""
 
     def close_session(self, token: str) -> None:

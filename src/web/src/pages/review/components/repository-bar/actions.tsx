@@ -1,4 +1,3 @@
-import type { ComponentChildren } from 'preact';
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
 import Log from '@components/icons/log';
 import Pull from '@components/icons/pull';
@@ -8,46 +7,10 @@ import { useBookLogOpen } from '@contexts/book-log';
 import { SyncAction } from '@contexts/sync';
 import ModKey from '@platform/mod-key';
 import { useTranslator } from '@i18n/provider';
-import { tip } from '@components/tooltip/tip';
 import type { RepositoryBarState } from '../../hooks/use-repository-bar';
 import type RepositoryBarModel from '../../models/repository-bar-model';
+import BarButton from './bar-button';
 import DiscussionButton from './discussion-button';
-
-interface ButtonProps {
-  readonly kind: string;
-  readonly shown: boolean;
-  readonly enabled: boolean;
-  readonly said?: string | undefined;
-  readonly title?: string | undefined;
-  readonly modifiers?: Readonly<Record<string, boolean>>;
-  readonly children: ComponentChildren;
-  onPress?(button: HTMLButtonElement): void;
-}
-
-const BarButton = ({
-  kind, shown, enabled, said, title = said, modifiers = {}, children, onPress,
-}: ButtonProps) => {
-  const on = Object.keys(modifiers).filter((name) => modifiers[name]);
-
-  const className = ['repository-bar__button', `repository-bar__button--${kind}`]
-    .concat(on.map((name) => `repository-bar__button--${name}`)).join(' ');
-
-  return (
-    <button
-      className={className}
-      type="button"
-      hidden={!shown}
-      disabled={!enabled}
-      aria-label={said}
-      {...tip(title)}
-      // WHY: the value being edited keeps the focus: the action saves it first.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={(event) => onPress?.(event.currentTarget)}
-    >
-      {children}
-    </button>
-  );
-};
 
 interface Props {
   readonly model: RepositoryBarModel;
@@ -116,6 +79,15 @@ const Actions = ({ model, bar }: Props) => {
       >
         {pulling && <Spinner className="repository-bar__spinner" />}
         <Pull className="repository-bar__icon" />
+      </BarButton>
+      <BarButton
+        kind="conflicts"
+        shown={model.conflicts > 0}
+        enabled={idle && model.pushEnabled}
+        title={i18n.t('pushConflicts')}
+        onPress={(button) => press(button, push)}
+      >
+        {i18n.tc(model.conflicts, 'barConflicts', { n: String(model.conflicts) })}
       </BarButton>
       <BarButton
         kind="icon"

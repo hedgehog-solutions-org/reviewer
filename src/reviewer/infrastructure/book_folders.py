@@ -164,6 +164,9 @@ class TranscriptFiles:
             os.utime(path, ns=(new, new))
         return str(new)
 
+    def version(self, folder: Path) -> str:
+        return str(self._path(folder).stat().st_mtime_ns)
+
     def read_bytes(self, folder: Path) -> tuple[bytes, str]:
         path = self._path(folder)
         version = str(path.stat().st_mtime_ns)

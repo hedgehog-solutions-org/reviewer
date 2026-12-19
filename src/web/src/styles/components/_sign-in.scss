@@ -80,47 +80,31 @@
     }
   }
 
-  &__first {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-  }
-
-  &__consent {
-    display: flex;
-    gap: 8px;
-    align-items: flex-start;
+  // WHY: the one line every sign-in ends with; a first sign-in asks a tick beside it
+  &__agreement {
+    margin: 14px 0 0;
+    color: var(--muted);
     font-size: $text-sm;
+
+    &--asked {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      color: var(--text);
+    }
   }
 
-  &__checkbox,
   &__rules-checkbox {
     flex: none;
     margin-top: 3px;
   }
 
-  &__rules {
-    display: flex;
-    gap: 12px;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--line);
-
-    .sign-in__consent {
-      flex: 1;
-      min-width: 0;
-    }
-  }
-
   &__rules-link {
-    flex: none;
-    margin-left: 8px;
+    font: inherit;
   }
 
   &__error {
-    margin: 8px 0 0;
+    margin: 10px 0 0;
     padding: 6px 10px;
     border-radius: $radius-md;
     background: var(--error);
@@ -130,6 +114,6 @@
   }
 
   .dialog__buttons {
-    margin-top: 16px;
+    margin-top: 14px;
   }
 }

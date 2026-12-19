@@ -14,7 +14,8 @@ export type FakeHttp = HttpClient & { readonly calls: readonly Call[] };
 
 export const ok = (payload: unknown): RawAnswer => ({ status: 200, payload });
 
-const MESSAGES = '/api/messages';
+// WHY: read by the app from its start, whatever a test is about: the repositories' messages, names.
+const START_READS = ['/api/messages', '/api/repositories/refresh'];
 
 const routeBugs = new WeakMap<object, unknown>();
 
@@ -82,9 +83,8 @@ const fakeHttp = (routes: Readonly<Record<string, Route>>): FakeHttp => {
   return new FakeHttpClient(fetcher, calls);
 };
 
-// WHY: the app reads the repositories' messages from its start, whatever a test is about.
-export const callsBesidesMessages = (
+export const callsBesidesStartReads = (
   http: { readonly calls: readonly Call[] },
-): readonly Call[] => http.calls.filter((call) => call.path !== MESSAGES);
+): readonly Call[] => http.calls.filter((call) => !START_READS.includes(call.path));
 
 export default fakeHttp;

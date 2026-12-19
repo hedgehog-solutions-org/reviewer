@@ -14,7 +14,7 @@ import {
 } from '../../support/books';
 import deferred from '../../support/deferred';
 import fakeHttp, {
-  type FakeHttp, type Route, ok, callsBesidesMessages,
+  type FakeHttp, type Route, ok, callsBesidesStartReads,
 } from '../../support/fake-http';
 import renderApp from '../../support/render-app';
 import { ReviewProbe, ReviewProviders, press } from '../../support/review-probe';
@@ -47,7 +47,7 @@ const mount = (
 };
 
 const asked = (http: FakeHttp) => (
-  callsBesidesMessages(http).map((call) => `${call.method} ${call.path}`)
+  callsBesidesStartReads(http).map((call) => `${call.method} ${call.path}`)
 );
 
 describe('<ReviewProvider>', () => {
@@ -505,7 +505,7 @@ describe('<ReviewProvider>', () => {
       press('select r2');
       press('back');
       await findProbeReading('page', 'home');
-      const sent = callsBesidesMessages(http).filter((call) => call.method !== 'GET');
+      const sent = callsBesidesStartReads(http).filter((call) => call.method !== 'GET');
 
       expect(sent).toEqual([
         { method: 'PUT', path: '/api/position', body: { book: 'a', record: 'r2' } },
@@ -519,7 +519,7 @@ describe('<ReviewProvider>', () => {
       press('guard');
       press('back');
       await flush();
-      expect(callsBesidesMessages(http).filter((call) => call.method !== 'GET')).toEqual([]);
+      expect(callsBesidesStartReads(http).filter((call) => call.method !== 'GET')).toEqual([]);
       expect(probeReading('page')).toBe('review');
     });
 

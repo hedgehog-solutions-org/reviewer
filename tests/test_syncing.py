@@ -125,7 +125,7 @@ class SyncCase(unittest.TestCase):
 
     def sign_in(self):
         self.accounts.request_code(self.address, EMAIL)
-        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", True, rules=True)
+        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", rules=True)
 
     def olena(self) -> str:
         return self.fake.account_id(EMAIL)
@@ -133,12 +133,12 @@ class SyncCase(unittest.TestCase):
     def other(self) -> str:
         """A session of another contributor, Bohdan."""
         self.repo.request_code(OTHER)
-        return self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)["token"]
+        return self.repo.open_session(OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)["token"]
 
     def maria(self) -> str:
         """A moderator, Maria, as the fake's helpers name her: her e-mail."""
         self.repo.request_code(MARIA)
-        self.repo.open_session(MARIA, self.fake.code_for(MARIA), "Марія", True, rules=True)
+        self.repo.open_session(MARIA, self.fake.code_for(MARIA), "Марія", rules=True)
         self.fake.set_role(MARIA, "moderator")
         return MARIA
 
@@ -2068,7 +2068,7 @@ class AccountSwitchTest(SyncCase):
         self.edit(R1, "Олена R1")  # her waiting record
         self.accounts.forget(self.address)
         self.accounts.request_code(self.address, OTHER)
-        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)
+        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)
         held = [(c["record"], c["goes"], c.get("heldCode")) for c in self.syncing.view("0")["changes"]]
         self.assertEqual(held, [(R1, "suggestion", "otherAccount"), (R2, "suggestion", "otherAccount")])
         sent = len(self.pushes())
@@ -2097,7 +2097,7 @@ class PushPulledFirstTest(SyncCase):
         self.syncing.pull("0")
         self.accounts.forget(self.address)
         self.accounts.request_code(self.address, OTHER)
-        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)
+        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)
 
     def test_what_the_first_pull_brought_is_said_and_the_book_is_to_be_read_again(self):
         self.edit(R1, "Олена R1")  # hers, held for her once Bohdan acts
@@ -2175,7 +2175,7 @@ class AccountSwitchAcceptedTest(SyncCase):
         self.edit(R1, "Олена R1, не надіслано")
         self.accounts.forget(self.address)
         self.accounts.request_code(self.address, OTHER)
-        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)
+        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)
         held = [(c["record"], c["state"], c.get("heldCode")) for c in self.syncing.view("0")["changes"]]
         self.assertEqual(held, [(R1, "local", "otherAccount"), (R2, "waiting", None)])
         sent = len(self.pushes())
@@ -2199,7 +2199,7 @@ class AccountSwitchDescriptionTest(SyncCase):
     def switch(self):
         self.accounts.forget(self.address)
         self.accounts.request_code(self.address, OTHER)
-        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", True, rules=True)
+        self.accounts.sign_in(self.address, OTHER, self.fake.code_for(OTHER), "Богдан", rules=True)
 
     def retitle(self):
         _, version = self.library.load("0")
@@ -2254,7 +2254,7 @@ class AccountSwitchFirstEditsTest(SyncCase):
     def switch(self, email=OTHER, name="Богдан"):
         self.accounts.forget(self.address)
         self.accounts.request_code(self.address, email)
-        self.accounts.sign_in(self.address, email, self.fake.code_for(email), name, True, rules=True)
+        self.accounts.sign_in(self.address, email, self.fake.code_for(email), name, rules=True)
 
     def held(self) -> list:
         return [(c["record"], c.get("heldCode")) for c in self.syncing.view("0")["changes"]]

@@ -1,8 +1,12 @@
 import { MarkKind, MarkedText } from '@domain/marked-text';
+import { Match } from '@domain/search';
+import SearchFit from './search-fit';
 
+// WHY: matched is any fit at the match asked; close, a fit that is not the word as typed.
 export interface FoldPiece {
   readonly text: string;
   readonly matched: boolean;
+  readonly close: boolean;
 }
 
 export interface FoldSegment {
@@ -76,22 +80,30 @@ class SearchFold {
     return SearchFold.fold(query).split(' ').filter((word) => [...word].length >= SearchFold.MIN_WORD);
   }
 
-  static finds(asked: readonly string[], value: string): boolean {
+  static finds(asked: readonly string[], value: string, match = Match.Exact): boolean {
     const own = SearchFold.fold(value).split(' ');
 
-    return asked.length > 0 && asked.every((word) => own.some((one) => one.startsWith(word)));
+    return asked.length > 0
+      && asked.every((word) => own.some((one) => SearchFit.fits(word, one, match)));
   }
 
-  static pieces(text: string, asked: readonly string[]): FoldPiece[] {
+  // WHY: the words of a folded piece against those asked: matched at all, and only closely.
+  static fit(own: readonly string[], asked: readonly string[], match: Match) {
+    const exact = own.some((one) => asked.some((word) => SearchFit.exact(word, one)));
+    const fits = exact || own.some((one) => asked.some((word) => SearchFit.fits(word, one, match)));
+
+    return { matched: fits, close: fits && !exact };
+  }
+
+  static pieces(text: string, asked: readonly string[], match = Match.Exact): FoldPiece[] {
     return (text.match(SearchFold.PIECE) ?? []).map((piece) => {
       const own = SearchFold.fold(piece).split(' ').filter(Boolean);
-      const matched = own.some((one) => asked.some((word) => one.startsWith(word)));
 
-      return { text: piece, matched };
+      return { text: piece, ...SearchFold.fit(own, asked, match) };
     });
   }
 
-  static segments(value: string, asked: readonly string[]): FoldSegment[] {
+  static segments(value: string, asked: readonly string[], match = Match.Exact): FoldSegment[] {
     const parsed = MarkedText.parse(value);
     let plain = '';
 
@@ -103,17 +115,19 @@ class SearchFold {
     });
 
     const owner = new Array<number>(plain.length).fill(-1);
-    const matched: boolean[] = [];
+    const fits: { matched: boolean; close: boolean }[] = [];
 
-    Array.from(plain.matchAll(SearchFold.WORD_PIECE)).forEach((match) => {
-      const own = SearchFold.fold(match[0]).split(' ').filter(Boolean);
-      matched.push(own.some((one) => asked.some((word) => one.startsWith(word))));
-      owner.fill(matched.length - 1, match.index, match.index + match[0].length);
+    Array.from(plain.matchAll(SearchFold.WORD_PIECE)).forEach((found) => {
+      const own = SearchFold.fold(found[0]).split(' ').filter(Boolean);
+      fits.push(SearchFold.fit(own, asked, match));
+      owner.fill(fits.length - 1, found.index, found.index + found[0].length);
     });
 
     return parsed.map((segment, index) => {
       if (segment.kind === MarkKind.Unreadable) {
-        return { kind: segment.kind, pieces: [{ text: segment.text, matched: false }] };
+        const pieces = [{ text: segment.text, matched: false, close: false }];
+
+        return { kind: segment.kind, pieces };
       }
 
       const pieces: FoldPiece[] = [];
@@ -124,7 +138,8 @@ class SearchFold {
         if (at === segment.text.length || owner[start + at] !== owner[start + from]) {
           const word = owner[start + from] ?? -1;
           const text = segment.text.slice(from, at);
-          pieces.push({ text, matched: word >= 0 && matched[word] === true });
+          const fit = fits[word];
+          pieces.push({ text, matched: fit?.matched === true, close: fit?.close === true });
           from = at;
         }
       }

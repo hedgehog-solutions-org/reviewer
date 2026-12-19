@@ -11,6 +11,7 @@ class UnknownPublication {
     readonly again: string,
     readonly books: readonly BookSummary[],
     readonly none: string | null,
+    readonly named: string,
   ) {}
 
   static of(
@@ -27,7 +28,7 @@ class UnknownPublication {
       const question = i18n.t('publishUnknownUnlisted', { repository: address });
       const target = chosen && { address: chosen.address, name: chosen.name };
 
-      return new UnknownPublication(false, question, target, '', [], null);
+      return new UnknownPublication(false, question, target, '', [], null, address);
     }
 
     const name = refusal.name ?? known?.name ?? null;
@@ -54,6 +55,7 @@ class UnknownPublication {
       again,
       books,
       books.length === 0 ? i18n.t('publishNoneFound') : null,
+      label,
     );
   }
 }

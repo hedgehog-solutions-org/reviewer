@@ -3,9 +3,10 @@ import { SignInStep } from '@models/sign-in-model';
 import { useTranslator } from '@i18n/provider';
 import Dialog, { Box } from '../dialog';
 import Spinner from '../spinner';
+import Agreement from './agreement';
 import CodeStep from './code-step';
 import EmailStep from './email-step';
-import { RulesLink } from './rules-block';
+import NameBlock from './first-sign-in';
 
 const SignInDialog = () => {
   const i18n = useTranslator();
@@ -32,11 +33,12 @@ const SignInDialog = () => {
         <span className="sign-in__name">{form.repository.name}</span>
         {' '}
         {form.showAddress && <span className="sign-in__address">{form.repository.address}</span>}
-        <RulesLink />
       </p>
       <EmailStep />
       {!onEmailStep && <CodeStep />}
+      {form.first && <NameBlock />}
       {form.error && <p className="sign-in__error">{form.error}</p>}
+      <Agreement />
       <div className="dialog__buttons">
         <button type="button" className="dialog__button sign-in__cancel" disabled={form.busy} onClick={form.cancel}>
           {i18n.t('cancel')}

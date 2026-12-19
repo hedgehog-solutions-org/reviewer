@@ -1,4 +1,5 @@
 import { waitFor } from '@testing-library/preact';
+import type { UserEvent } from '@testing-library/user-event';
 import {
   afterEach, beforeEach, describe, expect, it, vi,
 } from 'vitest';
@@ -11,12 +12,14 @@ import deferred from '../../../../support/deferred';
 import {
   allElements, findElement, getElement, queryElement,
 } from '../../../../support/elements';
-import fakeHttp, { ok, type FakeHttp, type Route } from '../../../../support/fake-http';
+import fakeHttp, {
+  callsBesidesStartReads, ok, type FakeHttp, type Route,
+} from '../../../../support/fake-http';
 import renderApp, { type RenderAppOptions } from '../../../../support/render-app';
-import tipOf from '../../../../support/tips';
 import { t } from '../../../../support/words';
 
 const LIST = 'GET /api/repositories';
+const REFRESH = 'POST /api/repositories/refresh';
 
 const BUILT_IN = {
   address: 'https://ged.hedgehogsolutions.org', name: 'Hedgehog', builtIn: true, account: null,
@@ -56,6 +59,7 @@ const open = async (
   const http = fakeHttp({ [LIST]: list(BUILT_IN, OTHER), ...routes });
   const view = renderApp(<Screen />, { http, state: appState(), desktop });
   await view.user.click(getElement('.home-foot__settings'));
+  await view.user.click(getElement('.settings__tab--collaboration'));
 
   return { ...view, http };
 };
@@ -81,7 +85,17 @@ const status = () => getElement('.repositories__status--error');
 const addError = () => getElement('.repositories__add-error');
 const language = () => getElement<HTMLSelectElement>('.settings__select--language');
 const listElement = () => getElement('.repositories__list');
-const posted = (http: FakeHttp) => http.calls.some((call) => call.method === 'POST');
+
+// WHY: the language is chosen in another section of the dialog than the one the panel is in.
+const chooseUkrainian = async (user: UserEvent) => {
+  await user.click(getElement('.settings__tab--general'));
+  await user.selectOptions(language(), Language.Ukrainian);
+  await user.click(getElement('.settings__tab--collaboration'));
+};
+
+const posted = (http: FakeHttp) => (
+  callsBesidesStartReads(http).some((call) => call.method === 'POST')
+);
 
 describe('<RepositoriesPanel>', () => {
   beforeEach(() => {
@@ -133,18 +147,17 @@ describe('<RepositoriesPanel>', () => {
       expect(inRowIfAny(OTHER, '.repositories__button--sign-in')).toBeNull();
     });
 
-    it('the built-in and added repositories both link to their rules without protocol metadata', async () => {
-      const openUrl = vi.fn(async () => {});
-      const { user } = await open({}, { open_url: openUrl });
-      await rowReady(OTHER);
-      const link = inRow(OTHER, '.repositories__rules');
+    it('asks every repository its name once the list is shown, and shows the names of now', async () => {
+      const renamed = { ...OTHER, name: 'Archive of Dnipro' };
+      const { http } = await open({ [REFRESH]: list(BUILT_IN, renamed) });
+      await waitFor(() => expect(inRow(OTHER, '.repositories__name').textContent).toBe(renamed.name));
+      expect(http.calls.filter((call) => call.path === '/api/repositories/refresh')).not.toHaveLength(0);
+    });
 
-      expect(link).toHaveTextContent(t('repositoryRules'));
-      expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
-      await user.click(inRow(BUILT_IN, '.repositories__rules'));
-      expect(openUrl).toHaveBeenCalledWith(`${BUILT_IN.address}/v1/rules`);
-      await user.click(link);
-      expect(openUrl).toHaveBeenCalledWith(`${OTHER.address}/v1/rules`);
+    it('keeps the names it has when the repositories cannot be asked', async () => {
+      await open({ [REFRESH]: new Error(NOT_AN_ANSWER) });
+      await rowReady(OTHER);
+      expect(inRow(OTHER, '.repositories__name').textContent).toBe(OTHER.name);
     });
 
     it('says why the list could not be read when the server refuses', async () => {
@@ -165,7 +178,7 @@ describe('<RepositoriesPanel>', () => {
       const uk = new Translator(Language.Ukrainian);
       const { user } = await open({ 'POST /api/repositories': refused(LIST_REFUSAL) });
       await rowReady(OTHER);
-      await user.selectOptions(language(), Language.Ukrainian);
+      await chooseUkrainian(user);
 
       await waitFor(() => expect(inRow(BUILT_IN, '.repositories__who').textContent)
         .toBe(uk.t('repositoryNotSignedIn')));
@@ -186,7 +199,7 @@ describe('<RepositoriesPanel>', () => {
       const uk = new Translator(Language.Ukrainian);
       const { user } = await open({ [LIST]: new Error(NOT_AN_ANSWER) });
       await waitFor(() => expect(status().textContent).toBe(t('notResponding')));
-      await user.selectOptions(language(), Language.Ukrainian);
+      await chooseUkrainian(user);
       await waitFor(() => expect(status().textContent).toBe(uk.t('notResponding')));
     });
   });
@@ -199,18 +212,18 @@ describe('<RepositoriesPanel>', () => {
       expect(posted(http)).toBe(false);
     });
 
-    it('sends the address, lists the new repository and asks to check its name against the address', async () => {
+    it('sends the address and lists the new repository, set apart from the others', async () => {
       const { user, http } = await open({ 'POST /api/repositories': list(BUILT_IN, OTHER, NEW) });
       await rowReady(OTHER);
       await user.type(field(), TYPED_ADDRESS);
       await user.click(add());
       await rowReady(NEW);
 
-      expect(http.calls.find((call) => call.method === 'POST')?.body)
+      expect(http.calls.find((call) => call.path === '/api/repositories' && call.method === 'POST')?.body)
         .toEqual({ address: NEW.address });
 
       expect(row(NEW)).toHaveClass('repositories__item--added');
-      expect(inRow(NEW, '.repositories__check').textContent).toBe(t('repositoryAddedCheck'));
+      expect(allElements('.repositories__item--added')).toHaveLength(1);
     });
 
     it('clears the field and focuses it after an addition', async () => {
@@ -266,13 +279,13 @@ describe('<RepositoriesPanel>', () => {
   });
 
   describe('removing', () => {
-    it('asks first, with the consequence, and Keep takes the question back', async () => {
+    it('asks first, with the consequence, and Cancel takes the question back', async () => {
       const { user, http } = await open();
       await rowReady(OTHER);
       await user.click(inRow(OTHER, '.repositories__button--remove'));
       expect(inRow(OTHER, '.repositories__question').textContent).toBe(t('repositoryRemoveConfirm'));
       expect(inRow(OTHER, '.repositories__button--keep')).toHaveFocus();
-      expect(inRow(OTHER, '.repositories__button--keep')).toHaveAccessibleName(t('repositoryKeep'));
+      expect(inRow(OTHER, '.repositories__button--keep')).toHaveAccessibleName(t('cancel'));
       expect(inRow(OTHER, '.repositories__button--confirm-remove')).toHaveAccessibleName(t('repositoryRemove'));
       await user.click(inRow(OTHER, '.repositories__button--keep'));
       expect(inRowIfAny(OTHER, '.repositories__question')).toBeNull();
@@ -391,7 +404,6 @@ describe('<RepositoriesPanel>', () => {
       await user.type(getElement('.sign-in__input--email'), EMAIL);
       await user.click(getElement('.sign-in__submit'));
       await user.type(await findElement('.sign-in__input--code'), CODE);
-      await user.click(getElement('.sign-in__rules-checkbox'));
       await user.click(getElement('.sign-in__submit'));
 
       await waitFor(() => expect(inRow(BUILT_IN, '.repositories__who').textContent)

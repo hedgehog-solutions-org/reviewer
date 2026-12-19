@@ -7,7 +7,8 @@ Messages are English and fixed: the page translates them by their exact text
     POST   /api/open {path}               open a folder of books
     POST   /api/close                     back to no folder
     DELETE /api/recent {path}             forget a recent folder
-    PUT    /api/settings {theme?, language?, split?}
+    PUT    /api/settings {theme?, language?, split?, identity?}   `identity` is the person's own
+                                          {name, email}, kept to fill sign-in forms; either may be ""
     PUT    /api/position {book, record}   where the reviewer is
     GET    /api/books                     the books of the open folder
     GET    /api/books/<id>                one book, its version and its done marks
@@ -25,6 +26,9 @@ Messages are English and fixed: the page translates them by their exact text
     POST   /api/repositories/download {repository, book, folder, record?}   a book into a folder: the same
     GET    /api/repositories/held?repository=&books=   which books are in a recent folder already: the same
     POST   /api/repositories/open {repository, book, record?}   such a book opened there: the same
+    GET    /api/local/books?q=, /api/local/records?q=   searching the books on this computer that belong
+                                              to no repository: local_api.py
+    POST   /api/local/open {folder, name, record?}   one of them opened: the same
     GET    /api/messages                      the messages of the repositories to everyone: messages_api.py
     POST   /api/messages/seen {seen}          remembered as seen: the same
     GET    /api/books/<id>/sync               a book's repository: what to push, what to choose
@@ -127,12 +131,14 @@ class Request:
 
 
 class Api:
-    def __init__(self, session: Session, lock: threading.Lock, repositories=None, sync=None, messages=None, update=None):
+    def __init__(self, session: Session, lock: threading.Lock, repositories=None, sync=None, messages=None, update=None,
+                 local=None):
         self.session = session
         self.repositories = repositories  # answers /api/repositories...: owns(parts), answer(method, request)
         self.sync = sync  # answers a book's /sync, /pull and /push routes, as `repositories` does
         self.messages = messages  # answers /api/messages..., as `repositories` does
         self.update = update  # answers /api/update..., as `repositories` does
+        self.local = local  # answers /api/local..., as `repositories` does
         self.lock = lock  # one change at a time, also across a folder switch
 
     def get(self, request: Request) -> Response:
@@ -145,6 +151,8 @@ class Api:
             return self.messages.answer("GET", request)
         if self._is_update(request):
             return self.update.answer("GET", request)
+        if self._is_local(request):
+            return self.local.answer("GET", request)
         if parts == ["api", "state"]:
             return Json(200, self.session.state())
         library = self.session.library  # read once: a folder switch cannot split a request in two
@@ -171,6 +179,8 @@ class Api:
             return self.messages.answer("POST", request)
         if self._is_update(request):
             return self.update.answer("POST", request)
+        if self._is_local(request):
+            return self.local.answer("POST", request)
         if request.parts == ["api", "close"]:
             with self.lock:
                 self.session.close()
@@ -238,6 +248,9 @@ class Api:
     def _is_update(self, request: Request) -> bool:
         return self.update is not None and self.update.owns(request.parts)
 
+    def _is_local(self, request: Request) -> bool:
+        return self.local is not None and self.local.owns(request.parts)
+
     @staticmethod
     def _needs_library(parts: list[str]) -> bool:
         return parts[:2] == ["api", "books"] or parts[:1] == ["scans"]
@@ -257,7 +270,8 @@ class Api:
         try:
             body = request.body()
             with self.lock:
-                self.session.settings.update(body.get("theme"), body.get("language"), body.get("split"))
+                self.session.settings.update(body.get("theme"), body.get("language"), body.get("split"),
+                                             body.get("identity"))
         except ValueError:
             return error(400, MALFORMED)
         return Json(200, self.session.state())

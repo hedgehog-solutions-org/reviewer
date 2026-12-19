@@ -1,4 +1,6 @@
+import SearchAsk, { NO_FILTERS } from '@domain/search';
 import type { BookSearch, BookSummary } from '@typings/repository';
+import type { SearchFilters } from '@typings/search-filters';
 import type { Translator } from '@i18n/translator';
 import type {
   Timer, SearchAnswer, BookSearcher, BrowseFailure, BrowseRow,
@@ -6,13 +8,11 @@ import type {
 import BookSummaryText from './book-summary-text';
 import Messages, { type Rejection } from '../messages';
 
-export enum SearchMode {
-  Books = 'books',
-  Records = 'records',
-}
-
 class BrowseModel {
   static readonly DELAY = 350;
+
+  // WHY: a page may hold nothing and still have a next; so many are read on before it is said.
+  static readonly READ_ON = 5;
 
   private static readonly UNREACHABLE = 'the repository cannot be reached';
 
@@ -31,15 +31,19 @@ class BrowseModel {
 
   private typed = '';
 
+  private wanted: SearchFilters = NO_FILTERS;
+
   private query = '';
 
+  private filters: SearchFilters = NO_FILTERS;
+
   private ticket = 0;
+
+  private readOn = 0;
 
   private books: BookSummary[] = [];
 
   private next: string | null = null;
-
-  private answered = false;
 
   private pageLoading = false;
 
@@ -67,9 +71,15 @@ class BrowseModel {
     return this.books.map((book) => ({
       id: book.id,
       summary: this.text.result(book),
+      facts: BookSummaryText.facts(book),
       downloading: book.id === this.downloadingId,
       error: this.errors.get(book.id) ?? null,
     }));
+  }
+
+  // WHY: the text the shown results were asked for, which may lag what is being typed.
+  get terms(): string {
+    return this.query;
   }
 
   get loading(): boolean {
@@ -84,12 +94,9 @@ class BrowseModel {
     return this.next !== null;
   }
 
-  get empty(): string | null {
-    if (!this.answered || this.pageLoading || this.failed || this.books.length > 0) {
-      return null;
-    }
-
-    return this.i18n.t(this.query ? 'browseNothing' : 'browseNoBooks');
+  // WHY: a book has no type: with one asked for, no book is asked for, and that is no failure.
+  get unasked(): boolean {
+    return this.filters.types.length > 0;
   }
 
   get failure(): BrowseFailure | null {
@@ -100,31 +107,31 @@ class BrowseModel {
     return this.downloadingId !== null;
   }
 
-  open(repository: string, text = ''): void {
+  open(repository: string, text = '', filters: SearchFilters = this.wanted): void {
     this.repository = repository;
     this.typed = text;
-    this.run(text);
-  }
-
-  choose(repository: string): void {
-    this.repository = repository;
-    this.run(this.typed);
+    this.wanted = filters;
+    this.run();
   }
 
   type(text: string): void {
     this.typed = text;
-    this.timer.clear();
+    this.later();
+  }
 
-    this.timer.set(BrowseModel.DELAY, () => {
-      if (text.trim() !== this.query || this.failed) {
-        this.run(text);
-      }
-    });
+  filter(filters: SearchFilters): void {
+    this.wanted = filters;
+    this.run();
+  }
+
+  filterSoon(filters: SearchFilters): void {
+    this.wanted = filters;
+    this.later();
   }
 
   submit(text: string): void {
     this.typed = text;
-    this.run(text);
+    this.run();
   }
 
   more(): void {
@@ -136,6 +143,7 @@ class BrowseModel {
 
     this.moreLoading = true;
     this.failed = null;
+    this.readOn = 0;
     this.changed();
     this.read(next);
   }
@@ -148,12 +156,13 @@ class BrowseModel {
     }
 
     if (cursor === null) {
-      this.run(this.query);
+      this.run(this.query, this.filters);
 
       return;
     }
 
     this.moreLoading = true;
+    this.readOn = 0;
     this.failed = null;
     this.changed();
     this.read(cursor);
@@ -189,19 +198,35 @@ class BrowseModel {
     this.changed();
   }
 
-  private run(text: string): void {
+  private later(): void {
+    this.timer.clear();
+
+    this.timer.set(BrowseModel.DELAY, () => {
+      const same = SearchAsk.same(this.wanted, this.filters);
+
+      if (this.typed.trim() !== this.query || !same || this.failed) {
+        this.run();
+      }
+    });
+  }
+
+  private run(text = this.typed, filters = this.wanted): void {
     this.timer.clear();
     this.ticket += 1;
     this.query = text.trim();
+    this.filters = filters;
     this.books = [];
     this.next = null;
-    this.answered = false;
     this.errors.clear();
     this.failed = null;
-    this.pageLoading = true;
+    this.readOn = 0;
+    this.pageLoading = !this.unasked;
     this.moreLoading = false;
     this.changed();
-    this.read(null);
+
+    if (this.pageLoading) {
+      this.read(null);
+    }
   }
 
   private read(cursor: string | null): void {
@@ -211,7 +236,7 @@ class BrowseModel {
       return;
     }
 
-    this.search(repository, this.query, cursor).then((answer) => {
+    this.search(repository, this.query, cursor, this.filters).then((answer) => {
       if (ticket === this.ticket) {
         this.take(answer, cursor);
       }
@@ -244,7 +269,15 @@ class BrowseModel {
 
     this.books = [...this.books, ...fresh];
     this.next = typeof next === 'string' ? next : null;
-    this.answered = true;
+
+    if (fresh.length === 0 && this.next !== null && this.readOn < BrowseModel.READ_ON) {
+      this.readOn += 1;
+      this.read(this.next);
+
+      return;
+    }
+
+    this.readOn = 0;
     this.pageLoading = false;
     this.moreLoading = false;
     this.changed();

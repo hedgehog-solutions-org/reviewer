@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { Answer } from '@api/answer';
+import { RecordType } from '@domain/book';
+import { Match, NO_FILTERS } from '@domain/search';
 import type { RecordHit, RecordSearch } from '@typings/repository';
+import type { SearchFilters } from '@typings/search-filters';
 import { Language } from '@i18n/dictionary';
 import { Translator } from '@i18n/translator';
 import Messages from '@models/messages';
@@ -48,18 +51,25 @@ const manualTimer = () => {
 interface Asked {
   readonly text: string;
   readonly cursor: string | null;
+  readonly filters: SearchFilters;
   answer(status: number, payload: unknown): Promise<void>;
 }
 
 const setUp = (i18n = new Translator()) => {
   const asked: Asked[] = [];
-  type Search = (_: string, text: string, cursor: string | null) => Promise<Answer<RecordSearch>>;
+  type Search = (
+    _: string,
+    text: string,
+    cursor: string | null,
+    filters: SearchFilters,
+  ) => Promise<Answer<RecordSearch>>;
 
-  const search: Search = (_, text, cursor) => (
+  const search: Search = (_, text, cursor, filters) => (
     new Promise((resolve) => {
       asked.push({
         text,
         cursor,
+        filters,
         answer: async (status, payload) => {
           resolve(answerOf<RecordSearch>(status, payload));
 
@@ -82,11 +92,23 @@ const seconds = (count: number): string => `${count} ${tc(count, 'second')}`;
 const keys = (model: RecordSearchModel): string[] => model.groups.flatMap((group) => (
   group.rows.map((row) => row.key)));
 
+const errors = (model: RecordSearchModel): (string | null)[] => model.groups.flatMap((group) => (
+  group.rows.map((row) => row.error)));
+
 describe('RecordSearchModel', () => {
-  it('nothing is asked before a name is typed, and the list says what to type', () => {
+  it('nothing is asked before a name is typed', () => {
     const { asked, model } = setUp();
     expect(asked.length).toBe(0);
-    expect(model.empty).toBe(t('recordsPrompt'));
+    expect([model.unasked, model.loading, model.failure]).toEqual([true, false, null]);
+  });
+
+  it('a text no search for records can take is told apart from one that was asked', () => {
+    const { model } = setUp();
+    expect(model.unasked).toBe(true);
+    model.submit('а');
+    expect(model.unasked).toBe(true);
+    model.submit('Бугай');
+    expect(model.unasked).toBe(false);
   });
 
   it('typing asks once the keys rest, and a late answer of an earlier query is dropped', async () => {
@@ -157,13 +179,15 @@ describe('RecordSearchModel', () => {
     expect(keys(model)).toEqual([]);
   });
 
-  it('only one download runs at a time, and its failure is said on its row', () => {
-    const { model } = setUp();
+  it('only one download runs at a time, and its failure is said on its row', async () => {
+    const { asked, model } = setUp();
+    model.submit('Бугай');
+    await asked[0]?.answer(200, { hits: [hit('b1', 'r1'), hit('b1', 'r2')], next: null });
     expect(model.beginDownload('b1/r1')).toBe(true);
     expect(model.beginDownload('b1/r2')).toBe(false);
     model.downloadFailed('b1/r1', null);
     expect(model.downloading).toBe(false);
-    expect(model.errorOf('b1/r1')).toBe(t('notResponding'));
+    expect(errors(model)).toEqual([t('notResponding'), null]);
   });
 
   it('a book whose hits continue on the next page keeps one heading', async () => {
@@ -191,14 +215,6 @@ describe('RecordSearchModel', () => {
     expect(asked.length).toBe(1);
   });
 
-  it('a list read and found empty says nothing was found', async () => {
-    const { asked, model } = setUp();
-    model.submit('Бугай');
-    expect(model.empty).toBe(null);
-    await asked[0]?.answer(200, { hits: [], next: null });
-    expect(model.empty).toBe(t('browseNothing'));
-  });
-
   it('a refusal for too many searches without a wait given says to try in a minute', async () => {
     const { asked, model } = setUp();
     model.submit('Бугай');
@@ -215,13 +231,82 @@ describe('RecordSearchModel', () => {
     expect(model.failure).toBe(null);
   });
 
-  it('a download that failed with a message says it on its row, and a finished one frees the slot', () => {
-    const { model } = setUp();
+  it('a download that failed with a message says it on its row, and a finished one frees the slot', async () => {
+    const { asked, model } = setUp();
+    model.submit('Бугай');
+    await asked[0]?.answer(200, { hits: [hit('b1', 'r1'), hit('b1', 'r2')], next: null });
     model.beginDownload('b1/r1');
     model.downloadFailed('b1/r1', 'This folder cannot be written.');
-    expect(model.errorOf('b1/r1')).toBe('This folder cannot be written.');
+    expect(errors(model)).toEqual(['This folder cannot be written.', null]);
     model.beginDownload('b1/r2');
     model.downloadDone();
     expect(model.downloading).toBe(false);
+  });
+
+  describe('with a match and filters', () => {
+    const FILTERED: SearchFilters = {
+      ...NO_FILTERS, match: Match.Similar, types: [RecordType.Death], yearTo: 1900,
+    };
+
+    it('asks with the match and the filters, at once when they change', () => {
+      const { asked, timer, model } = setUp();
+      model.type('Бугай');
+      model.filter(FILTERED);
+      expect(asked.map((one) => [one.text, one.filters])).toEqual([['Бугай', FILTERED]]);
+      model.filterSoon(NO_FILTERS);
+      expect(asked.length).toBe(1);
+      timer.fire();
+      expect(asked[1]?.filters).toEqual(NO_FILTERS);
+    });
+
+    it('asks nothing with filters but no name, as with none', () => {
+      const { asked, model } = setUp();
+      model.filter(FILTERED);
+      expect([asked.length, model.unasked]).toEqual([0, true]);
+    });
+
+    it('Load more asks with the same filters, and an answer to filters changed since is dropped', async () => {
+      const { asked, model } = setUp();
+      model.open('https://a.example.org', 'Бугай', FILTERED);
+      await asked[0]?.answer(200, { hits: [hit('b1', 'r1')], next: 'c2' });
+      model.more();
+      expect([asked[1]?.cursor, asked[1]?.filters]).toEqual(['c2', FILTERED]);
+      model.filter(NO_FILTERS);
+      await asked[1]?.answer(200, { hits: [hit('b1', 'r2')], next: null });
+      expect(keys(model)).toEqual([]);
+    });
+
+    it('marks the values at the match asked, a word that only fits being close', async () => {
+      const { asked, model } = setUp();
+      model.open('https://a.example.org', 'Бугуй', FILTERED);
+      await asked[0]?.answer(200, { hits: [hit('b1', 'r1')], next: null });
+      const lines = model.groups[0]?.rows[0]?.lines;
+      expect(model.match).toBe(Match.Similar);
+      expect([lines?.values[0]?.matched, lines?.close]).toEqual([true, true]);
+    });
+  });
+
+  describe('a page that brings no hit but has a next', () => {
+    it('is read on by itself up to five pages in a row, then the rest is left to Load more', async () => {
+      const { asked, model } = setUp();
+      model.submit('Бугай');
+
+      await [1, 2, 3, 4, 5, 6].reduce(async (before, page) => {
+        await before;
+        await asked[page - 1]?.answer(200, { hits: [], next: `c${page}` });
+      }, Promise.resolve());
+
+      expect(asked.map((one) => one.cursor)).toEqual([null, 'c1', 'c2', 'c3', 'c4', 'c5']);
+      expect([keys(model), model.loading, model.hasMore]).toEqual([[], false, true]);
+    });
+
+    it('drops what a page read on brings once the search has changed', async () => {
+      const { asked, model } = setUp();
+      model.submit('Бугай');
+      await asked[0]?.answer(200, { hits: [], next: 'c1' });
+      model.submit('Іван');
+      await asked[1]?.answer(200, { hits: [hit('b1', 'r1')], next: null });
+      expect([keys(model), model.loading]).toEqual([[], true]);
+    });
   });
 });

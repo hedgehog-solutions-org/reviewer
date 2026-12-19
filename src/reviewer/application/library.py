@@ -126,6 +126,25 @@ class Library:
         document.check_shape(book)
         return book, version
 
+    def stamp(self, book_id: str) -> str | None:
+        """A token that changes whenever the book's transcript does, or its sync file comes or
+        goes, got without reading either; None when the transcript is not there."""
+        folder = self._folder(book_id)
+        try:
+            return f"{self._transcripts.version(folder)}:{int(self._sync.exists(folder))}"
+        except OSError:
+            return None
+
+    def private_book(self, book_id: str) -> dict | None:
+        """The document of a book that belongs to no repository; None for a book of one, and
+        for one that cannot be opened."""
+        folder = self._folder(book_id)
+        try:
+            book, _ = self.load(book_id)
+        except (*UNREADABLE, OSError):
+            return None
+        return None if self._sync_state(folder, book) else book
+
     def _load_current(self, book_id: str, version: str) -> tuple[Path, dict]:
         """The book to change, refused when it changed on disk since `version`."""
         folder = self._folder(book_id)

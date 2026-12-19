@@ -38,6 +38,26 @@ class Settings:
         """The version whose update the person skipped, or ""."""
         return self._preferences.skipped
 
+    @property
+    def built_in_name(self) -> str:
+        """What the built-in repository last called itself, or ""."""
+        return self._preferences.built_in_name
+
+    @property
+    def identity(self) -> dict:
+        """The person's own {name, email}, each "" when not given."""
+        return {"name": self._preferences.name, "email": self._preferences.email}
+
+    def rename_repository(self, address: str, name: str) -> None:
+        with self._lock:
+            if self._preferences.rename_repository(address, name):
+                self._save()
+
+    def set_built_in_name(self, name: str) -> None:
+        with self._lock:
+            if self._preferences.set_built_in_name(name):
+                self._save()
+
     def skip(self, version: str) -> None:
         with self._lock:
             self._preferences.skip(version)
@@ -70,11 +90,11 @@ class Settings:
             if self._preferences.keep_seen(address, served):
                 self._save()
 
-    def update(self, theme=None, language=None, split=None) -> None:
-        """Change the theme, the language, the split, or several; ValueError, and nothing
-        changes, when none is given or any is wrong."""
+    def update(self, theme=None, language=None, split=None, identity=None) -> None:
+        """Change the theme, the language, the split, the person's identity ({name, email}),
+        or several; ValueError, and nothing changes, when none is given or any is wrong."""
         with self._lock:
-            if theme is None and language is None and split is None:
+            if theme is None and language is None and split is None and identity is None:
                 raise ValueError("nothing to change")
             changed = copy.deepcopy(self._preferences)
             if theme is not None:
@@ -83,6 +103,10 @@ class Settings:
                 changed.set_language(language)
             if split is not None:
                 changed.set_split(split)
+            if identity is not None:
+                if not isinstance(identity, dict) or set(identity) != {"name", "email"}:
+                    raise ValueError("an identity is a name and an e-mail address")
+                changed.set_identity(identity["name"], identity["email"])
             self._preferences = changed
             self._save()
 

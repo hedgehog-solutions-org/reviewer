@@ -127,7 +127,8 @@ const typeIn = (element: HTMLElement, text: string) => {
 };
 
 const asked = (http: { calls: readonly { method: string; path: string; body: unknown }[] }) => (
-  http.calls.filter((call) => call.method !== 'GET' || call.path.startsWith('/api/books/'))
+  http.calls.filter((call) => call.path !== '/api/repositories/refresh')
+    .filter((call) => call.method !== 'GET' || call.path.startsWith('/api/books/'))
     .map((call) => `${call.method} ${call.path}${call.method === 'PUT' ? ` ${(call.body as { value: string }).value}` : ''}`)
 );
 

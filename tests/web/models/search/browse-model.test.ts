@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { Answer } from '@api/answer';
+import { RecordType } from '@domain/book';
+import { Match, NO_FILTERS } from '@domain/search';
 import type { BookSearch, BookSummary } from '@typings/repository';
+import type { SearchFilters } from '@typings/search-filters';
 import { Translator } from '@i18n/translator';
 import Messages from '@models/messages';
 import BrowseModel from '@models/search/browse-model';
@@ -65,6 +68,7 @@ interface Asked {
   readonly repository: string;
   readonly text: string;
   readonly cursor: string | null;
+  readonly filters: SearchFilters;
   answer(status: number, payload: unknown): Promise<void>;
   fail(): Promise<void>;
 }
@@ -76,6 +80,7 @@ class FakeSearch {
     repository: string,
     text: string,
     cursor: string | null,
+    filters: SearchFilters,
   ): Promise<Answer<BookSearch>> => new Promise((resolve, reject) => {
     const settle = async (run: () => void): Promise<void> => {
       run();
@@ -89,6 +94,7 @@ class FakeSearch {
       repository,
       text,
       cursor,
+      filters,
       answer: (status, payload) => settle(() => resolve(answerOf<BookSearch>(status, payload))),
       fail: () => settle(() => reject(new Error('no server'))),
     });
@@ -131,7 +137,6 @@ describe('BrowseModel', () => {
     expect(model.loading).toBe(false);
     expect(ids(model)).toEqual(['b1', 'b2']);
     expect(model.hasMore).toBe(false);
-    expect(model.empty).toBe(null);
     expect(model.failure).toBe(null);
   });
 
@@ -214,31 +219,12 @@ describe('BrowseModel', () => {
     expect(search.asked.length).toBe(1);
   });
 
-  it('choosing another repository searches it with the text typed so far', async () => {
-    const { search, model } = setUp();
-    model.open('https://a.example.org');
-    model.type('Дом');
-    model.choose('https://b.example.org');
-    expect([search.last().repository, search.last().text]).toEqual(['https://b.example.org', 'Дом']);
-  });
-
-  it('an empty list says the repository has no books without a query, and nothing found with one', async () => {
-    const { search, model } = setUp();
-    model.open('https://a.example.org');
-    await search.last().answer(200, { books: [], next: null });
-    expect(model.empty).toBe(t('browseNoBooks'));
-    model.submit('ніщо');
-    await search.last().answer(200, { books: [], next: null });
-    expect(model.empty).toBe(t('browseNothing'));
-  });
-
   it('an unreachable repository can be retried, and the retry asks the same query again', async () => {
     const { search, model } = setUp();
     model.open('https://a.example.org');
     model.submit('Дом');
     await search.last().answer(502, { error: UNREACHABLE });
     expect(model.failure).toEqual({ text: t('browseUnreachable'), retry: true });
-    expect(model.empty).toBe(null);
     model.retry();
     expect(model.failure).toBe(null);
     expect(model.loading).toBe(true);
@@ -289,7 +275,7 @@ describe('BrowseModel', () => {
     expect(changes() > before).toBeTruthy();
   });
 
-  it('a result row shows the title, then place, years and archive reference, then records, accepted count, uploader and date', async () => {
+  it('a result row shows the title, its facts (place, years, archive file), then records, accepted count, uploader and date', async () => {
     const { search, model } = setUp();
     model.open('https://a.example.org');
 
@@ -309,18 +295,13 @@ describe('BrowseModel', () => {
     });
 
     const [row] = model.rows;
-    const [second, third] = row?.summary.lines ?? [];
     expect(row?.summary.title).toBe('Метрична книга, 1946');
 
-    expect(second?.pieces.map((p) => p.text)).toEqual([
-      'Домоткань', '1946–1948', [
-        'ДАДнО',
-        t('archiveFonds', { value: 'Р-6508' }),
-        t('archiveInventory', { value: '14' }),
-        t('archiveFile', { value: '164' }),
-      ].join(', ')]);
+    expect(row?.facts).toEqual({
+      place: 'Домоткань', years: '1946–1948', archive: { name: 'ДАДнО', reference: 'Р-6508-14-164' },
+    });
 
-    expect(third?.pieces.map((p) => [p.text, p.tone])).toEqual([
+    expect(row?.summary.lines[0]?.pieces.map((p) => [p.text, p.tone])).toEqual([
       [records(1), SummaryTone.Plain],
       [progress(0, 1), SummaryTone.Unreviewed],
       [t('bookUploader', { name: 'Olena' }), SummaryTone.Plain],
@@ -343,13 +324,10 @@ describe('BrowseModel', () => {
     });
 
     const [one, two] = model.rows;
+    expect(one?.facts).toEqual({ place: '', years: '1946', archive: { name: 'ЦДІАК', reference: '7' } });
+    expect(two?.facts).toEqual({ place: '', years: '1950', archive: null });
 
-    expect(one?.summary.lines[0]?.pieces.map((p) => p.text))
-      .toEqual(['1946', `ЦДІАК, ${t('archiveFile', { value: '7' })}`]);
-
-    expect(two?.summary.lines[0]?.pieces.map((p) => p.text)).toEqual(['1950']);
-
-    expect(two?.summary.lines[1]?.pieces.map((p) => [p.text, p.tone])).toEqual([
+    expect(two?.summary.lines[0]?.pieces.map((p) => [p.text, p.tone])).toEqual([
       [records(2), SummaryTone.Plain],
       [progress(2, 2), SummaryTone.Unreviewed],
       ['soon', SummaryTone.Plain]]);
@@ -444,11 +422,133 @@ describe('BrowseModel', () => {
     expect(model.beginDownload('b2')).toBe(true);
   });
 
-  it('nothing is said of an empty list while its first page is still being read', async () => {
-    const { search, model } = setUp();
-    model.open('https://a.example.org');
-    await search.last().answer(200, { books: [], next: null });
-    model.submit('ніщо');
-    expect(model.empty).toBe(null);
+  describe('with a match and filters', () => {
+    const FILTERED: SearchFilters = {
+      ...NO_FILTERS, match: Match.Broad, yearFrom: 1840, place: 'Домоткань',
+    };
+
+    it('asks with the match and the filters it was opened with', () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом', FILTERED);
+      expect([search.last().text, search.last().filters]).toEqual(['Дом', FILTERED]);
+    });
+
+    it('asks again at once when the filters change, with the text typed so far', () => {
+      const { search, timer, model } = setUp();
+      model.open('https://a.example.org');
+      model.type('Дом');
+      model.filter(FILTERED);
+      expect(timer.waiting).toBe(null);
+      expect([search.last().text, search.last().filters]).toEqual(['Дом', FILTERED]);
+    });
+
+    it('asks again after a pause when the filters change as they are typed', () => {
+      const { search, timer, model } = setUp();
+      model.open('https://a.example.org');
+      model.filterSoon(FILTERED);
+      expect(search.asked.length).toBe(1);
+      expect(timer.waiting).toBe(BrowseModel.DELAY);
+      timer.fire();
+      expect(search.last().filters).toEqual(FILTERED);
+    });
+
+    it('a pause with the same text and filters as asked asks nothing', async () => {
+      const { search, timer, model } = setUp();
+      model.open('https://a.example.org', '', FILTERED);
+      await search.last().answer(200, { books: [], next: null });
+      model.filterSoon({ ...FILTERED });
+      timer.fire();
+      expect(search.asked.length).toBe(1);
+    });
+
+    it('Load more asks the next page with the same text and filters, though others are typed', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом', FILTERED);
+      await search.last().answer(200, { books: [book('b1')], next: 'c2' });
+      model.filterSoon(NO_FILTERS);
+      model.more();
+      expect([search.last().text, search.last().cursor, search.last().filters]).toEqual(['Дом', 'c2', FILTERED]);
+    });
+
+    it('drops the answer to filters that were changed since', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org');
+      const first = search.last();
+      model.filter(FILTERED);
+      await search.last().answer(200, { books: [book('new')], next: null });
+      await first.answer(200, { books: [book('old')], next: null });
+      expect(ids(model)).toEqual(['new']);
+    });
+
+    it('asks for no book with a type of record asked for, and that is no failure', () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом', { ...NO_FILTERS, types: [RecordType.Birth] });
+      expect(search.asked.length).toBe(0);
+      expect([model.unasked, model.loading, model.failure]).toEqual([true, false, null]);
+      model.filter(NO_FILTERS);
+      expect(search.asked.length).toBe(1);
+      expect(model.unasked).toBe(false);
+    });
+  });
+
+  describe('a page that brings nothing new but has a next', () => {
+    it('is read on by itself, up to five pages in a row, then the rest is left to Load more', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом');
+      await search.last().answer(200, { books: [], next: 'c1' });
+
+      await [2, 3, 4, 5].reduce(async (before, page) => {
+        await before;
+        expect(model.loading).toBe(true);
+        await search.last().answer(200, { books: [], next: `c${page}` });
+      }, Promise.resolve());
+
+      await search.last().answer(200, { books: [], next: 'c6' });
+      expect(search.asked.map((asked) => asked.cursor)).toEqual([null, 'c1', 'c2', 'c3', 'c4', 'c5']);
+      expect([ids(model), model.loading, model.hasMore]).toEqual([[], false, true]);
+    });
+
+    it('closed while a page is read on, drops what it brings: nothing more is asked, no change told', async () => {
+      const { search, model, changes } = setUp();
+      model.open('https://a.example.org', 'Дом');
+      await search.last().answer(200, { books: [], next: 'c1' });
+      const readOn = search.last();
+      model.close();
+      const told = changes();
+      await readOn.answer(200, { books: [], next: 'c2' });
+      expect(search.asked.map((asked) => asked.cursor)).toEqual([null, 'c1']);
+      expect([changes(), model.loading]).toEqual([told, false]);
+    });
+
+    it('stops reading on once a page brings a book', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом');
+      await search.last().answer(200, { books: [], next: 'c1' });
+      await search.last().answer(200, { books: [book('b1')], next: 'c2' });
+      expect(search.asked.length).toBe(2);
+      expect([ids(model), model.loading, model.hasMore]).toEqual([['b1'], false, true]);
+    });
+
+    it('is read on after Load more too, which stays loading until something comes', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org');
+      await search.last().answer(200, { books: [book('b1')], next: 'c1' });
+      model.more();
+      await search.last().answer(200, { books: [], next: 'c2' });
+      expect(model.loadingMore).toBe(true);
+      await search.last().answer(200, { books: [book('b2')], next: null });
+      expect([ids(model), model.loadingMore]).toEqual([['b1', 'b2'], false]);
+    });
+
+    it('drops what a page read on brings once the search has changed', async () => {
+      const { search, model } = setUp();
+      model.open('https://a.example.org', 'Дом');
+      await search.last().answer(200, { books: [], next: 'c1' });
+      const readOn = search.last();
+      model.submit('Київ');
+      await readOn.answer(200, { books: [book('old')], next: null });
+      expect(ids(model)).toEqual([]);
+      expect(search.last().text).toBe('Київ');
+    });
   });
 });

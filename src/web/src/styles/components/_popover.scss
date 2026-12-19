@@ -1,0 +1,239 @@
+@use "../abstracts/variables" as *;
+@use "../abstracts/mixins" as *;
+
+// WHY: drawn over what is under it, within the box it was opened in, where its anchor says
+.popover {
+  position: absolute;
+  z-index: $z-popover;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: $radius-dialog;
+  background: var(--card);
+  box-shadow: $popover-shadow;
+  color: var(--text);
+  font-family: $font-ui;
+
+  &__title {
+    @include no-select;
+    margin: 2px 4px 8px;
+    color: var(--muted);
+    font: $weight-semibold #{$text-xs}/1.3 $font-ui;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  // WHY: a long list scrolls in its own bounds, so what stands under it stays in the window
+  &__list {
+    max-height: $popover-list-height;
+    margin-top: 8px;
+    overflow-y: auto;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: $radius-lg;
+    background: none;
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+    text-align: left;
+    cursor: pointer;
+
+    & + & {
+      margin-top: 2px;
+    }
+
+    &:hover {
+      background: var(--control-hover);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -2px;
+    }
+
+    &--on,
+    &--on:hover {
+      background: var(--selected);
+    }
+
+    &--all {
+      margin-bottom: 5px;
+    }
+  }
+
+  &__item-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  &__item-name,
+  &__item-note {
+    @include ellipsis;
+  }
+
+  &__item-note {
+    color: var(--faint);
+    font-size: $text-xs;
+  }
+
+  &__item-count {
+    flex: none;
+    margin-left: auto;
+    color: var(--faint);
+    font: $weight-medium #{$text-xs}/1 $font-ui;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+
+  &__check,
+  &__radio {
+    flex: none;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 1px solid var(--control-line);
+    background: var(--control);
+  }
+
+  &__check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: $radius-sm;
+    color: #fff;
+
+    &--on {
+      border-color: var(--selected-edge);
+      background: var(--selected-edge);
+    }
+  }
+
+  &__tick {
+    width: 12px;
+    height: 12px;
+    stroke-width: 2.6;
+  }
+
+  &__radio {
+    border-radius: 50%;
+
+    &--on {
+      border: 5px solid var(--selected-edge);
+    }
+  }
+
+  &__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 0 4px;
+  }
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+
+    &--apart {
+      margin-top: 10px;
+      padding: 10px 4px 2px;
+      border-top: 1px solid var(--card-line);
+    }
+  }
+
+  &__caption {
+    color: var(--muted);
+    font: $weight-medium #{$text-xs}/1.2 $font-ui;
+  }
+
+  &__input {
+    box-sizing: border-box;
+    width: 100%;
+    height: 32px;
+    padding: 0 9px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-lg;
+    background: var(--control);
+    color: var(--text);
+    font: #{$text-md} $font-ui;
+
+    &::placeholder {
+      color: var(--placeholder);
+    }
+
+    &:focus {
+      border-color: var(--selected-edge);
+      box-shadow: 0 0 0 2px var(--value-focus);
+      outline: none;
+    }
+
+    &[aria-invalid="true"] {
+      border-color: var(--error-line);
+      background: var(--error);
+    }
+
+    &::-webkit-search-cancel-button {
+      display: none;
+    }
+  }
+
+  & > &__input {
+    width: calc(100% - 8px);
+    margin: 0 4px;
+  }
+
+  &__presets {
+    display: flex;
+    gap: 6px;
+    margin: 10px 4px 0;
+  }
+
+  &__preset {
+    flex: none;
+    height: $chip-height;
+    padding: 0 12px;
+    border: 1px solid var(--control-line);
+    border-radius: $chip-height * .5;
+    background: var(--control);
+    color: var(--muted);
+    font: $weight-medium #{$text-sm}/1 $font-ui;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      border-color: var(--info-strong-line);
+      background: var(--info);
+      color: var(--info-text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+  }
+
+  &__problem {
+    margin: 8px 4px 0;
+    color: var(--error-text);
+    font-size: $text-xs;
+  }
+
+  &__note {
+    margin: 10px 4px 14px;
+    color: var(--faint);
+    font-size: $text-xs;
+  }
+}

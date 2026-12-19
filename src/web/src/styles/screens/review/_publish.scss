@@ -13,9 +13,21 @@
   &__repository {
     display: flex;
     gap: 8px;
-    align-items: center;
+    align-items: baseline;
     padding: 3px 0;
     font-size: $text-md;
+  }
+
+  &__repository-name,
+  &__named {
+    font-weight: $weight-semibold;
+  }
+
+  &__repository-address {
+    @include ellipsis;
+    min-width: 0;
+    color: var(--muted);
+    font-size: $text-sm;
   }
 
   &__question {

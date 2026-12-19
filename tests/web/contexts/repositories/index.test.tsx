@@ -117,7 +117,7 @@ const told = () => allElements('.probe__notice').filter((notice) => notice.textC
 interface Made { calls: readonly { method: string; path: string; body?: unknown }[] }
 
 const calls = (http: Made, method: string) => (
-  http.calls.filter((call) => call.method === method)
+  http.calls.filter((call) => call.method === method && call.path !== '/api/repositories/refresh')
 );
 
 const reads = (http: Made) => (

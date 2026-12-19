@@ -45,7 +45,6 @@ export enum KeptSide {
 
 export enum SignInNeed {
   Name = 'name',
-  Consent = 'consent',
 }
 
 export enum RefusalCode {
@@ -56,7 +55,6 @@ export enum RefusalCode {
   UnreadableLink = 'unreadable_link',
   BadAnswer = 'bad_answer',
   NameRequired = 'name_required',
-  ConsentRequired = 'consent_required',
   WrongCode = 'wrong_code',
   TooManyRequests = 'too_many_requests',
   Behind = 'behind',

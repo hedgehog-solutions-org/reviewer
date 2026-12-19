@@ -1,4 +1,3 @@
-import { useLayoutEffect, useRef } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import Theme from '@domain/app';
 import Enums from '@domain/enums';
@@ -7,11 +6,6 @@ import { useTranslator } from '@i18n/provider';
 const ThemeChoice = () => {
   const i18n = useTranslator();
   const { state, saveSettings } = useApp();
-  const select = useRef<HTMLSelectElement>(null);
-
-  useLayoutEffect(() => {
-    select.current?.focus();
-  }, []);
 
   const choose = (value: string) => {
     saveSettings({ theme: Enums.parse(Theme, value) ?? Theme.System });
@@ -26,7 +20,6 @@ const ThemeChoice = () => {
 
         <select
           id="settings-theme"
-          ref={select}
           className="settings__select settings__select--theme"
           value={state.theme}
           onChange={(event) => choose(event.currentTarget.value)}

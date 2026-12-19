@@ -22,7 +22,7 @@ from reviewer.application.accounts import SessionNotRemoved, SignInNeeded
 from reviewer.application.publishing import NotNoted
 from reviewer.application.repository import RepositoryError
 from reviewer.application.syncing import Refused
-from reviewer.composition import build_accounts, build_downloads, build_messages, build_syncing
+from reviewer.composition import build_accounts, build_downloads, build_local_search, build_messages, build_syncing
 from reviewer.domain.spec import SPEC_MAJOR
 from reviewer.infrastructure.http_repository import HttpRepository
 from reviewer.interfaces.cli.dev_server import build_server, main
@@ -64,7 +64,9 @@ class ServerCase(unittest.TestCase):
         syncing = build_syncing(self.session, accounts, FixedClock()) if accounts else None
         downloads = build_downloads(self.session, accounts, syncing.lock) if accounts else None
         messages = build_messages(accounts, self.session.settings) if accounts else None
-        self.server = make_server(self.session, 0, accounts=accounts, syncing=syncing, downloads=downloads, messages=messages)
+        local = build_local_search(self.session, syncing.lock if syncing else threading.Lock(), FixedClock())
+        self.server = make_server(self.session, 0, accounts=accounts, syncing=syncing, downloads=downloads, messages=messages,
+                                  local=local)
         self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -420,8 +422,8 @@ class SessionTest(ServerCase):
         status, state = self.json("GET", "/api/state")
         self.assertEqual(status, 200)
         self.assertEqual(state, {"folder": None, "name": None, "position": None, "theme": "system", "language": "", "split": 0.5,
-                                 "version": VERSION, "spec": SPEC, "desktop": False, "updates": False,
-                                 "recent": []})
+                                 "identity": {"name": "", "email": ""}, "version": VERSION, "spec": SPEC, "desktop": False,
+                                 "updates": False, "recent": []})
         self.assertRegex(SPEC, r"^\d+\.\d+$")
         self.assertRegex(VERSION, r"^\d+\.\d+\.\d+$")
         status, body = self.json("GET", "/api/books")
@@ -505,6 +507,15 @@ class SessionTest(ServerCase):
         self.assertEqual(self.call("PUT", "/api/settings", {"theme": "pink"})[0], 400)
         self.assertEqual(self.call("PUT", "/api/settings", {})[0], 400)
         self.assertEqual(self.json("GET", "/api/state")[1]["theme"], "dark")
+
+    def test_set_identity(self):
+        identity = {"name": "Олена", "email": "olena@example.org"}
+        status, state = self.json("PUT", "/api/settings", {"identity": identity})
+        self.assertEqual((status, state["identity"]), (200, identity))
+        for bad in ("Олена", {"name": "Олена"}, {"name": 5, "email": ""}, {"name": "", "email": "a b@example.org"}):
+            self.assertEqual(self.call("PUT", "/api/settings", {"identity": bad})[0], 400, bad)
+        self.assertEqual(self.json("GET", "/api/state")[1]["identity"], identity)
+        self.assertEqual(make_settings(self.settings_path).identity, identity)
 
     def test_a_position_with_a_number_for_its_record_is_dropped(self):
         root = self.tree("books")
@@ -811,6 +822,14 @@ class RepositoriesTest(ServerCase):
                                                   "builtIn": True, "account": None}]})
         self.assertEqual(self.fake.requests, [])
 
+    def test_refresh_names_each_repository_as_it_names_itself(self):
+        self.fake.name = "The Repository"
+        status, body = self.json("POST", "/api/repositories/refresh")
+        self.assertEqual((status, [r["name"] for r in body["repositories"]]), (200, ["The Repository"]))
+        self.fake.refuse_connections = True
+        self.assertEqual(self.json("POST", "/api/repositories/refresh"), (200, body))
+        self.assertEqual(self.json("GET", "/api/repositories"), (200, body))
+
     def test_add_and_remove(self):
         with FakeRepository() as other:
             other.name = "Other"
@@ -839,10 +858,8 @@ class RepositoriesTest(ServerCase):
         status, body = self.json("POST", "/api/repositories/session", self.session_body())
         self.assertEqual((status, body["need"]), (422, "name"))
         self.assertEqual(body["error"], "A first sign-in needs a name.")
-        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена"))
-        self.assertEqual((status, body["need"]), (422, "consent"))
         status, body = self.json("POST", "/api/repositories/session",
-                                 self.session_body(name="Олена", consent=True, rules=True))
+                                 self.session_body(name="Олена", rules=True))
         self.assertEqual(status, 200)
         self.assertEqual(set(body), {"account"})
         self.assertEqual(set(body["account"]), {"id", "name", "role"})
@@ -851,13 +868,13 @@ class RepositoriesTest(ServerCase):
 
     def test_the_rules_confirmed_go_with_the_sign_in(self):
         self.code()
-        body = self.session_body(name="Олена", consent=True, rules=True)
+        body = self.session_body(name="Олена", rules=True)
         self.assertEqual(self.json("POST", "/api/repositories/session", body)[0], 200)
         self.assertEqual(json.loads(self.fake.requests[-1]["body"])["rules"], True)
         self.assertIn(self.email, self.fake.rules_confirmed)
 
     def test_the_rules_are_sent_only_when_the_page_sends_them(self):
-        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True))
+        status, body = self.json("POST", "/api/repositories/session", self.session_body(name="Олена"))
         self.assertEqual((status, body["code"]), (422, "rules_required"))
         self.assertNotIn("rules", json.loads(self.fake.requests[-1]["body"]))
 
@@ -880,14 +897,14 @@ class RepositoriesTest(ServerCase):
         self.assertEqual((status, body["code"]), (401, "wrong_code"))
 
     def test_sign_out(self):
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True, rules=True))
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", rules=True))
         self.json("POST", "/api/repositories/session", self.session_body(rules=True))
         self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
                          (200, {"sessionEnded": True}))
         self.assertIsNone(self.json("GET", "/api/repositories")[1]["repositories"][0]["account"])
 
     def test_sign_out_when_the_repository_is_gone(self):
-        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", consent=True, rules=True))
+        self.json("POST", "/api/repositories/session", self.session_body(name="Олена", rules=True))
         self.fake.refuse_connections = True
         self.assertEqual(self.json("DELETE", "/api/repositories/session", {"repository": self.address}),
                          (200, {"sessionEnded": False}))
@@ -914,8 +931,6 @@ class RepositoriesTest(ServerCase):
                 ("POST", "/api/repositories/code", {"repository": self.address}),
                 ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": 1}),
                 ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": "1",
-                                                       "consent": "yes"}),
-                ("POST", "/api/repositories/session", {"repository": self.address, "email": "a", "code": "1",
                                                        "rules": "yes"}),
                 ("DELETE", "/api/repositories/session", {}), ("POST", "/api/repositories", b"not json")):
             self.assertEqual(self.json(method, path, body), (400, {"error": "malformed request"}), (method, path, body))
@@ -926,8 +941,7 @@ class RepositoriesTest(ServerCase):
         answers.append(self.call("POST", "/api/repositories/code", {"repository": self.address, "email": self.email}))
         code = self.fake.code_for(self.email)
         answers.append(self.call("POST", "/api/repositories/session", {
-            "repository": self.address, "email": self.email, "code": code, "name": "Олена", "consent": True,
-            "rules": True}))
+            "repository": self.address, "email": self.email, "code": code, "name": "Олена", "rules": True}))
         answers.append(self.call("GET", "/api/repositories"))
         answers.append(self.call("GET", "/api/state"))
         with FakeRepository() as other:
@@ -976,6 +990,128 @@ class RepositoriesTest(ServerCase):
         answer = api.answer("POST", Request(parts + ["session"], lambda: {"repository": "a", "email": "b", "code": "c"}))
         self.assertEqual((answer.status, answer.payload), (409, {
             "error": "sign in first", "code": "sign_in_needed", "repository": "http://127.0.0.1:9"}))
+
+
+class LocalRoutesTest(ServerCase):
+    """The routes of the books on this computer: two local books beneath a recent folder."""
+
+    def setUp(self):
+        super().setUp()
+        self.root = self.tree("books")
+        self.session.open(str(self.root))
+        self.session.close()
+
+    def test_books(self):
+        status, body = self.json("GET", "/api/local/books")
+        self.assertEqual((status, [(b["folder"], b["name"], b["title"]) for b in body["books"]]), (200, [
+            (str(self.root), "Книга 1946", "Тестова книга"), (str(self.root), "інше/b2", "Друга книга")]))
+        status, body = self.json("GET", "/api/local/books?q=" + urllib.parse.quote("друга"))
+        self.assertEqual((status, [b["name"] for b in body["books"]]), (200, ["інше/b2"]))
+        self.assertEqual(self.json("GET", "/api/local/books?q=" + "x" * 201),
+                         (400, {"error": "the search text is too long"}))
+
+    def test_records(self):
+        status, body = self.json("GET", "/api/local/records?q=" + urllib.parse.quote("стадн"))
+        self.assertEqual((status, body["capped"], [h["record"]["id"] for h in body["hits"]]), (200, False, [R2]))
+        self.assertEqual(self.json("GET", "/api/local/records?q=a"),
+                         (400, {"error": "type a word of two letters or more"}))
+        self.assertEqual(self.json("GET", "/api/local/records")[0], 400)
+
+    def get(self, route, **query):
+        return self.json("GET", f"/api/local/{route}?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote))
+
+    def test_books_with_the_match_and_the_filters(self):
+        def rewrite(change):
+            path = self.root / "інше" / "b2" / "t.json"
+            book = json.loads(path.read_text(encoding="utf-8"))
+            change(book)
+            path.write_text(dump(book), encoding="utf-8")
+        rewrite(lambda book: book.update(title="Бугаєнко", place="Кам'янське", yearFrom=1900, yearTo=1910,
+                                         archive={"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"}))
+
+        def names(**query):
+            return [b["name"] for b in self.get("books", **query)[1]["books"]]
+        self.assertEqual(names(q="бугай"), [])
+        self.assertEqual(names(q="бугай", match="90"), ["інше/b2"])
+        self.assertEqual(names(q="193-2-187"), ["інше/b2"])
+        self.assertEqual(names(place="КАМЯНСЬКЕ"), ["інше/b2"])
+        self.assertEqual(names(yearFrom="1946"), ["Книга 1946"])
+        self.assertEqual(names(yearTo="1905"), ["інше/b2"])
+        self.assertEqual(names(archive="ДАКО"), ["інше/b2"])
+        self.assertEqual(names(archive="ДАДнО", reference="р-6508"), ["Книга 1946"])
+        self.assertEqual(names(reference="193-2"), ["інше/b2"])
+        self.assertEqual(names(q="", match="", place="", yearFrom="", yearTo="", archive="", reference=""), ["Книга 1946", "інше/b2"])
+        [row] = self.get("books", archive="ДАКО")[1]["books"]
+        self.assertEqual(row["archive"], {"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"})
+
+    def test_a_place_an_archive_or_a_reference_over_200_characters_is_refused(self):
+        for route in ("books", "records"):
+            for key in ("place", "archive", "reference"):
+                status, body = self.get(route, q="книга", **{key: "а" * 201})
+                self.assertEqual((status, body), (400, {"error": "the place, the archive and the reference are at most 200 characters"}))
+                self.assertEqual(self.get(route, q="книга", **{key: "а" * 200})[0], 200)
+
+    def test_records_with_the_match_and_the_filters(self):
+        def ids(**query):
+            return [h["record"]["id"] for h in self.get("records", **query)[1]["hits"]]
+        self.assertEqual(ids(q="стадник", match="90"), [R2])
+        self.assertEqual(ids(q="стаонк", match="75"), [R2])
+        self.assertEqual(ids(q="стаонк", match="90"), [])
+        self.assertEqual(ids(q="запис", type="other"), [B2])
+        self.assertEqual(ids(q="запис", type="birth,death"), [])
+        self.assertEqual(ids(q="стадник", type="birth", yearFrom="1946", yearTo="1946"), [R2])
+        self.assertEqual(ids(q="стадник", yearFrom="1947"), [])
+        self.assertEqual(ids(q="стадник", place="домоткань", archive="ДАДнО", reference="Р-6508"), [R2])
+        self.assertEqual(ids(q="стадник", archive="ДАКО"), [])
+        status, body = self.get("records", q="запис", type="other")
+        self.assertEqual((status, body["capped"], body["hits"][0]["book"]["archive"]["name"]), (200, False, "ДАДнО"))
+
+    def test_a_value_that_is_not_taken_is_a_400_with_its_sentence(self):
+        for route, query, sentence in (
+                ("books", dict(match="60"), "the match must be 100, 90, 75, 50 or 30"),
+                ("records", dict(q="стадник", match="9"), "the match must be 100, 90, 75, 50 or 30"),
+                ("records", dict(q="стадник", type="baptism"), "the type must be one or more of birth, marriage, death and other, "
+                                                               "with commas between"),
+                ("records", dict(q="стадник", type="birth,"), "the type must be one or more of birth, marriage, death and other, "
+                                                              "with commas between"),
+                ("books", dict(yearFrom="0"), "a year must be a whole number from 1 to 9999"),
+                ("books", dict(yearTo="10000"), "a year must be a whole number from 1 to 9999"),
+                ("records", dict(q="стадник", yearFrom="abc"), "a year must be a whole number from 1 to 9999"),
+                ("places", dict(q="x" * 201), "the search text is too long")):
+            self.assertEqual(self.get(route, **query), (400, {"error": sentence}), (route, query))
+
+    def test_the_type_is_not_a_parameter_of_a_book_search(self):
+        self.assertEqual(len(self.get("books", type="baptism")[1]["books"]), 2)
+
+    def test_places(self):
+        self.assertEqual(self.json("GET", "/api/local/places"), (200, {"places": [{"place": "Домоткань", "books": 2}]}))
+        self.assertEqual(self.get("places", q=" ДОМОТ "), (200, {"places": [{"place": "Домоткань", "books": 2}]}))
+        self.assertEqual(self.get("places", q="nowhere"), (200, {"places": []}))
+
+    def test_archives(self):
+        self.assertEqual(self.json("GET", "/api/local/archives"), (200, {"archives": [{"name": "ДАДнО", "books": 2}]}))
+
+    def test_what_is_no_route(self):
+        self.assertEqual(self.call("POST", "/api/local/places", {})[0], 404)
+        self.assertEqual(self.call("GET", "/api/local/archives/x")[0], 404)
+
+    def test_open(self):
+        status, state = self.json("POST", "/api/local/open", {"folder": str(self.root), "name": "інше/b2"})
+        self.assertEqual((status, state["folder"], state["position"]),
+                         (200, str(self.root), {"book": "інше/b2", "record": B2}))
+        status, state = self.json("POST", "/api/local/open",
+                                  {"folder": str(self.root), "name": "Книга 1946", "record": R2})
+        self.assertEqual((status, state["position"]), (200, {"book": "Книга 1946", "record": R2}))
+
+    def test_what_cannot_be_opened(self):
+        self.assertEqual(self.json("POST", "/api/local/open", {"folder": str(self.tmp), "name": "Книга 1946"}),
+                         (400, {"error": "that folder is not one of your recent folders"}))
+        self.assertEqual(self.json("POST", "/api/local/open", {"folder": str(self.root), "name": "none"}),
+                         (400, {"error": "no such book in that folder"}))
+        for bad in ({}, {"folder": str(self.root)}, {"folder": 5, "name": "x"},
+                    {"folder": str(self.root), "name": "Книга 1946", "record": 5}):
+            self.assertEqual(self.json("POST", "/api/local/open", bad), (400, {"error": "malformed request"}), bad)
+        self.assertEqual(self.call("GET", "/api/local/open")[0], 404)
 
 
 class MessagesTest(ServerCase):
@@ -1047,7 +1183,7 @@ class SyncRoutesCase(ServerCase):
     def sign_in(self):
         self.repositories.request_code(self.address, "olena@example.org")
         self.repositories.sign_in(self.address, "olena@example.org", self.fake.code_for("olena@example.org"),
-                                  "Олена", True, rules=True)
+                                  "Олена", rules=True)
 
     def edit(self, child):
         version = json.loads(self.call("GET", "/api/books/0")[2])["version"]
@@ -1057,7 +1193,7 @@ class SyncRoutesCase(ServerCase):
         repo = HttpRepository(self.address, timeout=5)
         repo.request_code("bohdan@example.org")
         token = repo.open_session("bohdan@example.org", self.fake.code_for("bohdan@example.org"),
-                                  "Богдан", True, rules=True)["token"]
+                                  "Богдан", rules=True)["token"]
         row = next(r for r in repo.changes(self.book, 0, None)["records"] if r["id"] == R2)
         content = row["content"] | {"fields": {"child": child}}
         [taken] = repo.push(token, self.book, [{"kind": "edit", "record": R2, "version": row["version"],
@@ -1658,6 +1794,96 @@ class DownloadRoutesTest(ServerCase):
         self.assertEqual((status, answer["code"], answer["details"]), (410, "book_removed", {"note": "Ні."}))
         self.fake.refuse_connections = True
         self.assertEqual(self.records(dunai), (502, {"error": "the repository cannot be reached"}))
+
+    def books(self, **query):
+        query = {"repository": self.address} | query
+        return self.json("GET", "/api/repositories/books?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote))
+
+    def test_search_with_the_match_and_the_filters(self):
+        other = json.loads((self.tmp / "books" / "інше" / "b2" / "t.json").read_text(encoding="utf-8"))
+        other.update(title="Бугаєнко", place="Кам'янське", yearFrom=1900, yearTo=1910, archive={"name": "ДАБО"})
+        other["parts"][0]["records"] = []
+        close = self.fake.seed(other)
+
+        def ids(**query):
+            return [b["id"] for b in self.books(**query)[1]["books"]]
+        self.assertEqual(ids(q="бугай"), [])
+        self.assertEqual(ids(q="бугай", match="90"), [close])
+        self.assertEqual(ids(place="камянське"), [close])
+        self.assertEqual(ids(yearFrom="1946"), [self.book])
+        self.assertEqual(ids(yearTo="1905"), [close])
+        self.assertEqual(ids(archive="ДАБО"), [close])
+        self.assertEqual(ids(reference="р-6508-14"), [self.book])
+        self.assertEqual(ids(q="", match="", place="", yearFrom="", yearTo="", archive="", reference=""), [close, self.book])
+        self.assertEqual(urllib.parse.unquote(self.fake.requests[-1]["path"]), "/v1/books")  # empty values are not sent
+        ids(q="бугай", match="75", place="Кам", yearFrom="1900", yearTo="1910", archive="ДАБО", reference="1", type="birth")
+        self.assertEqual(urllib.parse.unquote(self.fake.requests[-1]["path"]),
+                         "/v1/books?q=бугай&match=75&place=Кам&yearFrom=1900&yearTo=1910&archiveName=ДАБО&reference=1")  # no type
+
+    def test_search_refusals_of_the_filters_are_the_apps_own_and_nothing_is_asked(self):
+        before = len(self.fake.requests)
+        self.assertEqual(self.books(match="60"), (400, {"error": "the match must be 100, 90, 75, 50 or 30"}))
+        self.assertEqual(self.books(yearFrom="0"), (400, {"error": "a year must be a whole number from 1 to 9999"}))
+        self.assertEqual(self.books(yearTo="abc"), (400, {"error": "a year must be a whole number from 1 to 9999"}))
+        self.assertEqual(len(self.fake.requests), before)
+
+    def test_record_search_with_the_match_and_the_filters(self):
+
+        def ids(q, **query):
+            asked = urllib.parse.urlencode({"q": q} | query, quote_via=urllib.parse.quote)
+            return [h["record"]["id"] for h in self.records("&" + asked)[1]["hits"]]
+        self.assertEqual(ids("дунаю"), [])
+        self.assertEqual(ids("дунаю", match="90"), [R1])
+        self.assertEqual(ids("дунай", type="birth,death"), [R1])
+        self.assertEqual(ids("дунай", type="death"), [])
+        self.assertEqual(ids("дунай", type="other"), [])
+        self.assertEqual(ids("дунай", yearFrom="1946", yearTo="1946"), [R1])
+        self.assertEqual(ids("дунай", yearFrom="1947"), [])
+        self.assertEqual(ids("дунай", place="домоткань", reference="164"), [R1])
+        self.assertEqual(ids("дунай", place="nowhere"), [])
+        ids("дунай", match="30", type="death,birth", yearFrom="1900", yearTo="1950", place="Дом", archive="ДАДнО", reference="1")
+        self.assertEqual(urllib.parse.unquote(self.fake.requests[-1]["path"]),
+                         "/v1/records?q=дунай&match=30&type=birth,death&yearFrom=1900&yearTo=1950&place=Дом&archiveName=ДАДнО&reference=1")
+
+    def test_record_search_refusals_of_the_filters_are_the_apps_own_and_nothing_is_asked(self):
+        before = len(self.fake.requests)
+        sentence = "the type must be one or more of birth, marriage, death and other, with commas between"
+        self.assertEqual(self.records("&q=dunay&type=baptism"), (400, {"error": sentence}))
+        self.assertEqual(self.records("&q=dunay&match=1"), (400, {"error": "the match must be 100, 90, 75, 50 or 30"}))
+        self.assertEqual(self.records("&q=dunay&yearTo=10000"), (400, {"error": "a year must be a whole number from 1 to 9999"}))
+        self.assertEqual(len(self.fake.requests), before)
+
+    def places(self, **query):
+        query = {"repository": self.address} | query
+        return self.json("GET", "/api/repositories/places?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote))
+
+    def archives(self, **query):
+        query = {"repository": self.address} | query
+        return self.json("GET", "/api/repositories/archives?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote))
+
+    def test_places(self):
+        self.assertEqual(self.places(), (200, {"places": [{"place": "Домоткань", "books": 1}]}))
+        self.assertEqual(self.places(q=" ДОМОТ "), (200, {"places": [{"place": "Домоткань", "books": 1}]}))
+        self.assertEqual(urllib.parse.unquote(self.fake.requests[-1]["path"]), "/v1/places?q=ДОМОТ")
+        self.assertEqual(self.places(q="nowhere"), (200, {"places": []}))
+
+    def test_archives(self):
+        self.assertEqual(self.archives(), (200, {"archives": [{"name": "ДАДнО", "books": 1}]}))
+        self.assertEqual(self.fake.requests[-1]["path"], "/v1/archives")
+
+    def test_places_and_archives_refusals(self):
+        for call in (self.places, self.archives):
+            self.assertEqual(self.json("GET", f"/api/repositories/{call.__name__}"), (400, {"error": "malformed request"}))
+            self.assertEqual(self.json("GET", f"/api/repositories/{call.__name__}?repository=https://elsewhere.example.org"),
+                             (400, {"error": "no such repository"}))
+            self.fake.fail_next(429, {"error": {"code": "too_many_requests", "message": "Slow down."}})
+            status, answer = call()
+            self.assertEqual((status, answer["code"], answer["details"]), (429, "too_many_requests", {"retryAfter": 60}))
+            self.fake.refuse_connections = True
+            self.assertEqual(call(), (502, {"error": "the repository cannot be reached"}))
+            self.fake.refuse_connections = False
+        self.assertEqual(self.places(q="x" * 201), (400, {"error": "the search text is too long"}))
+        self.assertEqual(self.call("POST", "/api/repositories/places", {})[0], 404)
 
     def test_refusals(self):
         (self.folder / "t.json").write_text("{}", encoding="utf-8")

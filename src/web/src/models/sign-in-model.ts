@@ -9,13 +9,11 @@ export enum SignInField {
   Email = 'email',
   Code = 'code',
   Name = 'name',
-  Consent = 'consent',
   Rules = 'rules',
 }
 
 export enum Complaint {
   NameMissing = 'signInNameMissing',
-  ConsentMissing = 'signInConsentMissing',
   RulesMissing = 'signInRulesMissing',
 }
 
@@ -23,13 +21,7 @@ export interface Typed {
   readonly email: string;
   readonly code: string;
   readonly name: string;
-  readonly consent: boolean;
   readonly rules: boolean;
-}
-
-export interface Asks {
-  readonly name: boolean;
-  readonly consent: boolean;
 }
 
 export interface Problem {
@@ -42,31 +34,28 @@ export interface FocusRequest {
   readonly tick: number;
 }
 
-export const checkSignIn = (typed: Typed, asks: Asks): Problem | null => {
+// WHY: a first sign-in is the one a repository asks a name for.
+export const checkSignIn = (typed: Typed, first: boolean): Problem | null => {
   if (!typed.code.trim()) {
     return { field: SignInField.Code, complaint: null };
   }
 
-  if (!typed.rules) {
-    return { field: SignInField.Rules, complaint: Complaint.RulesMissing };
-  }
-
-  if (asks.name && !typed.name.trim()) {
+  if (first && !typed.name.trim()) {
     return { field: SignInField.Name, complaint: Complaint.NameMissing };
   }
 
-  if (asks.consent && !typed.consent) {
-    return { field: SignInField.Consent, complaint: Complaint.ConsentMissing };
+  // WHY: signing in is agreeing to the rules; only a first sign-in says so with a tick.
+  if (first && !typed.rules) {
+    return { field: SignInField.Rules, complaint: Complaint.RulesMissing };
   }
 
   return null;
 };
 
-export const signInRequest = (address: string, typed: Typed, asks: Asks): SignInRequest => ({
+export const signInRequest = (address: string, typed: Typed, first: boolean): SignInRequest => ({
   repository: address,
   email: typed.email.trim(),
   code: typed.code.trim(),
-  ...(asks.name ? { name: typed.name.trim() } : {}),
-  ...(asks.consent ? { consent: true } : {}),
+  ...(first ? { name: typed.name.trim() } : {}),
   rules: true,
 });

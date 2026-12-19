@@ -74,10 +74,21 @@ class FakeCase(unittest.TestCase):
         self.assertEqual((answer.status, answer.body["revision"]), (201, 1))
         self.book = answer.body["id"]
 
+    def seed_with_years(self, first, last) -> str:
+        """A book of the fake with the years of the book `first` and `last`, one left out when it is None. The
+        protocol's document has both; a repository that holds an older or a hand-made book may not."""
+        book = self.fake.seed(variant())
+        for key, value in (("yearFrom", first), ("yearTo", last)):
+            if value is None:
+                del self.fake.books[book].header[key]
+            else:
+                self.fake.books[book].header[key] = value
+        return book
+
     def sign_in(self, email, name):
         self.assertEqual(self.http.call("POST", "/v1/auth/code", {"email": email}).status, 204)
         answer = self.http.call("POST", "/v1/auth/session",
-                                {"email": email, "code": self.fake.code_for(email), "name": name, "consent": True, "rules": True})
+                                {"email": email, "code": self.fake.code_for(email), "name": name, "rules": True})
         return answer.body["token"]
 
     def changes(self, since=0, token=None):
@@ -922,6 +933,277 @@ class RecordSearchTest(FakeCase):
         self.assertEqual(self.search("дунай", cursor="bad").status, 400)
 
 
+def variant(years=None, **header):
+    """document() with these keys of the header changed (a key `None` is taken out) and, for `years`
+    (yearFrom, yearTo), the years of the book, of its parts and of its records moved into them."""
+    book = document()
+    for key, value in header.items():
+        if value is None:
+            book.pop(key, None)
+        else:
+            book[key] = value
+    if years:
+        book["yearFrom"], book["yearTo"] = years
+        for part in book["parts"]:
+            part.pop("yearFrom", None)
+            part.pop("yearTo", None)
+            for found in part["records"]:
+                if "year" in found:
+                    found["year"] = years[0]
+    return book
+
+
+class BookSearchTest(FakeCase):
+    """`GET /v1/books` as PROTOCOL.md's "Book search" and the table of parameters have it."""
+
+    def search(self, **query):
+        answer = self.http.get("/v1/books?" + urllib.parse.urlencode(query, quote_via=urllib.parse.quote))
+        self.assertEqual(answer.status, 200, answer.body)
+        return [b["id"] for b in answer.body["books"]]
+
+    def test_every_term_must_be_in_the_book_whatever_the_case(self):
+        self.assertEqual(self.search(q="ТЕСТОВА домоткань"), [self.book])
+        self.assertEqual(self.search(q="  метрична  "), [])
+        self.assertEqual(self.search(q="книга перевірок"), [self.book])  # the title and the description
+        self.assertEqual(self.search(q="тестова нічого"), [])
+        self.assertEqual(self.search(q="книга для перевірок"), [self.book])
+        self.assertEqual(self.search(q="  "), [self.book])
+
+    def test_the_archive_name_and_the_archive_reference_are_found_as_text(self):
+        numbers = self.fake.seed(variant(archive={"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"}))
+        whole = self.fake.seed(variant(archive={"name": "Інший архів", "fonds": "88/689/0/-/19"}))
+        for q, found in (("193-2-187", [numbers]), ("193-2", [numbers]), ("88/689", [whole]), ("88/689/0/-/19", [whole]),
+                         ("Р-6508", [self.book]), ("р-6508-14-164", [self.book]), ("дако", [numbers]),
+                         ("193-2-187 дако", [numbers]), ("193 4", []), ("інший 88/689", [whole]), ("14-164", [self.book])):
+            self.assertEqual(self.search(q=q), found, q)
+
+    def test_a_term_with_no_digit_is_found_by_words_that_fit_at_the_match(self):
+        close = self.fake.seed(variant(title="Бугаєнко, записи", place="Кам'янське", description="Іванъ і Марія"))
+        self.assertEqual(self.search(q="бугай"), [])
+        self.assertEqual(self.search(q="бугай", match="100"), [])
+        self.assertEqual(self.search(q="бугай", match="90"), [close])
+        self.assertEqual(self.search(q="Бугай запис"), [])
+        self.assertEqual(self.search(q="Бугай запис", match="90"), [close])
+        self.assertEqual(self.search(q="иван марія"), [close])  # the fold: «Иван» is «Іванъ»
+        self.assertEqual(self.search(q="кам'янськ"), [close])
+        self.assertEqual(self.search(q="бугай", match="75"), [close])
+        self.assertEqual(self.search(q="бугай", match="50"), [close])
+        self.assertEqual(self.search(q="багай", match="30"), [])  # the first two letters are never changed
+
+    def test_a_term_with_a_digit_is_found_as_typed_only(self):
+        self.fake.seed(variant(title="Книга 1947"))
+        self.assertEqual(self.search(q="1946", match="30"), [])
+        self.assertEqual(len(self.search(q="1947", match="30")), 1)
+        self.assertEqual(self.search(q="книг 1946", match="30"), [])
+        self.assertEqual(len(self.search(q="книг 1947", match="30")), 1)
+
+    def test_the_place_the_years_the_archive_and_the_reference_narrow_it(self):
+        full = {"name": "ДАДнО", "fonds": "Р-6508", "inventory": "14", "file": "164"}
+        other = self.fake.seed(variant(years=(1900, 1910), place="Кам'янське, повіт",
+                                       archive={"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"}))
+        named = self.fake.seed(variant(archive={"name": "ДАБО"}))
+        none = self.fake.seed(variant(archive=None))
+        everything = [none, named, other, self.book]
+        self.assertEqual(self.search(), everything)
+        for query, found in ((dict(place="КАМ'ЯНСЬКЕ"), [other]), (dict(place="  ДОМОТ "), [none, named, self.book]),
+                             (dict(place="камянське"), [other]), (dict(place="повіт"), [other]), (dict(place="nowhere"), []),
+                             (dict(yearFrom="1946"), [none, named, self.book]), (dict(yearFrom="1947"), []),
+                             (dict(yearFrom="1910"), everything), (dict(yearFrom="1911"), [none, named, self.book]),
+                             (dict(yearFrom="1911", yearTo="1945"), []), (dict(yearTo="1899"), []), (dict(yearTo="1900"), [other]),
+                             (dict(yearTo="1945"), [other]), (dict(yearFrom="1905", yearTo="1950"), everything),
+                             (dict(yearFrom="1911", yearTo="1946"), [none, named, self.book]),
+                             (dict(archive="ДАБО"), [named]), (dict(archive="дабо"), []), (dict(archive="ДАДнО"), []),
+                             (dict(archive="ДАКО"), []),  # its fonds, inventory and file left out: only an archive with none
+                             (dict(archive="ДАКО", fonds="193", inventory="2", file="187"), [other]),
+                             (dict(archive="ДАДнО", fonds="Р-6508", inventory="14", file="164"), [self.book]),
+                             (dict(archive="ДАКО", fonds="193"), []), (dict(fonds="193"), everything),
+                             (dict(reference="193-2"), [other]), (dict(reference="Р-6508-14"), [self.book]),
+                             (dict(reference="р-6508"), [self.book]), (dict(reference="-"), [other, self.book]),
+                             (dict(reference="ДАБО"), []),
+                             (dict(place="камянське", yearFrom="1946"), []),
+                             (dict(q="тестова", reference="164", **{"archive": "ДАДнО", **{k: v for k, v in full.items() if k != "name"}}),
+                              [self.book]),
+                             (dict(place="", archive="", reference=" ", yearFrom="", yearTo=""), everything)):
+            self.assertEqual(self.search(**query), found, query)
+
+    def test_the_archive_name_narrows_by_the_name_whatever_the_reference(self):
+        other = self.fake.seed(variant(archive={"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"}))
+        named = self.fake.seed(variant(archive={"name": "ДАБО"}))
+        none = self.fake.seed(variant(archive=None))
+        for query, found in ((dict(archiveName="ДАДнО"), [self.book]), (dict(archiveName=" ДАКО "), [other]),
+                             (dict(archiveName="ДАБО"), [named]), (dict(archiveName="дако"), []), (dict(archiveName="ДА"), []),
+                             (dict(archiveName=""), [none, named, other, self.book]),
+                             (dict(archiveName="ДАКО", reference="164"), []), (dict(archiveName="ДАДнО", reference="164"), [self.book]),
+                             (dict(archiveName="ДАКО", archive="ДАКО"), []),  # the duplicate check wants its fonds, inventory and file
+                             (dict(archiveName="ДАКО", archive="ДАКО", fonds="193", inventory="2", file="187"), [other]),
+                             (dict(archiveName="ДАБО", archive="ДАДнО", fonds="Р-6508", inventory="14", file="164"), [])):
+            self.assertEqual(self.search(**query), found, query)
+
+    def test_a_book_with_one_of_its_years_is_open_on_the_other_side_and_one_with_none_is_in_no_range(self):
+        from_only = self.seed_with_years(1940, None)
+        to_only = self.seed_with_years(None, 1900)
+        neither = self.seed_with_years(None, None)
+        for query, found in ((dict(yearTo="1946"), [to_only, from_only, self.book]), (dict(yearFrom="1950"), [from_only]),
+                             (dict(yearTo="1939"), [to_only]), (dict(yearFrom="1901", yearTo="1939"), []),
+                             (dict(yearFrom="1"), [to_only, from_only, self.book]), (dict(yearTo="9999"), [to_only, from_only, self.book]),
+                             (dict(), [neither, to_only, from_only, self.book])):
+            self.assertEqual(self.search(**query), found, query)
+
+    def test_a_filter_and_a_text_must_both_hold_and_a_match_is_given_to_the_text_only(self):
+        close = self.fake.seed(variant(title="Бугаєнко", place="Кам'янське"))
+        self.assertEqual(self.search(q="бугай", match="90", place="домоткань"), [])
+        self.assertEqual(self.search(q="бугай", match="90", place="кам'янс"), [close])
+        self.assertEqual(self.search(q="бугай", match="90", place="кам'янс", yearFrom="1947"), [])
+
+    def test_a_value_the_protocol_does_not_take(self):
+        for query in (dict(match="60"), dict(match="abc"), dict(match="9 0"), dict(yearFrom="0"), dict(yearFrom="10000"),
+                      dict(yearTo="abc"), dict(yearFrom="19.5"), dict(yearTo="-5"), dict(q="а" * 201),
+                      dict(place="а" * 201), dict(archiveName="а" * 201), dict(reference="а" * 201), dict(place=" " + "а" * 201)):
+            answer = self.http.get("/v1/books?" + urllib.parse.urlencode(query))
+            self.assertEqual((answer.status, answer.code), (400, "invalid_request"), query)
+        for name in ("q", "place", "archiveName", "reference"):
+            self.assertEqual(self.http.get(f"/v1/books?{name}=" + "а" * 200).status, 200, name)
+            self.assertEqual(self.http.get(f"/v1/books?{name}=%20" + "а" * 200 + "%20").status, 200, name)
+
+    def test_it_speaks_protocol_1_2(self):
+        self.assertEqual(self.http.get("/v1").body["protocol"], "1.2")
+
+
+class RecordFiltersTest(FakeCase):
+    """`GET /v1/records` as PROTOCOL.md's table of parameters has it, with `match` and the filters."""
+
+    def search(self, q, **query):
+        answer = self.http.get("/v1/records?" + urllib.parse.urlencode({"q": q, **query}, quote_via=urllib.parse.quote))
+        self.assertEqual(answer.status, 200, answer.body)
+        return [(h["book"]["id"], h["record"]["id"]) for h in answer.body["hits"]]
+
+    def test_the_words_fit_at_the_match(self):
+        self.assertEqual(self.search("дунаю"), [])
+        self.assertEqual(self.search("дунаю", match="100"), [])
+        self.assertEqual(self.search("дунаю", match="90"), [(self.book, R1)])
+        self.assertEqual(self.search("дунаю володи", match="90"), [(self.book, R1)])
+        self.assertEqual(self.search("дунаю віктор", match="30"), [])  # no record has both
+        self.assertEqual(self.search("дунай бугай", match="30"), [])
+        self.assertEqual(self.search("дануй", match="30"), [])  # the first two letters are never changed
+        self.assertEqual(self.search("стаонк", match="30"), [(self.book, R2)])
+        self.assertEqual(self.search("1946", match="30"), [])  # no value has a number
+
+    def test_the_types_with_other_for_the_rest(self):
+        book = variant()
+        book["parts"][1]["records"][0]["type"] = "marriage"
+        marriage = self.fake.seed(book)
+        self.assertEqual(self.search("дунай", type="birth"), [(marriage, R1), (self.book, R1)])
+        self.assertEqual(self.search("дунай", type="death"), [])
+        self.assertEqual(self.search("дунай", type="other"), [])
+        self.assertEqual(self.search("бугай"), [(marriage, R3), (self.book, R3)])
+        self.assertEqual(self.search("бугай", type="marriage"), [(marriage, R3)])
+        self.assertEqual(self.search("бугай", type="other"), [(self.book, R3)])  # a record with no type is `other`
+        self.assertEqual(self.search("бугай", type="marriage,other"), [(marriage, R3), (self.book, R3)])
+        self.assertEqual(self.search("бугай", type="death,birth"), [])
+        self.assertEqual(self.search("бугай", type=""), [(marriage, R3), (self.book, R3)])
+
+    def test_the_years_take_the_record_s_year_and_else_its_book_s(self):
+        old = self.fake.seed(variant(years=(1900, 1910)))
+        for query, found in ((dict(yearFrom="1946"), [(self.book, R1), (self.book, R3)]),
+                             (dict(yearFrom="1947"), []), (dict(yearTo="1946"), [(old, R1), (old, R3), (self.book, R1), (self.book, R3)]),
+                             (dict(yearTo="1900"), [(old, R1), (old, R3)]), (dict(yearTo="1899"), []),
+                             (dict(yearFrom="1906", yearTo="1950"), [(old, R3), (self.book, R1), (self.book, R3)]),
+                             (dict(yearFrom="1900", yearTo="1900"), [(old, R1), (old, R3)])):
+            both = self.search("дунай", **query) + self.search("бугай", **query)
+            expected = [hit for hit in found if hit[1] == R1] + [hit for hit in found if hit[1] == R3]
+            self.assertEqual(both, expected, query)
+
+    def test_the_book_filters_are_those_of_the_book_search(self):
+        other = self.fake.seed(variant(place="Кам'янське", archive={"name": "ДАКО", "fonds": "193", "inventory": "2", "file": "187"}))
+        named = self.fake.seed(variant(place="Арциз", archive={"name": "ДАБО"}))
+        for query, found in ((dict(place="камянське"), [(other, R3)]), (dict(place="домоткань"), [(self.book, R3)]),
+                             (dict(place="арциз"), [(named, R3)]), (dict(archiveName="ДАБО"), [(named, R3)]),
+                             (dict(archiveName="ДАКО"), [(other, R3)]),  # by its name, whatever its fonds, inventory and file
+                             (dict(archiveName="ДАДнО"), [(self.book, R3)]), (dict(archiveName=" ДАДнО "), [(self.book, R3)]),
+                             (dict(archiveName="дабо"), []), (dict(archiveName="ДАКО", reference="164"), []),
+                             (dict(archive="ДАБО"), [(named, R3), (other, R3), (self.book, R3)]),  # `archive` is not read here
+                             (dict(reference="193-2"), [(other, R3)]),
+                             (dict(reference="Р-6508"), [(self.book, R3)]), (dict(reference="ДАБО"), []),
+                             (dict(reference="-"), [(other, R3), (self.book, R3)]), (dict(place="арциз", reference="1"), []),
+                             (dict(book=other), [(other, R3)]), (dict(book=other, place="арциз"), [])):
+            self.assertEqual(self.search("бугай", **query), found, query)
+
+    def test_an_empty_year_is_no_filter(self):
+        self.assertEqual(self.search("дунай", yearFrom="", yearTo=""), [(self.book, R1)])
+        self.assertEqual(self.search("дунай", yearFrom=" ", yearTo="1946"), [(self.book, R1)])
+        self.assertEqual(self.search("дунай", yearFrom="1947", yearTo=""), [])
+
+    def test_a_record_with_no_year_goes_by_the_years_of_its_book_which_may_have_one(self):
+        from_only = self.seed_with_years(1940, None)
+        neither = self.seed_with_years(None, None)
+        self.assertEqual(self.search("бугай", yearFrom="2000"), [(from_only, R3)])
+        self.assertEqual(self.search("бугай", yearTo="1939"), [])
+        self.assertEqual(self.search("бугай", yearTo="1946"), [(from_only, R3), (self.book, R3)])
+        self.assertEqual(self.search("бугай"), [(neither, R3), (from_only, R3), (self.book, R3)])
+        self.assertEqual(self.search("дунай", yearFrom="1946", yearTo="1946"), [(neither, R1), (from_only, R1), (self.book, R1)])
+
+    def test_a_value_the_protocol_does_not_take(self):
+        for query in (dict(match="60"), dict(match="x"), dict(type="baptism"), dict(type="birth,"), dict(type="Birth"),
+                      dict(yearFrom="0"), dict(yearTo="10000"), dict(yearFrom="abc"), dict(place="а" * 201),
+                      dict(archiveName="а" * 201), dict(reference="а" * 201)):
+            answer = self.http.get("/v1/records?" + urllib.parse.urlencode({"q": "дунай", **query}))
+            self.assertEqual((answer.status, answer.code), (400, "invalid_request"), query)
+        for name in ("place", "archiveName", "reference"):
+            self.assertEqual(self.http.get(f"/v1/records?q=%D0%B4%D1%83%D0%BD%D0%B0%D0%B9&{name}=" + "а" * 200).status, 200, name)
+
+
+class PlacesAndArchivesTest(FakeCase):
+    def test_each_place_with_its_books_the_most_first_then_by_the_text(self):
+        for place in ("Кам'янське", "Кам'янське", "Кам'янське", "Арциз", "Арциз", "Яблуневе", "Бориспіль"):
+            self.fake.seed(variant(place=place))
+        self.assertEqual(self.http.get("/v1/places").body, {"places": [
+            {"place": "Кам'янське", "books": 3}, {"place": "Арциз", "books": 2}, {"place": "Бориспіль", "books": 1},
+            {"place": "Домоткань", "books": 1}, {"place": "Яблуневе", "books": 1}]})
+
+    def test_a_text_the_place_must_contain_both_folded(self):
+        for place in ("Кам'янське", "Кам'янське, повіт", "Арциз"):
+            self.fake.seed(variant(place=place))
+        for q, found in (("камянське", ["Кам'янське", "Кам'янське, повіт"]), (" ЦИЗ ", ["Арциз"]), ("повіт", ["Кам'янське, повіт"]),
+                         ("nowhere", []), ("", ["Арциз", "Домоткань", "Кам'янське", "Кам'янське, повіт"])):
+            answer = self.http.get("/v1/places?" + urllib.parse.urlencode({"q": q}, quote_via=urllib.parse.quote))
+            self.assertEqual(sorted(p["place"] for p in answer.body["places"]), sorted(found), q)
+
+    def test_two_spellings_are_two_places_and_at_most_twenty_are_given(self):
+        for n in range(25):
+            self.fake.seed(variant(place=f"Село {n:02}"))
+        self.fake.seed(variant(place="Домоткань."))
+        answer = self.http.get("/v1/places").body["places"]
+        self.assertEqual(len(answer), 20)
+        self.assertEqual(answer[0], {"place": "Домоткань", "books": 1})
+        self.assertEqual([p["place"] for p in self.http.get("/v1/places?q=" + urllib.parse.quote("домоткань")).body["places"]],
+                         ["Домоткань", "Домоткань."])
+
+    def test_a_text_of_more_than_200_characters_is_refused(self):
+        answer = self.http.get("/v1/places?q=" + "а" * 201)
+        self.assertEqual((answer.status, answer.code), (400, "invalid_request"))
+        self.assertEqual(self.http.get("/v1/places?q=" + "а" * 200).status, 200)
+        self.assertEqual(self.http.get("/v1/places?q=%20" + "а" * 200 + "%20").status, 200)
+
+    def test_a_removed_book_is_not_counted(self):
+        other = self.fake.seed(variant(place="Арциз"))
+        self.fake.remove_book(other, "Junk.")
+        self.assertEqual(self.http.get("/v1/places?q=" + urllib.parse.quote("арциз")).body, {"places": []})
+        self.assertEqual(self.http.get("/v1/archives").body, {"archives": [{"name": "ДАДнО", "books": 1}]})
+
+    def test_each_archive_with_its_books_the_most_first_then_by_the_name(self):
+        for name in ("ДАКО", "ДАКО", "ДАКО", "ДАХмО", "ДАДнО"):
+            self.fake.seed(variant(archive={"name": name, "fonds": "1"}))
+        self.fake.seed(variant(archive=None))
+        self.assertEqual(self.http.get("/v1/archives").body, {"archives": [
+            {"name": "ДАКО", "books": 3}, {"name": "ДАДнО", "books": 2}, {"name": "ДАХмО", "books": 1}]})
+
+    def test_at_most_two_hundred_archives_are_given(self):
+        for n in range(201):
+            self.fake.seed(variant(archive={"name": f"Архів {n:03}"}))
+        answer = self.http.get("/v1/archives").body["archives"]
+        self.assertEqual((len(answer), answer[0], answer[-1]), (200, {"name": "Архів 000", "books": 1}, {"name": "Архів 199", "books": 1}))
+
+
 class BookRecordsTest(FakeCase):
     def test_by_review_and_part_a_page_at_a_time(self):
         self.fake.accept(self.book, records=[R2])
@@ -983,7 +1265,7 @@ class SwitchesTest(FakeCase):
     def test_the_switches_kept(self):
         self.fake.fail_next(503)
         self.assertEqual(self.http.get("/v1").status, 503)
-        self.assertEqual(self.http.get("/v1").body["protocol"], "1.1")
+        self.assertEqual(self.http.get("/v1").body["protocol"], "1.2")
         self.fake.expire(self.olena)
         self.assertEqual(self.http.get("/v1/account", self.olena).status, 401)
         self.assertEqual(self.fake.document_bytes(self.book).decode()[-2:], "}\n")
@@ -1000,7 +1282,7 @@ class SwitchesTest(FakeCase):
     def test_it_is_a_context_manager_and_its_address_is_local(self):
         with FakeRepository() as fake:
             self.assertRegex(fake.address, r"^http://127\.0\.0\.1:\d+$")
-            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.1")
+            self.assertEqual(Client(fake.address).get("/v1").body["protocol"], "1.2")
         with self.assertRaises(Exception):
             urllib.request.urlopen(fake.address + "/v1", timeout=1)
 
@@ -1036,7 +1318,7 @@ class RulesAndMessagesTest(FakeCase):
         for email, role in (("new@example.org", "contributor"), (self.fake.admin_email, "admin")):
             with self.subTest(role=role):
                 self.http.call("POST", "/v1/auth/code", {"email": email})
-                body = {"email": email, "code": self.fake.code_for(email), "name": "New account", "consent": True}
+                body = {"email": email, "code": self.fake.code_for(email), "name": "New account"}
                 for rules in ({}, {"rules": False}, {"rules": 1}, {"rules": "true"}):
                     answer = self.http.call("POST", "/v1/auth/session", body | rules)
                     self.assertEqual((answer.status, answer.code), (422, "rules_required"), rules)
@@ -1215,7 +1497,7 @@ class DeterminismTest(unittest.TestCase):
         http = Client(fake.start())
         http.call("POST", "/v1/auth/code", {"email": OLENA})
         token = http.call("POST", "/v1/auth/session", {"email": OLENA, "code": fake.code_for(OLENA), "name": "Olena",
-                                                       "consent": True, "rules": True}).body["token"]
+                                                       "rules": True}).body["token"]
         book = http.call("POST", "/v1/books", document(), token).body["id"]
         self.assertTrue(book.startswith("id"))
         adds = [{"kind": "add", "part": "births", "after": None, "content": record(f"newrecord000{n}", "Х")} for n in (1, 2)]

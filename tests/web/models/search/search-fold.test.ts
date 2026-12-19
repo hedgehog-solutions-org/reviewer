@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { Match } from '@domain/search';
 import SearchFold from '@models/search/search-fold';
 
 const { fold, words } = SearchFold;
@@ -109,16 +110,33 @@ describe('SearchFold', () => {
 
   it('the words of a value a search matched are marked each, not the whole value', () => {
     expect(SearchFold.pieces('Бугай Марія Іванівна', words('бугай мар'))).toEqual([
-      { text: 'Бугай', matched: true }, { text: ' ', matched: false },
-      { text: 'Марія', matched: true }, { text: ' ', matched: false },
-      { text: 'Іванівна', matched: false },
+      { text: 'Бугай', matched: true, close: false }, { text: ' ', matched: false, close: false },
+      { text: 'Марія', matched: true, close: false }, { text: ' ', matched: false, close: false },
+      { text: 'Іванівна', matched: false, close: false },
     ]);
   });
 
   it('an apostrophe is inside the word, and the old spelling matches the new', () => {
     expect(SearchFold.pieces("Мар'яна, Сергѣй", words('марян сергій'))).toEqual([
-      { text: "Мар'яна", matched: true }, { text: ', ', matched: false }, { text: 'Сергѣй', matched: true },
+      { text: "Мар'яна", matched: true, close: false },
+      { text: ', ', matched: false, close: false },
+      { text: 'Сергѣй', matched: true, close: false },
     ]);
+  });
+
+  it('at a looser match a word that only fits is marked as close; one found as typed is not', () => {
+    const pieces = SearchFold.pieces('Бугуй, Бугайченко, Багай', words('бугай'), Match.Typos);
+
+    const marked = pieces.filter((piece) => piece.matched);
+    expect(marked.map((piece) => [piece.text, piece.close])).toEqual([['Бугуй', true], ['Бугайченко', false]]);
+
+    expect(SearchFold.pieces('Бугуй', words('бугай')).map((piece) => piece.matched)).toEqual([false]);
+  });
+
+  it('finds a value whose words fit every word asked at the match, and the same exactly at 100', () => {
+    expect(SearchFold.finds(words('бугай петренко'), 'Петрунко Бугуй', Match.Typos)).toBe(true);
+    expect(SearchFold.finds(words('бугай петренко'), 'Петрунко Бугуй')).toBe(false);
+    expect(SearchFold.finds(words('бугай'), 'Багай', Match.LongShot)).toBe(false);
   });
 
   it('an empty value has no pieces', () => {
@@ -144,6 +162,13 @@ describe('SearchFold', () => {
 
     it('never matches the literal word of an unreadable mark', () => {
       expect(shown('[unreadable] Дунай', 'unreadable')).toEqual(['unreadable:[unreadable]', 'text: Дунай']);
+    });
+
+    it('a close word in it is close in every piece of it', () => {
+      const close = SearchFold.segments('Буг__у__й', words('бугай'), Match.Typos)
+        .flatMap((segment) => segment.pieces.map((piece) => piece.close));
+
+      expect(close).toEqual([true, true, true]);
     });
 
     it('is nothing in an empty value', () => {

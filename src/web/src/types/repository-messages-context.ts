@@ -5,8 +5,10 @@ export interface RepositoryMessagesView {
   readonly rows: readonly MessageRow[];
   readonly unseen: number;
   readonly opened: boolean;
+  readonly alerts: readonly MessageRow[];
   open(): void;
   close(): void;
+  acknowledge(): void;
 }
 
 export interface RepositoryMessagesSeams {

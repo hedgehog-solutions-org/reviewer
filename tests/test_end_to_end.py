@@ -264,7 +264,7 @@ class EndToEndTest(unittest.TestCase):
     def admin(self) -> str:
         if EndToEndTest.admin_token is None:
             # Bootstrap with a confirmation, then sign in as an existing admin without one.
-            for fields in ({"name": "Admin", "consent": True, "rules": True}, {}):
+            for fields in ({"name": "Admin", "rules": True}, {}):
                 mark = self.log.mark()
                 self.assertEqual(self.repo("POST", "/v1/auth/code", {"email": ADMIN})[0], 204)
                 code = self.log.code(ADMIN, mark)
@@ -350,12 +350,9 @@ class EndToEndTest(unittest.TestCase):
 
     def sign_in(self, app: App, email: str, name: str):
         body = self.sign_in_body(app, email)
-        # The page sends the tick with each step of the first sign-in.
         status, answer = app.json("POST", "/api/repositories/session", body | {"rules": True})
         self.assertEqual((status, answer.get("need")), (422, "name"), answer)
-        status, answer = app.json("POST", "/api/repositories/session", body | {"rules": True, "name": name})
-        self.assertEqual((status, answer.get("need")), (422, "consent"), answer)
-        body |= {"name": name, "consent": True}
+        body |= {"name": name}
         status, answer = app.json("POST", "/api/repositories/session", body)
         self.assertEqual((status, answer.get("code")), (422, "rules_required"), answer)
         self.assertIsNone(app.accounts.token(self.url))
@@ -990,6 +987,48 @@ class EndToEndTest(unittest.TestCase):
         state = self.reader.ok("POST", "/api/repositories/open", {"repository": self.url, "book": self.book,
                                                                   "record": R1})
         self.assertEqual((state["folder"], state["position"]["record"]), (str(folder), R1))
+
+    def test_17a_how_close_a_word_must_be_and_the_filters(self):
+        """The search as the page asks it: `match`, each filter, a reference found as text, and what a
+        repository offers as filters."""
+        def asked(route, **query):
+            query = {"repository": self.url} | {key: value for key, value in query.items() if value != ""}
+            return self.reader.ok("GET", f"/api/repositories/{route}?{urllib.parse.urlencode(query)}")
+
+        def records(text, **more):
+            return [hit["record"]["id"] for hit in asked("records", q=text, **more)["hits"] if hit["book"]["id"] == self.book]
+
+        def books(**query):
+            return [book["id"] for book in asked("books", **query)["books"] if book["id"] == self.book]
+        header = self.served()
+        reference = "-".join(header["archive"][key] for key in ("fonds", "inventory", "file"))
+        # «Ковель» is one letter from «Коваль»: not the word as typed, a few typos away.
+        self.assertEqual(records("Ковель Сергей", match=100), [])
+        self.assertEqual(records("Ковель Сергей", match=90), [R6])
+        self.assertEqual(records("Коваль Сергей", match=90, type="birth,other"), [R6])
+        self.assertEqual(records("Коваль Сергей", match=90, type="death"), [])
+        self.assertEqual(records("Коваль Сергей", yearFrom=header["yearFrom"], yearTo=header["yearTo"]), [R6])
+        self.assertEqual(records("Коваль Сергей", yearFrom=header["yearTo"] + 1), [])
+        self.assertEqual(records("Коваль Сергей", place=header["place"].upper()), [R6])
+        self.assertEqual(records("Коваль Сергей", place=f"нема-{self.run_id}"), [])
+        self.assertEqual(records("Коваль Сергей", archive=header["archive"]["name"]), [R6])
+        self.assertEqual(records("Коваль Сергей", archive=f"нема-{self.run_id}"), [])
+        self.assertEqual(records("Коваль Сергей", reference=f"E2E-{self.run_id}"), [R6])
+        self.assertEqual(records("Коваль Сергей", reference=f"нема-{self.run_id}"), [])
+        # A book is found by its archive reference as by any other text, whole or in part.
+        self.assertEqual(books(q=reference), [self.book])
+        self.assertEqual(books(q=f"e2e-{self.run_id}"), [self.book])
+        self.assertEqual(books(q=f"{header['archive']['name']} e2e-{self.run_id}"), [self.book])
+        self.assertEqual(books(reference=f"e2e-{self.run_id}", archive=header["archive"]["name"],
+                               place=header["place"], yearFrom=header["yearFrom"]), [self.book])
+        self.assertEqual(books(reference=f"e2e-{self.run_id}", yearFrom=header["yearTo"] + 1), [])
+        places = asked("places", q=header["place"][:4])["places"]
+        self.assertIn(header["place"], [entry["place"] for entry in places])
+        archives = asked("archives")["archives"]
+        self.assertIn(header["archive"]["name"], [entry["name"] for entry in archives])
+        status, answer = self.reader.json("GET", "/api/repositories/records?" + urllib.parse.urlencode(
+            {"repository": self.url, "q": "Коваль", "match": 80}))
+        self.assertEqual(status, 400, answer)
 
     def test_18a_a_push_of_chosen_changes(self):
         olena, _ = self.ids()

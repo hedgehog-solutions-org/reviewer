@@ -2,12 +2,14 @@
 BookSummary and RecordHit), checked before the page is given it: the page shows them as they
 come, so each entry is the protocol's keys only, each of its kind, and an entry that is not one
 is left out. A hit's last line and its `written` line carry the account's e-mail when there is
-one: the repository makes it public."""
+one: the repository makes it public. The same goes for the places and archives it counts, and the
+archive reference of a book is made here ("The archive reference" of the protocol)."""
 import copy
 
 TEXT_KEYS = ("id", "title", "place", "description", "descriptionReview", "uploader", "updatedAt")
 NUMBER_KEYS = ("yearFrom", "yearTo", "revision", "records", "accepted")
 ARCHIVE_KEYS = ("name", "fonds", "inventory", "file")
+REFERENCE_KEYS = ("fonds", "inventory", "file")
 LAST_KEYS = ("at", "by", "action")
 HIT_RECORD_TEXT = ("type", "no", "date")
 
@@ -20,11 +22,25 @@ def _is_text(value) -> bool:
     return isinstance(value, str) and bool(value)
 
 
+def _is_count(value) -> bool:
+    return _is_number(value) and value >= 0
+
+
 def _archive(archive) -> dict | None:
     if not isinstance(archive, dict) or not isinstance(archive.get("name"), str) \
             or not all(isinstance(archive[key], str) for key in ARCHIVE_KEYS if key in archive):
         return None
     return {key: archive[key] for key in ARCHIVE_KEYS if key in archive}
+
+
+def archive_reference(archive) -> str | None:
+    """The archive reference of an `archive` object: its `fonds`, `inventory` and `file` that it has,
+    in this order, with `-` between (`193-2-187`; `88/689/0/-/19` when the whole reference is in
+    one of the three); None when it has none of them, or `archive` is not an object."""
+    if not isinstance(archive, dict):
+        return None
+    parts = [archive[key] for key in REFERENCE_KEYS if isinstance(archive.get(key), str) and archive[key].strip()]
+    return "-".join(parts) or None
 
 
 def book_summary(entry) -> dict | None:
@@ -102,3 +118,15 @@ def record_hit(entry) -> dict | None:
 def record_hits(entries: list) -> list[dict]:
     """The entries of `entries` that are RecordHits, in their order."""
     return [hit for hit in map(record_hit, entries) if hit is not None]
+
+
+def place_counts(entries: list) -> list[dict]:
+    """The entries of `entries` that are a place with the number of its books, {place, books}, in their order."""
+    return [{"place": entry["place"], "books": entry["books"]} for entry in entries
+            if isinstance(entry, dict) and _is_text(entry.get("place")) and _is_count(entry.get("books"))]
+
+
+def archive_counts(entries: list) -> list[dict]:
+    """The entries of `entries` that are an archive with the number of its books, {name, books}, in their order."""
+    return [{"name": entry["name"], "books": entry["books"]} for entry in entries
+            if isinstance(entry, dict) and _is_text(entry.get("name")) and _is_count(entry.get("books"))]

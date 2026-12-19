@@ -1,4 +1,4 @@
-const FOCUSABLE = 'button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+export const FOCUSABLE = 'button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 export const hasLayout = (element: HTMLElement): boolean => element.getClientRects().length > 0;
 

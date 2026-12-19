@@ -13,6 +13,12 @@ class RepositoriesApi {
     return Answer.parse(await this.http.request(HttpMethod.Get, PATH), repositoryListSchema);
   }
 
+  async refresh(): Promise<Answer<RepositoryList>> {
+    const raw = await this.http.request(HttpMethod.Post, `${PATH}/refresh`);
+
+    return Answer.parse(raw, repositoryListSchema);
+  }
+
   async create(address: string): Promise<Answer<RepositoryList>> {
     const raw = await this.http.request(HttpMethod.Post, PATH, serializeAddressToApi(address));
 

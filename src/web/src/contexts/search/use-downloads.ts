@@ -1,28 +1,27 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Rejection } from '@models/messages';
-import type { Repository } from '@typings/repository';
 import type { AliveRef } from '@hooks/use-alive-ref';
 import { useTranslator } from '@i18n/provider';
 import type { HitRow } from '@models/search/record-search-model';
 import refusalSentence from '@models/refusal-sentence';
+import type RepositoryPlace from '@models/search/repository-place';
 import { useApp, useDesktop } from '../app';
 import { useServices } from '../services';
 import reportBug from '../services/report-bug';
 import useRequest from '../services/use-request';
-import type { SearchModels } from './use-search-models';
 
 export interface Downloads {
   readonly busy: boolean;
   readonly desktopNeeded: boolean;
   readonly openFailure: string | null;
-  download(book: string): void;
-  downloadHit(row: HitRow): void;
-  openHeld(book: string, record?: string): void;
+  download(place: RepositoryPlace, book: string): void;
+  downloadHit(place: RepositoryPlace, row: HitRow): void;
+  openHeld(place: RepositoryPlace, book: string, record?: string): void;
+  openLocal(folder: string, name: string, record?: string): void;
 }
 
 const useDownloads = (
-  { books, records }: SearchModels,
-  chosen: Repository | null,
+  places: readonly RepositoryPlace[],
   aliveRef: AliveRef,
 ): Downloads => {
   const { search, desktop } = useServices();
@@ -40,12 +39,17 @@ const useDownloads = (
     search.open(repository, book, record)
   ));
 
+  const openOwn = useRequest((folder: string, name: string, record?: string) => (
+    search.openLocal(folder, name, record)
+  ));
+
   const [waiting, setWaiting] = useState(false);
   const [desktopNeeded, setDesktopNeeded] = useState(false);
   const [openFailure, setOpenFailure] = useState<string | null>(null);
   // WHY: two clicks may come before a render shows the first one's busy state.
   const waitingRef = useRef(false);
-  const busyNow = () => waitingRef.current || books.downloading || records.downloading;
+  const downloading = places.some((place) => place.downloading);
+  const busyNow = () => waitingRef.current || places.some((place) => place.downloading);
 
   const wait = async <T>(work: () => Promise<T>): Promise<T> => {
     waitingRef.current = true;
@@ -75,8 +79,9 @@ const useDownloads = (
     return folder && aliveRef.current ? folder : null;
   };
 
-  const fetchInto = async (repository: string, key: string, book: string, record?: string) => {
+  const fetchInto = async (place: RepositoryPlace, key: string, book: string, record?: string) => {
     const folder = await pickFolder();
+    const { books, records } = place;
     const model = record === undefined ? books : records;
 
     if (!folder || !model.beginDownload(key)) {
@@ -87,7 +92,9 @@ const useDownloads = (
       ? books.downloadFailed(key, answer)
       : records.downloadFailed(key, answer && books.refusalOf(answer)));
 
-    const answer = await fetchBook.run(repository, book, folder, record).catch((error: unknown) => {
+    const fetching = fetchBook.run(place.address, book, folder, record);
+
+    const answer = await fetching.catch((error: unknown) => {
       failed(null);
       throw error;
     });
@@ -104,9 +111,9 @@ const useDownloads = (
     }
   };
 
-  const openThere = async (repository: string, book: string, record?: string) => {
+  const opening = async (ask: () => ReturnType<typeof openBook.run>) => {
     setOpenFailure(null);
-    const answer = await wait(() => openBook.run(repository, book, record));
+    const answer = await wait(ask);
 
     if (!aliveRef.current) {
       return;
@@ -119,23 +126,26 @@ const useDownloads = (
     }
   };
 
-  const whenFree = (work: (repository: string) => Promise<void>) => {
-    if (busyNow() || !chosen) {
-      return;
+  const whenFree = (work: () => Promise<void>) => {
+    if (!busyNow()) {
+      work().catch(reportBug);
     }
-
-    work(chosen.address).catch(reportBug);
   };
 
   return {
-    busy: waiting || books.downloading || records.downloading,
+    busy: waiting || downloading,
     desktopNeeded,
     openFailure,
-    download: (book) => whenFree((repository) => fetchInto(repository, book, book)),
-    downloadHit: (row) => whenFree((repository) => (
-      fetchInto(repository, row.key, row.hit.book.id, row.hit.record.id)
+    download: (place, book) => whenFree(() => fetchInto(place, book, book)),
+    downloadHit: (place, row) => whenFree(() => (
+      fetchInto(place, row.key, row.hit.book.id, row.hit.record.id)
     )),
-    openHeld: (book, record) => whenFree((repository) => openThere(repository, book, record)),
+    openHeld: (place, book, record) => whenFree(() => (
+      opening(() => openBook.run(place.address, book, record))
+    )),
+    openLocal: (folder, name, record) => whenFree(() => (
+      opening(() => openOwn.run(folder, name, record))
+    )),
   };
 };
 

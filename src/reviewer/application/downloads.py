@@ -17,10 +17,11 @@ from reviewer.application.ports import BookFolders, Folders, SyncStore
 from reviewer.application.publishing import first_base
 from reviewer.application.refusals import Refused, bad_answer
 from reviewer.application.repository import RepositoryError
+from reviewer.application.search_filters import SearchFilters
 from reviewer.application.session import Session
 from reviewer.domain import search_fold
 from reviewer.domain.errors import Invalid
-from reviewer.domain.summaries import book_summaries, record_hits
+from reviewer.domain.summaries import archive_counts, book_summaries, place_counts, record_hits
 from reviewer.domain.sync import is_book_id
 from reviewer.vendor.gds_validate import validate_book
 
@@ -40,6 +41,31 @@ MAX_SEARCH = 200  # characters of a search text
 MAX_RECORD_SEARCH = 100  # characters of a record search's text, as the protocol takes it
 
 
+def search_text(text) -> str:
+    """The text of a search for books, trimmed; Invalid when it is too long."""
+    text = text.strip() if isinstance(text, str) else ""
+    if len(text) > MAX_SEARCH:
+        raise Invalid(TOO_LONG)
+    return text
+
+
+def record_search_words(text) -> tuple[str, list[str]]:
+    """The text of a search for records, trimmed, and its words as the protocol folds them,
+    checked as a repository checks them: at most 100 characters, a word of two letters or
+    more, at most 8. Invalid otherwise."""
+    text = text.strip() if isinstance(text, str) else ""
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in text):
+        raise Invalid(UNREADABLE_TEXT)
+    if len(text) > MAX_RECORD_SEARCH:
+        raise Invalid(TOO_LONG)
+    words = search_fold.words(text)
+    if not words:
+        raise Invalid(NO_WORD)
+    if len(words) > search_fold.MAX_WORDS:
+        raise Invalid(TOO_MANY_WORDS)
+    return text, words
+
+
 class Downloads:
     def __init__(self, accounts: Accounts, session: Session, folders: Folders, book_folders: BookFolders,
                  sync: SyncStore, lock: threading.Lock):
@@ -51,37 +77,47 @@ class Downloads:
         self._sync = sync
         self._lock = lock
 
-    def search(self, address: str, text: str, cursor: str | None) -> dict:
-        """{books, next}: the repository's books whose title, place or description holds
-        `text` (all of them when it is empty), a page at a time."""
-        text = text.strip()
-        if len(text) > MAX_SEARCH:
-            raise Invalid(TOO_LONG)
-        answer = self._accounts.call_open(address, lambda r, t: r.search({"q": text}, cursor))
+    def search(self, address: str, text: str, cursor: str | None, filters: SearchFilters | None = None) -> dict:
+        """{books, next}: the repository's books `text` finds (all of them when it is empty), narrowed
+        by `filters` (their record types left out: books have none), a page at a time."""
+        text = search_text(text)
+        query = {"q": text} | (filters or SearchFilters()).params(records=False)
+        answer = self._accounts.call_open(address, lambda r, t: r.search(query, cursor))
         books, more = answer.get("books"), answer.get("next")
         if not isinstance(books, list) or not (more is None or isinstance(more, str)):
             raise bad_answer()
         return {"books": book_summaries(books), "next": more}
 
-    def search_records(self, address: str, text: str, cursor: str | None) -> dict:
-        """{hits, next}: the records of the repository's books whose values hold every word of
-        `text`, a page at a time. `text` is checked as the repository checks it before anything
-        is asked: trimmed, at most 100 characters, a word of two letters or more, at most 8."""
-        text = text.strip() if isinstance(text, str) else ""
-        if any(0xD800 <= ord(c) <= 0xDFFF for c in text):
-            raise Invalid(UNREADABLE_TEXT)
-        if len(text) > MAX_RECORD_SEARCH:
-            raise Invalid(TOO_LONG)
-        words = search_fold.words(text)
-        if not words:
-            raise Invalid(NO_WORD)
-        if len(words) > search_fold.MAX_WORDS:
-            raise Invalid(TOO_MANY_WORDS)
-        answer = self._accounts.call_open(address, lambda r, t: r.records({"q": text}, cursor))
+    def search_records(self, address: str, text: str, cursor: str | None, filters: SearchFilters | None = None) -> dict:
+        """{hits, next}: the records of the repository's books whose values fit every word of
+        `text` at the `match` of `filters`, narrowed by the rest of them, a page at a time. `text`
+        is checked as the repository checks it before anything is asked: trimmed, at most 100
+        characters, a word of two letters or more, at most 8."""
+        text, _ = record_search_words(text)
+        query = {"q": text} | (filters or SearchFilters()).params()
+        answer = self._accounts.call_open(address, lambda r, t: r.records(query, cursor))
         hits, more = answer.get("hits"), answer.get("next")
         if not isinstance(hits, list) or not (more is None or isinstance(more, str)):
             raise bad_answer()
         return {"hits": record_hits(hits), "next": more}
+
+    def places(self, address: str, text: str) -> dict:
+        """{places: [{place, books}]}: the places of the repository's books that hold `text` (all
+        of them when it is empty), those with the most books first."""
+        text = search_text(text)
+        answer = self._accounts.call_open(address, lambda r, t: r.places(text))
+        places = answer.get("places")
+        if not isinstance(places, list):
+            raise bad_answer()
+        return {"places": place_counts(places)}
+
+    def archives(self, address: str) -> dict:
+        """{archives: [{name, books}]}: the archives of the repository's books, those with the most books first."""
+        answer = self._accounts.call_open(address, lambda r, t: r.archives())
+        archives = answer.get("archives")
+        if not isinstance(archives, list):
+            raise bad_answer()
+        return {"archives": archive_counts(archives)}
 
     def download(self, address: str, book: str, folder: str, record: str | None = None) -> Path:
         """Put the book `book` of the repository at `address` into `folder`, an existing folder

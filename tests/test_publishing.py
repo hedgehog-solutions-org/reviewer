@@ -90,7 +90,7 @@ class PublishingCase(unittest.TestCase):
 
     def sign_in(self):
         self.accounts.request_code(self.address, EMAIL)
-        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", True, rules=True)
+        self.accounts.sign_in(self.address, EMAIL, self.fake.code_for(EMAIL), "Олена", rules=True)
 
     def files(self) -> list[str]:
         return sorted(path.name for path in self.folder.iterdir())
@@ -860,7 +860,7 @@ class TwoRepositoriesTest(PublishingCase):
         self.addCleanup(self.other.stop)
         self.accounts.add(self.second)
         self.accounts.request_code(self.second, EMAIL)
-        self.accounts.sign_in(self.second, EMAIL, self.other.code_for(EMAIL), "Олена", True, rules=True)
+        self.accounts.sign_in(self.second, EMAIL, self.other.code_for(EMAIL), "Олена", rules=True)
 
     def mark(self) -> dict:
         return json.loads((self.folder / ".publishing.json").read_text(encoding="utf-8"))

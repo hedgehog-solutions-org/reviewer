@@ -42,6 +42,9 @@ class Transcripts(Protocol):
     def write(self, folder: Path, book: dict, version: str) -> str:
         """Replace the transcript read at `version` with `book`; return the new version."""
 
+    def version(self, folder: Path) -> str:
+        """The version of the transcript in `folder`, without reading it. OSError when there is none."""
+
     def read_bytes(self, folder: Path) -> tuple[bytes, str]:
         """The transcript's file exactly as it is, and its version."""
 

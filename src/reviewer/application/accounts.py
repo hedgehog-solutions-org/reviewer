@@ -2,7 +2,9 @@
 
 The list is the built-in repository and the ones the person added. Every request to a
 repository goes through an address in this list, so the page can never make the app talk
-to a host it was not told about. A session token lives in the `Tokens` port only; what
+to a host it was not told about. A repository's name is the one it gives itself: kept when
+it is added and whenever the names are refreshed, so that the list can be shown without a
+connection (the built-in one has a name of its own until it was first asked). A session token lives in the `Tokens` port only; what
 the list shows of a sign-in is the account it was made for, kept at sign-in, so that
 listing works without a connection.
 """
@@ -11,6 +13,7 @@ from __future__ import annotations
 import re
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import TypeVar
 
@@ -18,7 +21,7 @@ from reviewer.application.ports import Clock, Tokens
 from reviewer.application.repository import Repository, RepositoryError, RepositoryFactory
 from reviewer.application.settings import Settings
 from reviewer.domain.errors import Invalid
-from reviewer.domain.preferences import BUILT_IN_NAME, MAX_REPOSITORY_NAME
+from reviewer.domain.preferences import BUILT_IN_NAME, HIDDEN_CHARACTERS, MAX_REPOSITORY_NAME
 from reviewer.domain.protocol import is_supported_protocol
 
 T = TypeVar("T")
@@ -37,7 +40,6 @@ class SessionNotRemoved(Exception):
         self.path = path
 
 
-_BAD_NAME_CHARACTERS = re.compile("[\u061c\u200b-\u200d\ufeff\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
 NAME_CANNOT_BE_USED = "this repository's name cannot be used: "
 
 
@@ -106,7 +108,7 @@ class Accounts:
         """[{address, name, builtIn, account: {id, name, role} | None}], the built-in one first.
         The list never asks the repository, so it works without a connection."""
         with self._lock:
-            entries = [{"address": self._built_in, "name": BUILT_IN_NAME, "builtIn": True}]
+            entries = [{"address": self._built_in, "name": self._built_in_name(), "builtIn": True}]
             entries += [{**r, "builtIn": False} for r in self._added()]
             for entry in entries:
                 session = self._session(entry["address"])
@@ -130,27 +132,65 @@ class Accounts:
         with self._lock:
             if self._known(address):
                 raise Invalid("that repository is already in the list")
-            name = self._checked_name(name)
+            name = self._checked_name(name, address)
             try:
                 self._settings.add_repository(address, name)
             except ValueError as problem:
                 raise Invalid(str(problem)) from None
         return self.list()
 
-    def _checked_name(self, name: str) -> str:
-        """The name with its runs of white space made one space. It is shown to the person as
-        the repository's own, so one that is empty, hides its letters (control characters are
-        looked for before white space is collapsed: some of them count as white space), or
-        poses as another repository is refused."""
-        control = _BAD_NAME_CHARACTERS.search(name)
+    def refresh_names(self) -> list[dict]:
+        """Ask every listed repository what it calls itself now, and keep each name that can be
+        used; the list, as `list` gives it. A repository that cannot be asked, does not answer as
+        one, or gives a name that cannot be used keeps the name it has, without a word."""
+        with self._lock:
+            addresses = [self._built_in] + [r["address"] for r in self._added()]
+        with ThreadPoolExecutor(max_workers=len(addresses)) as pool:
+            names = list(pool.map(self._own_name, addresses))
+        for address, name in zip(addresses, names):
+            if name is None:
+                continue
+            with self._lock:
+                if not self._known(address):  # removed while it was asked
+                    continue
+                try:
+                    name = self._checked_name(name, address)
+                    if address == self._built_in:
+                        self._settings.set_built_in_name(name)
+                    else:
+                        self._settings.rename_repository(address, name)
+                except (Invalid, ValueError):
+                    continue
+        return self.list()
+
+    def _own_name(self, address: str) -> str | None:
+        """What the repository at `address` calls itself; None when it cannot be asked or does
+        not answer as a repository of a supported protocol."""
+        try:
+            info = self._factory(address).info()
+        except RepositoryError:
+            return None
+        protocol, name = info.get("protocol"), info.get("name")
+        return name if is_supported_protocol(protocol) and isinstance(name, str) else None
+
+    def _built_in_name(self) -> str:
+        return self._settings.built_in_name or BUILT_IN_NAME
+
+    def _checked_name(self, name: str, address: str) -> str:
+        """The name the repository at `address` gave, with its runs of white space made one
+        space. It is shown to the person as the repository's own, so one that is empty, hides
+        its letters (control characters are looked for before white space is collapsed: some of
+        them count as white space), or poses as another repository is refused."""
+        control = HIDDEN_CHARACTERS.search(name)
         name = " ".join(name.split())
+        others = [{"address": self._built_in, "name": self._built_in_name()}, *self._added()]
         if control:
             reason = "it has control characters"
         elif not name:
             reason = "it is empty"
         elif len(name) > MAX_REPOSITORY_NAME:
             reason = "it is too long"
-        elif _same_name(name, BUILT_IN_NAME) or any(_same_name(name, r["name"]) for r in self._added()):
+        elif any(_same_name(name, r["name"]) for r in others if r["address"] != address):
             reason = "it is the name of another repository"
         else:
             return name
@@ -190,13 +230,13 @@ class Accounts:
         self.repository(address).request_code(email)
 
     def sign_in(self, address: str, email: str, code: str, name: str | None = None,
-                consent: bool | None = None, rules: bool | None = None) -> dict:
+                rules: bool | None = None) -> dict:
         """The account signed in as {id, name, role}. RepositoryError as the repository gives it:
-        `name_required` and `consent_required` ask for the next step of a first sign-in. `rules` is
+        `name_required` asks for the name a first sign-in needs. `rules` is
         that the person confirmed the repository's rules just before: sent only when given."""
         address = self._listed(address)
         repository = self._factory(address)
-        answer = repository.open_session(email, code, name, consent, rules)
+        answer = repository.open_session(email, code, name, rules)
         session = self._shaped(answer)
         if session is None:
             if isinstance(answer, dict) and isinstance(answer.get("token"), str):

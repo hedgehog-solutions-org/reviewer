@@ -835,7 +835,7 @@ class FakeRebaseTest(unittest.TestCase):
         with FakeRepository() as fake:
             repo = HttpRepository(fake.start(), timeout=5)
             repo.request_code("olena@example.org")
-            olena = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True, rules=True)
+            olena = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", rules=True)
             token, me = olena["token"], olena["account"]["id"]
             book_id = repo.publish(token, json.dumps(book_copy(), ensure_ascii=False).encode())["id"]
             first = repo.changes(book_id, 0, token)

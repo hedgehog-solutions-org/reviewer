@@ -5,14 +5,24 @@ meets it. Every later test runs against it, so it follows that file rule by rule
     with FakeRepository() as fake:               # or fake.start() ... fake.stop()
         repo = HttpRepository(fake.address)      # fake.start() returns the address too
         repo.request_code("olena@example.org")
-        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", True, rules=True)
+        session = repo.open_session("olena@example.org", fake.code_for("olena@example.org"), "Olena", rules=True)
 
-What it answers: `GET /v1`; `GET /v1/books` (`q`, the exact `archive` with `fonds`/`inventory`/`file`,
-`page_size` books a page); a book's summary, document (with `Revision`), `changes?since=`, records
+What it answers: `GET /v1`; `GET /v1/books` (`q` as the protocol's Book search reads it: its terms, each
+contained in the title, place, description, archive name or archive reference whatever the case, or,
+with no digit, its folded words fitting words of the title, place or description at `match`; the filters
+`place`, `yearFrom`, `yearTo`, `archiveName` (the archive's exact name), the exact `archive` with
+`fonds`/`inventory`/`file` (the duplicate check), and `reference`;
+`page_size` books a page; `hidden` is not imitated: no book is hidden); `GET /v1/places` and `GET /v1/archives`
+(each different one of the books, with its count, most books first, 20 and 200 at most); a book's summary,
+document (with `Revision`), `changes?since=`, records
 (`review`, `part`, a page of `page_size`), and the histories of a record, a part's status and the
 description; `GET /v1/records` (record search: the protocol's fold, doubt marks taken away, every
-word the start of a word of the values, 20 hits a page and 200 a query); sign-in (codes through
-`code_for`, a first sign-in asking for `name` and `consent`, 5 attempts a code, 5 codes an hour,
+word fitting a word of the values at `match` (100, 90, 75, 50 or 30; the fit rule is written again
+here, apart from the app's), narrowed by `book`, `type`, `yearFrom`, `yearTo` and the book filters
+`place`, `archiveName` and `reference`; 20 hits a page and 200 a query). A `match`, `type` or year the
+protocol does not take, and a `q`, `place`, `archiveName` or `reference` over 200 characters, are
+`400 invalid_request`; sign-in (codes through
+`code_for`, a first sign-in asking for `name`, 5 attempts a code, 5 codes an hour,
 `expiresAt`), sign-out, `GET /v1/account`; `POST /v1/books`; `POST /v1/books/{id}/changes`; withdrawing.
 `GET /v1/rules` answers a page for people (`text/html`); `GET /v1/messages` answers the 20 newest
 messages not taken back, newest first. A sign-in without `rules: true` is `422 rules_required`
@@ -103,7 +113,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from reviewer.domain.search_fold import fold
 from reviewer.vendor.gds_validate import validate_book
 
-PROTOCOL = "1.1"
+PROTOCOL = "1.2"
 SPEC = "1.0"
 MESSAGES_SERVED = 20
 MAX_BODY = 20_000_000
@@ -113,12 +123,16 @@ SMALL_BODY = 16_384
 OVERSIZE = 26_000_000
 POSITION_STEP = 1024
 SEARCH_PAGE, SEARCH_MOST = 20, 200
+BOOK_QUERY_MOST = 200  # characters of `q` of a book search
+PLACES_MOST, ARCHIVES_MOST = 20, 200
+MATCHES = ("100", "90", "75", "50", "30")
+RECORD_TYPES = ("birth", "marriage", "death", "other")
 RECORD_ID = re.compile(r"[a-z0-9]{1,32}")
 EMAIL = re.compile(r"\S+@\S+\.\S+")
 ID_LETTERS = "abcdefghijklmnopqrstuvwxyz0123456789"
 STATUS = {"invalid_request": 400, "unauthorized": 401, "wrong_code": 401, "forbidden": 403, "not_found": 404,
           "behind": 409, "not_waiting": 409, "book_removed": 410, "invalid_document": 422, "name_required": 422,
-          "consent_required": 422, "rules_required": 422, "too_many_requests": 429}
+          "rules_required": 422, "too_many_requests": 429}
 WAITING, ACCEPTED, REJECTED = "waiting", "accepted", "rejected"
 # The actions that can be an item's last line (a `rejected` only of the item itself).
 BLAME_ACTIONS = ("created", "changed", "approved", "accepted", "rejected", "removed")
@@ -338,6 +352,34 @@ def _definition(part: dict) -> dict:
 def _words(text: str) -> list[str]:
     """The words of a value or of `q`, as the protocol folds them (doubt marks included)."""
     return fold(text).split()
+
+
+def _allowed_edits(asked: str, match: int) -> int:
+    if match == 100 or any(c.isdigit() for c in asked):
+        return 0
+    n = len(asked)
+    return {90: n // 4, 75: 2 * n // 5, 50: n // 2, 30: 2 * n // 3}[match]
+
+
+def _fits(asked: str, word: str, match: int) -> bool:
+    """The protocol's "How close a word must be", written out in full: the first two letters the
+    same, and some beginning of `word` (the whole word too) within the allowed edits of `asked`."""
+    if len(asked) < 2 or len(word) < 2 or asked[:2] != word[:2]:
+        return False
+    table = [[0] * (len(word) + 1) for _ in range(len(asked) + 1)]
+    for i in range(len(asked) + 1):
+        table[i][0] = i
+    for j in range(len(word) + 1):
+        table[0][j] = j
+    for i in range(1, len(asked) + 1):
+        for j in range(1, len(word) + 1):
+            table[i][j] = min(table[i - 1][j] + 1, table[i][j - 1] + 1, table[i - 1][j - 1] + (asked[i - 1] != word[j - 1]))
+    return min(table[len(asked)]) <= _allowed_edits(asked, match)
+
+
+def _reference(archive) -> str:
+    """The protocol's archive reference: the fonds, inventory and file the archive has, joined by `-`."""
+    return "-".join(archive[k] for k in ("fonds", "inventory", "file") if archive and archive.get(k))
 
 
 class FakeRepository:
@@ -710,6 +752,10 @@ class FakeRepository:
                 return self._publish(self._need_account(headers), body)
             case ("GET", 1, "records"):
                 return self._record_search(query)
+            case ("GET", 1, "places"):
+                return self._places(query)
+            case ("GET", 1, "archives"):
+                return self._archives()
             case ("POST", 2, "auth") if path[1] == "code":
                 return self._ask_code(body)
             case ("POST", 2, "auth") if path[1] == "session":
@@ -794,25 +840,117 @@ class FakeRepository:
                      updatedAt=b.updated_at)
         return found
 
-    def _search(self, query):
-        def one(name):
-            return (query.get(name) or [""])[0].strip()
+    @staticmethod
+    def _asked(query, name):
+        """The trimmed first value of the parameter `name`, or None when it is not given or empty."""
+        return (query.get(name) or [""])[0].strip() or None
 
-        text, archive = one("q").lower(), one("archive")
-        wanted = {key: one(key) or None for key in ("fonds", "inventory", "file")}
+    def _year(self, query, name):
+        value = self._asked(query, name)
+        if value is None:
+            return None
+        if not re.fullmatch(r"[0-9]{1,4}", value) or not 1 <= int(value) <= 9999:
+            raise Refusal("invalid_request", f"{name} must be a whole number from 1 to 9999.")
+        return int(value)
+
+    def _match(self, query) -> int:
+        value = self._asked(query, "match")
+        if value is not None and value not in MATCHES:
+            raise Refusal("invalid_request", "match must be 100, 90, 75, 50 or 30.")
+        return int(value or 100)
+
+    def _asked_text(self, query, name):
+        """`_asked`, but `invalid_request` for a text of more than 200 characters."""
+        value = self._asked(query, name)
+        if value is not None and len(value) > BOOK_QUERY_MOST:
+            raise Refusal("invalid_request", f"{name} is too long.")
+        return value
+
+    def _book_filter(self, query, with_keys: bool):
+        """A function that says whether a book passes `place`, `archiveName` and `reference` of the query,
+        as `GET /v1/books` reads them, and, when `with_keys` (a book search, not a record search), `archive`
+        too: with an `archive`, its `fonds`, `inventory` and `file` (the query's) must equal the book's, and
+        one that is not given matches only an archive that has no such key."""
+        place, name, reference = (self._asked_text(query, key) for key in ("place", "archiveName", "reference"))
+        archive = self._asked(query, "archive") if with_keys else None
+        wanted = {key: self._asked(query, key) if with_keys else None for key in ("fonds", "inventory", "file")}
+
+        def passes(b: Book) -> bool:
+            there = b.header.get("archive")
+            return not ((place and fold(place) not in fold(str(b.header.get("place", ""))))
+                        or (name and (not there or there.get("name") != name))
+                        or (archive and (not there or there.get("name") != archive
+                                         or any(there.get(k) != v for k, v in wanted.items())))
+                        or (reference and reference.lower() not in _reference(there).lower()))
+        return passes
+
+    @staticmethod
+    def _book_years(b: Book):
+        """The first and the last year the book reaches into: one it has not is open on that side; None
+        when it has neither, as then it is in no range."""
+        first, last = b.header.get("yearFrom"), b.header.get("yearTo")
+        return None if first is None and last is None else (1 if first is None else first, 9999 if last is None else last)
+
+    @staticmethod
+    def _reaches(years, year_from, year_to) -> bool:
+        """Whether `years` (first, last), or None, reach into `year_from` to `year_to`."""
+        return years is not None and not ((year_from is not None and years[1] < year_from)
+                                          or (year_to is not None and years[0] > year_to))
+
+    def _search(self, query):
+        text, match = self._asked(query, "q") or "", self._match(query)
+        if len(text) > BOOK_QUERY_MOST:
+            raise Refusal("invalid_request", "q is too long.")
+        year_from, year_to = self._year(query, "yearFrom"), self._year(query, "yearTo")
+        passes = self._book_filter(query, with_keys=True)
         found = []
         for b in self._listed():
-            if text and not any(text in str(b.header.get(k, "")).lower() for k in ("title", "place", "description")):
+            if not self._found(b, text.split(), match) or not passes(b):
                 continue
-            if archive:
-                there = b.header.get("archive")
-                if not there or there.get("name") != archive or any(there.get(k) != v for k, v in wanted.items()):
-                    continue
+            if (year_from is not None or year_to is not None) and not self._reaches(self._book_years(b), year_from, year_to):
+                continue
             found.append(b)
-        offset = self._offset(one("cursor") if "cursor" in query else None)
+        offset = self._offset(self._asked(query, "cursor") if "cursor" in query else None)
         page = found[offset:offset + self.page_size]
         more = offset + self.page_size < len(found)
         return {"books": [self._summary(b) for b in page], "next": self._cursor(offset + self.page_size) if more else None}
+
+    @staticmethod
+    def _found(b: Book, terms: list[str], match: int) -> bool:
+        """The protocol's Book search: every term is in the book's text, or fits its folded words."""
+        header = b.header
+        texts = [str(header.get(k, "")).lower() for k in ("title", "place", "description")]
+        archive = header.get("archive")
+        if archive:
+            texts += [archive.get("name", "").lower(), _reference(archive).lower()]
+        folded = [w for k in ("title", "place", "description") for w in _words(str(header.get(k, "")))]
+        for term in terms:
+            if any(term.lower() in text for text in texts):
+                continue
+            asked = [w for w in _words(term) if len(w) >= 2]
+            if not any(c.isdigit() for c in term) and asked and all(any(_fits(a, w, match) for w in folded) for a in asked):
+                continue
+            return False
+        return True
+
+    def _places(self, query):
+        text = fold(self._asked_text(query, "q") or "")
+        counts: dict[str, int] = {}
+        for b in self._listed():
+            place = b.header.get("place")
+            if place and text in fold(place):
+                counts[place] = counts.get(place, 0) + 1
+        ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:PLACES_MOST]
+        return {"places": [{"place": place, "books": books} for place, books in ordered]}
+
+    def _archives(self):
+        counts: dict[str, int] = {}
+        for b in self._listed():
+            archive = b.header.get("archive")
+            if archive:
+                counts[archive["name"]] = counts.get(archive["name"], 0) + 1
+        ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:ARCHIVES_MOST]
+        return {"archives": [{"name": name, "books": books} for name, books in ordered]}
 
     @staticmethod
     def _cursor(offset: int) -> str:
@@ -1144,25 +1282,44 @@ class FakeRepository:
         words = [w for w in _words(q) if len(w) >= 2]
         if not 1 <= len(words) <= 8:
             raise Refusal("invalid_request", "q must hold 1 to 8 words of 2 letters or more.")
+        match = self._match(query)
+        kinds = self._asked(query, "type")
+        if kinds is not None:
+            kinds = kinds.split(",")
+            if any(kind not in RECORD_TYPES for kind in kinds):
+                raise Refusal("invalid_request", "type must be one or more of birth, marriage, death and other.")
+        year_from, year_to = self._year(query, "yearFrom"), self._year(query, "yearTo")
+        passes = self._book_filter(query, with_keys=False)
         offset = self._offset((query.get("cursor") or [None])[0])
-        wanted = (query.get("book") or [None])[0]
+        wanted = self._asked(query, "book")
         hits = []
         for b in self._listed():
-            if wanted is not None and b.id != wanted:
+            if (wanted is not None and b.id != wanted) or not passes(b):
                 continue
             for row in self._rows_in_order(b):
-                if not b.served(row):
+                if not b.served(row) or not self._in_years(b, row, year_from, year_to):
+                    continue
+                kind = row.content.get("type")
+                if kinds is not None and (kind if kind in RECORD_TYPES[:3] else "other") not in kinds:
                     continue
                 part = b.part(row.part)
                 values = [{"key": f["key"], "label": copy.deepcopy(f.get("label")), "value": row.content["fields"][f["key"]]}
                           for f in part["fields"] if row.content.get("fields", {}).get(f["key"])]
                 folded = [w for v in values for w in _words(v["value"])]
-                if all(any(w.startswith(q_word) for w in folded) for q_word in words):
+                if all(any(_fits(q_word, w, match) for w in folded) for q_word in words):
                     hits.append(self._hit(b, part, row, values))
         hits = hits[:SEARCH_MOST]
         page = hits[offset:offset + SEARCH_PAGE]
         more = offset + SEARCH_PAGE < len(hits)
         return {"hits": page, "next": self._cursor(offset + SEARCH_PAGE) if more else None}
+
+    @staticmethod
+    def _in_years(b: Book, row: Row, year_from, year_to) -> bool:
+        """Whether the record's year, or its book's years when it has none, is in the range given."""
+        if year_from is None and year_to is None:
+            return True
+        year = row.content.get("year")
+        return FakeRepository._reaches((year, year) if year is not None else FakeRepository._book_years(b), year_from, year_to)
 
     def _hit(self, b: Book, part: dict, row: Row, values: list) -> dict:
         book = {key: copy.deepcopy(b.header[key]) for key in ("id", "title", "place", "yearFrom", "yearTo", "archive")
@@ -1219,8 +1376,6 @@ class FakeRepository:
                 raise Refusal("name_required", "A first sign-in needs a name.")
             if not isinstance(name, str) or not 1 <= len(name.strip()) <= 80:
                 raise Refusal("invalid_request", "The name must be 1 to 80 characters.")
-            if data.get("consent") is not True:
-                raise Refusal("consent_required", "A first sign-in needs consent.")
         confirms_rules = data.get("rules") is True
         if not confirms_rules and (account is None or account["role"] not in ("moderator", "admin")):
             raise Refusal("rules_required",

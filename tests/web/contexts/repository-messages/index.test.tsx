@@ -12,7 +12,7 @@ import deferred from '../../support/deferred';
 import {
   allElements, findElement, getElement, queryElement,
 } from '../../support/elements';
-import fakeHttp, { callsBesidesMessages, ok, type Route } from '../../support/fake-http';
+import fakeHttp, { callsBesidesStartReads, ok, type Route } from '../../support/fake-http';
 import flush from '../../support/flush';
 import renderApp from '../../support/render-app';
 import {
@@ -60,6 +60,8 @@ const unseen = () => getElement('.probe__unseen').textContent;
 const opened = () => getElement('.probe__opened').textContent;
 const titles = () => allElements('.probe__row').map((row) => row.textContent);
 const dialog = () => queryElement('.dialog.repository-messages');
+const alert = () => queryElement('.dialog.important');
+const alertTitles = () => allElements('.important__title').map((title) => title.textContent);
 
 const sentSeen = (http: { calls: readonly { path: string; body?: unknown }[] }) => (
   http.calls.filter((call) => call.path === '/api/messages/seen').map((call) => call.body)
@@ -202,18 +204,37 @@ describe('<RepositoryMessagesProvider>', () => {
   describe('an important message', () => {
     const important = (id: string) => message(id, { important: true });
 
-    it('opens the dialog by itself when it arrives, and counts as seen', async () => {
-      const { http } = mount({ [MESSAGES]: served(important('a'), message('b')) });
-      await findElement('.dialog.repository-messages');
-      expect(unseen()).toBe('0');
-      expect(sentSeen(http)).toHaveLength(1);
-      expect(allElements('.repository-messages__item--unseen')).toHaveLength(2);
+    it('takes the page by itself when it arrives, alone, and is seen only once the person says so', async () => {
+      const { http, user } = mount({ [MESSAGES]: served(important('a'), message('b')) });
+      await findElement('.dialog.important');
+      expect(alertTitles()).toEqual(['Title a']);
+      expect(dialog()).toBeNull();
+      expect(unseen()).toBe('2');
+      expect(sentSeen(http)).toEqual([]);
+      await user.click(getElement('.important__done'));
+      expect(alert()).toBeNull();
+      expect(unseen()).toBe('1');
+      expect(sentSeen(http)).toEqual([{ seen: { [message('a').repository.address]: ['a'] } }]);
     });
 
-    it('opens it once: closed, it does not come back with the next reading, even if the server was not told', async () => {
+    it('Escape takes note of it as its button does', async () => {
+      const { http, user } = mount({ [MESSAGES]: served(important('a')) });
+      await findElement('.dialog.important');
+      await user.keyboard('{Escape}');
+      expect(alert()).toBeNull();
+      expect(sentSeen(http)).toHaveLength(1);
+    });
+
+    it('shows every important message not seen yet together', async () => {
+      mount({ [MESSAGES]: served(important('b'), message('c'), important('a')) });
+      await findElement('.dialog.important');
+      expect(alertTitles()).toEqual(['Title b', 'Title a']);
+    });
+
+    it('comes once: noted, it does not come back with the next reading, even if the server was not told', async () => {
       const { user } = mount({ [MESSAGES]: served(important('a')), [SEEN]: new Error('offline') });
-      await findElement('.dialog.repository-messages');
-      await user.click(getElement('.repository-messages__close'));
+      await findElement('.dialog.important');
+      await user.click(getElement('.important__done'));
       await user.click(getElement('.probe__refresh'));
       await flush();
 
@@ -221,17 +242,17 @@ describe('<RepositoryMessagesProvider>', () => {
         await pause(QUIET_WAIT);
       });
 
-      expect(dialog()).toBeNull();
+      expect(alert()).toBeNull();
     });
 
-    it('is not opened for a message that is not important, or one already seen', async () => {
+    it('does not come for a message that is not important, or one already seen', async () => {
       mount({ [MESSAGES]: served(message('a'), message('b', { important: true, seen: true })) });
       await flush();
-      expect(dialog()).toBeNull();
+      expect(alert()).toBeNull();
       expect(unseen()).toBe('1');
     });
 
-    it('waits for a dialog that is open to close, and then opens', async () => {
+    it('waits for a dialog that is open to close, and then comes', async () => {
       const Other = () => {
         const [shown, setShown] = useState(true);
 
@@ -257,15 +278,13 @@ describe('<RepositoryMessagesProvider>', () => {
         await pause(QUIET_WAIT);
       });
 
-      expect(dialog()).toBeNull();
-      expect(unseen()).toBe('1');
+      expect(alert()).toBeNull();
       await user.click(getElement('.probe__other-close'));
-      await waitFor(() => expect(dialog()).not.toBeNull(), { timeout: QUIET_WAIT * 3 });
-      expect(unseen()).toBe('0');
-      expect(callsBesidesMessages(http).filter((call) => call.path === '/api/messages/seen')).toHaveLength(1);
+      await waitFor(() => expect(alert()).not.toBeNull(), { timeout: QUIET_WAIT * 3 });
+      expect(callsBesidesStartReads(http)).toEqual([]);
     });
 
-    it('waits while the person types in a record, and opens at the next quiet moment', async () => {
+    it('waits while the person types in a record, and comes at the next quiet moment', async () => {
       const answer = deferred<RawAnswer>();
       const http = fakeHttp({ [MESSAGES]: () => answer.promise, [SEEN]: ok({}) });
 
@@ -293,24 +312,22 @@ describe('<RepositoryMessagesProvider>', () => {
       });
 
       expect(field).toHaveFocus();
-      expect(dialog()).toBeNull();
+      expect(alert()).toBeNull();
       act(() => field.blur());
-      await waitFor(() => expect(dialog()).not.toBeNull(), { timeout: QUIET_WAIT * 3 });
-      expect(unseen()).toBe('0');
+      await waitFor(() => expect(alert()).not.toBeNull(), { timeout: QUIET_WAIT * 3 });
     });
 
-    it('opens again for another important message that arrives later', async () => {
+    it('comes again for another important message that arrives later, with that one alone', async () => {
       let sent = served(important('a'));
       const { user } = mount({ [MESSAGES]: () => sent });
-      await findElement('.dialog.repository-messages');
-      await user.click(getElement('.repository-messages__close'));
+      await findElement('.dialog.important');
+      await user.click(getElement('.important__done'));
       sent = served(important('b'), important('a'));
       await user.click(getElement('.probe__refresh'));
-      await waitFor(() => expect(dialog()).not.toBeNull());
-      expect(allElements('.repository-messages__item--unseen')).toHaveLength(1);
+      await waitFor(() => expect(alertTitles()).toEqual(['Title b']));
     });
 
-    it('waits for the messages dialog itself to be closed before opening for a newer one', async () => {
+    it('waits for the list of messages to be closed before it comes for a newer one', async () => {
       let sent = served(message('a'));
       const { user } = mount({ [MESSAGES]: () => sent });
       await waitFor(() => expect(unseen()).toBe('1'));
@@ -318,14 +335,9 @@ describe('<RepositoryMessagesProvider>', () => {
       sent = served(important('b'), message('a'));
       await user.click(getElement('.probe__refresh'));
       await waitFor(() => expect(allElements('.repository-messages__item')).toHaveLength(2));
-      expect(allElements('.dialog.repository-messages')).toHaveLength(1);
+      expect(alert()).toBeNull();
       await user.click(getElement('.repository-messages__close'));
-
-      await waitFor(() => expect(allElements('.repository-messages__item')).toHaveLength(2), {
-        timeout: QUIET_WAIT * 3,
-      });
-
-      expect(unseen()).toBe('0');
+      await waitFor(() => expect(alertTitles()).toEqual(['Title b']), { timeout: QUIET_WAIT * 3 });
     });
   });
 });

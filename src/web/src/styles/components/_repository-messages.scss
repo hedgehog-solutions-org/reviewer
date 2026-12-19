@@ -1,27 +1,82 @@
 @use "../abstracts/variables" as *;
 @use "../abstracts/mixins" as *;
 
+// WHY: a panel down the right side of the window, over the page and not in its middle
 .repository-messages {
+  align-items: stretch;
+  justify-content: flex-end;
+
   &__box {
     display: flex;
     flex-direction: column;
-    width: min(560px, 94vw);
-    max-height: calc(100vh - 40px);
+    width: $messages-width;
+    max-width: 100vw;
+    padding: 0;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+
+    @include moves {
+      animation: messages-in $motion-time $motion-ease;
+    }
+  }
+
+  &[data-closing] &__box {
+    @include moves {
+      animation: messages-out $motion-time $motion-ease forwards;
+    }
+  }
+
+  &__top {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 12px 12px 20px;
+    border-bottom: 1px solid var(--card-line);
+  }
+
+  &__heading {
+    flex: 1;
+    margin: 0;
+  }
+
+  &__close {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: $radius-md;
+    background: none;
+    color: var(--muted);
+    font: 20px/1 $font-ui;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--control-hover);
+      color: var(--text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: -2px;
+    }
   }
 
   &__none {
-    margin: 12px 0 18px;
+    margin: 0;
+    padding: 20px;
     color: var(--muted);
     font-size: $text-md;
   }
 
   &__list {
+    flex: 1;
     min-height: 0;
-    margin: 6px -22px 14px;
-    padding: 0 22px;
+    margin: 0;
+    padding: 0;
     overflow-y: auto;
     list-style: none;
-    border-top: 1px solid var(--card-line);
 
     &[hidden] {
       display: none;
@@ -29,42 +84,45 @@
   }
 
   &__item {
-    padding: 10px 0;
+    padding: 14px 20px 16px;
+    border-left: 3px solid transparent;
 
     & + & {
       border-top: 1px solid var(--card-line);
     }
+
+    &--unseen {
+      border-left-color: var(--info-strong-line);
+      background: var(--panel);
+    }
+
+    &--important {
+      border-left-color: $brand-yellow;
+    }
   }
 
-  &__head {
+  &__tags {
     display: flex;
-    flex-wrap: wrap;
-    gap: 4px 8px;
-    align-items: baseline;
-    color: var(--muted);
+    gap: 6px;
     font-size: $text-xs;
-  }
 
-  &__repository {
-    color: var(--text);
-    font-weight: $weight-semibold;
-    overflow-wrap: anywhere;
+    &:has(> :not([hidden])) {
+      margin-bottom: 6px;
+    }
   }
 
   &__tag {
-    padding: 0 6px;
+    padding: 0 7px;
     border-radius: $radius-pill;
-    background: var(--chip);
-    color: var(--muted);
+    font-weight: $weight-semibold;
 
     &[hidden] {
       display: none;
     }
 
     &--important {
-      background: var(--notice);
-      border: 1px solid var(--notice-line);
-      color: var(--text);
+      background: $brand-yellow;
+      color: $brand-black;
     }
 
     &--new {
@@ -74,20 +132,146 @@
   }
 
   &__title {
-    margin: 4px 0 2px;
-    font-size: $text-md;
+    margin: 0 0 4px;
+    font-size: $text-base;
     font-weight: $weight-semibold;
     overflow-wrap: anywhere;
   }
 
   &__text {
     margin: 0;
-    font-size: $text-sm;
+    font-size: $text-md;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
 
-  &__item--unseen &__title {
-    color: var(--info-text);
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: $text-xs;
+  }
+
+  &__repository {
+    font-weight: $weight-semibold;
+    overflow-wrap: anywhere;
+  }
+}
+
+// WHY: as large as the home screen and in the brand's colours: it cannot be taken for anything else
+.important {
+  &__box {
+    display: flex;
+    flex-direction: column;
+    width: $important-width;
+    max-width: 100vw;
+    height: $important-height;
+    max-height: 100vh;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: $brand-yellow;
+    color: $brand-black;
+  }
+
+  &__list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 56px 72px 8px;
+    overflow-y: auto;
+    list-style: none;
+  }
+
+  &__item + &__item {
+    margin-top: 36px;
+    padding-top: 36px;
+    border-top: 2px solid $brand-black;
+  }
+
+  &__from {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0 0 18px;
+    font-size: $text-md;
+  }
+
+  &__icon {
+    flex: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  &__mark {
+    padding: 2px 10px;
+    border-radius: $radius-pill + 4px;
+    background: $brand-black;
+    color: $brand-yellow;
+    font-weight: $weight-semibold;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  &__repository {
+    font-weight: $weight-semibold;
+  }
+
+  &__title {
+    margin: 0 0 18px;
+    font: $weight-brand 38px/1.12 $font-brand;
+    letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+  }
+
+  &__text {
+    max-width: 62ch;
+    margin: 0;
+    font-size: 19px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  &__buttons {
+    flex: none;
+    display: flex;
+    justify-content: flex-end;
+    padding: 20px 72px 44px;
+  }
+
+  &__done {
+    padding: 12px 34px;
+    border: 2px solid $brand-black;
+    border-radius: $radius-xl;
+    background: $brand-black;
+    color: $brand-yellow;
+    font: $weight-semibold 17px $font-ui;
+    cursor: pointer;
+
+    &:hover {
+      background: transparent;
+      color: $brand-black;
+    }
+
+    &:focus-visible {
+      outline: 3px solid $brand-black;
+      outline-offset: 3px;
+    }
+  }
+}
+
+@keyframes messages-in {
+  from {
+    transform: translateX(24px);
+  }
+}
+
+@keyframes messages-out {
+  to {
+    transform: translateX(24px);
   }
 }

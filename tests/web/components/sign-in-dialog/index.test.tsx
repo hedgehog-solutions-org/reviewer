@@ -28,15 +28,12 @@ const formOf = (more: Partial<SignInForm> = {}): SignInForm => ({
   email: '',
   code: '',
   name: '',
-  consent: false,
   rules: false,
-  asksName: false,
-  asksConsent: false,
+  first: false,
   focus: { field: SignInField.Email, tick: 0 },
   setEmail: vi.fn(),
   setCode: vi.fn(),
   setName: vi.fn(),
-  setConsent: vi.fn(),
   setRules: vi.fn(),
   openRules: vi.fn(),
   submit: vi.fn(),
@@ -122,78 +119,60 @@ describe('<SignInDialog>', () => {
     expect(form.otherAddress).toHaveBeenCalledTimes(1);
   });
 
-  it('a first sign-in asks for the name and the consent, which are taken as typed and ticked', async () => {
+  it('a first sign-in asks for the name, which is taken as typed, and no other sign-in does', async () => {
     const { unmount } = show({ step: SignInStep.Code });
     expect(queryElement('.sign-in__input--name')).toBeNull();
-    expect(queryElement('.sign-in__checkbox')).toBeNull();
     unmount();
 
     const { form, user } = show({
-      step: SignInStep.Code, asksName: true, asksConsent: true, name: NAME, consent: false,
+      step: SignInStep.Code, first: true, name: NAME,
     });
 
     expect(getElement('.sign-in__input--name')).toHaveAccessibleName(t('signInName'));
     expect(getElement('.sign-in__input--name')).toHaveValue(NAME);
     expect(getElement('.sign-in__input--name')).toHaveAttribute('maxlength', '80');
-    expect(getElement('.sign-in__checkbox')).not.toBeChecked();
-    expect(getElement('.sign-in__first--consent .sign-in__consent-text').textContent).toBe(t('signInConsent'));
-    expect(getElement('.sign-in__checkbox')).toHaveAccessibleName(t('signInConsent'));
     await user.type(getElement('.sign-in__input--name'), 'O');
-    await user.click(getElement('.sign-in__checkbox'));
     expect(form.setName).toHaveBeenCalledWith(`${NAME}O`);
-    expect(form.setConsent).toHaveBeenCalledWith(true);
   });
 
-  it('the rules link is shown beside its name on both steps', async () => {
+  it('every step ends with one line that says signing in is agreeing to the rules, and its link opens them', async () => {
     const { form, user, unmount } = show();
-    const link = getElement('.sign-in__rules-link', getElement('.sign-in__repository'));
-    expect(link).toHaveTextContent(t('repositoryRules'));
+    const link = getElement('.sign-in__rules-link', getElement('p.sign-in__agreement'));
+    expect(allElements('.sign-in__rules-link')).toHaveLength(1);
+    expect(queryElement('.sign-in__rules-checkbox')).toBeNull();
     expect(tipOf(link)).toBe(t('repositoryRulesTitle'));
     await user.click(link);
     expect(form.openRules).toHaveBeenCalledTimes(1);
     unmount();
     show({ step: SignInStep.Code });
-    expect(getElement('.sign-in__rules-link', getElement('.sign-in__repository'))).toBeVisible();
+    expect(allElements('.sign-in__rules-link')).toHaveLength(1);
+    expect(queryElement('.sign-in__rules-checkbox')).toBeNull();
   });
 
-  it('the rules are asked on the code step with the link beside the box, and not on the e-mail step', async () => {
-    const { unmount } = show();
-    expect(queryElement('.sign-in__rules')).toBeNull();
-    unmount();
-    const { form, user } = show({ step: SignInStep.Code });
-    const box = getElement('.sign-in__rules-checkbox');
+  it('a first sign-in asks a tick beside that line, and the link in it opens the rules without ticking', async () => {
+    const { form, user } = show({ step: SignInStep.Code, first: true });
+    const box = getElement('.sign-in__rules-checkbox', getElement('.sign-in__agreement--asked'));
     expect(box).toHaveAttribute('type', 'checkbox');
     expect(box).toHaveAttribute('required');
     expect(box).not.toBeChecked();
-    expect(box).toHaveAccessibleName(t('signInRulesConfirm', { name: REPOSITORY.name }));
-    expect(getElement('.sign-in__rules-link', getElement('.sign-in__rules'))).toBeVisible();
     await user.click(box);
     expect(form.setRules).toHaveBeenCalledWith(true);
-    await user.click(getElement('.sign-in__rules-link', getElement('.sign-in__rules')));
+    await user.click(getElement('.sign-in__rules-link'));
     expect(form.openRules).toHaveBeenCalledTimes(1);
     expect(form.setRules).toHaveBeenCalledTimes(1);
   });
 
-  it('rules accepted are shown ticked, and a first sign-in\'s consent box is a box of its own', () => {
-    show({
-      step: SignInStep.Code, rules: true, asksConsent: true,
-    });
-
+  it('a tick given is shown ticked', () => {
+    show({ step: SignInStep.Code, first: true, rules: true });
     expect(getElement('.sign-in__rules-checkbox')).toBeChecked();
-    expect(getElement('.sign-in__checkbox')).not.toBeChecked();
   });
 
-  it('the focus goes to the rules box when it is asked for', () => {
+  it('the focus goes to the tick when it is asked for', () => {
     show({
-      step: SignInStep.Code, focus: { field: SignInField.Rules, tick: 1 },
+      step: SignInStep.Code, first: true, focus: { field: SignInField.Rules, tick: 1 },
     });
 
     expect(getElement('.sign-in__rules-checkbox')).toHaveFocus();
-  });
-
-  it('a consent given is shown ticked', () => {
-    show({ step: SignInStep.Code, asksConsent: true, consent: true });
-    expect(getElement('.sign-in__checkbox')).toBeChecked();
   });
 
   it('the error shows only when there is one', () => {

@@ -69,28 +69,10 @@
   }
 
   &__address {
+    margin-left: auto;
     color: var(--muted);
     font-size: $text-sm;
     word-break: break-all;
-  }
-
-  &__rules {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--selected-edge);
-    font: #{$text-sm} $font-ui;
-    cursor: pointer;
-    text-decoration: underline;
-  }
-
-  &__check {
-    margin: 6px 0 0;
-    padding: 4px 8px;
-    border-radius: $radius-md;
-    background: var(--notice);
-    border: 1px solid var(--notice-line);
-    font-size: $text-sm;
   }
 
   &__account,

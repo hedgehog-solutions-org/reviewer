@@ -62,7 +62,8 @@ const usePublishValue = (): Publish => {
 
   const check = async (attempt: PublishAttempt, repository: RepositoryRef) => {
     attempt.aimAt(repository);
-    attempt.show(PublishStep.Checking, i18n.t('publishChecking', { repository: repository.name }));
+    const named = repository.name;
+    attempt.show(PublishStep.Checking, i18n.t('publishChecking', { repository: named }), { named });
     const got = await sending.duplicates(attempt, repository);
 
     if (!current(attempt) || attempt.target !== repository) {
@@ -79,7 +80,7 @@ const usePublishValue = (): Publish => {
     if (attempt.steps.next(PublishStep.Checking, outcome) === PublishStep.Duplicates) {
       attempt.show(PublishStep.Duplicates, i18n.t('publishDuplicates'), { books });
     } else {
-      attempt.show(PublishStep.Confirm, i18n.t('publishConfirm', { repository: repository.name }));
+      attempt.show(PublishStep.Confirm, i18n.t('publishConfirm', { repository: named }), { named });
     }
 
     if (!got) {
@@ -99,11 +100,14 @@ const usePublishValue = (): Publish => {
     const outcome = unknown.listed ? PublishOutcome.Unknown : PublishOutcome.UnknownUnlisted;
 
     if (attempt.steps.next(attempt.step, outcome) === PublishStep.UnknownUnlisted) {
-      attempt.show(PublishStep.UnknownUnlisted, unknown.question);
+      attempt.show(PublishStep.UnknownUnlisted, unknown.question, { named: unknown.named });
       attempt.focusOn(PublishFocus.Go);
     } else {
-      const { books, again } = unknown;
-      attempt.show(PublishStep.Unknown, unknown.question, { books, again, adoptable: true });
+      const { books, again, named } = unknown;
+
+      attempt.show(PublishStep.Unknown, unknown.question, {
+        books, again, named, adoptable: true,
+      });
 
       if (books.length === 0 && unknown.none) {
         attempt.say(unknown.none);

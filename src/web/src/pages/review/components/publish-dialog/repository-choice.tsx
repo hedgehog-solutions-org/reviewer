@@ -1,9 +1,8 @@
 import type { RefObject } from 'preact';
-import { useId, useMemo } from 'preact/hooks';
+import { useId } from 'preact/hooks';
 import { usePublish } from '@contexts/publish';
 import type { PublishQuestion } from '@typings/publish-context';
 import { useTranslator } from '@i18n/provider';
-import RepositoryLabel from '@models/search/repository-label';
 
 interface Props {
   question: PublishQuestion;
@@ -13,7 +12,6 @@ interface Props {
 const RepositoryChoice = ({ question, firstRef }: Props) => {
   const i18n = useTranslator();
   const { choose } = usePublish();
-  const labels = useMemo(() => new RepositoryLabel(i18n), [i18n]);
   const id = useId();
 
   return (
@@ -32,7 +30,9 @@ const RepositoryChoice = ({ question, firstRef }: Props) => {
               checked={index === question.choice}
               onChange={() => choose(index)}
             />
-            <span className="publish__repository-name">{labels.of(repository)}</span>
+            <strong className="publish__repository-name">{repository.name}</strong>
+            {' '}
+            <span className="publish__repository-address">{repository.address}</span>
           </label>
         ))}
       </div>

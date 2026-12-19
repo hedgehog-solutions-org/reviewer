@@ -26,6 +26,9 @@ class WindowTimer implements Timer {
   };
 }
 
+// WHY: for what is made outside a component; its owner clears it when it is done.
+export const createTimer = (): Timer => new WindowTimer();
+
 export const useTimer = (): Timer => {
   const [timer] = useState(() => new WindowTimer());
   useLayoutEffect(() => timer.clear, [timer]);
