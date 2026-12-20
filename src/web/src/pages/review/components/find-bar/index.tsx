@@ -1,4 +1,8 @@
+import type { ComponentType } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
+import ChevronDownIcon from '@components/icons/chevron-down';
+import ChevronUpIcon from '@components/icons/chevron-up';
+import CrossIcon from '@components/icons/cross';
 import PLAIN_TEXT from '@components/plain-text';
 import { useFind } from '@contexts/find';
 import Direction from '@domain/direction';
@@ -48,7 +52,7 @@ const FindBar = () => {
   const button = (
     kind: string,
     name: string,
-    sign: string,
+    Icon: ComponentType<{ className?: string }>,
     press: () => void,
     disabled = false,
   ) => (
@@ -61,7 +65,7 @@ const FindBar = () => {
       onKeyDown={onKey}
       onClick={press}
     >
-      {sign}
+      <Icon className="find__icon" />
     </button>
   );
 
@@ -81,9 +85,9 @@ const FindBar = () => {
         onKeyDown={onFieldKey}
       />
       <span className="find__count" role="status">{query === '' ? '' : said}</span>
-      {button('prev', 'findPrev', '▲', () => step(Direction.Back), count === 0)}
-      {button('next', 'findNext', '▼', () => step(Direction.Forward), count === 0)}
-      {button('close', 'findClose', '✕', leave)}
+      {button('prev', 'findPrev', ChevronUpIcon, () => step(Direction.Back), count === 0)}
+      {button('next', 'findNext', ChevronDownIcon, () => step(Direction.Forward), count === 0)}
+      {button('close', 'findClose', CrossIcon, leave)}
     </div>
   );
 };

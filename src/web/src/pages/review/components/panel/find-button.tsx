@@ -1,4 +1,4 @@
-import Search from '@components/icons/search';
+import SearchIcon from '@components/icons/search';
 import { useFind } from '@contexts/find';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
@@ -13,14 +13,14 @@ const FindButton = () => {
 
   return (
     <button
-      className="panel__button panel__button--icon panel__button--find"
+      className="panel__button panel__button--find"
       type="button"
       {...labelTip(title)}
       aria-pressed={shown}
       disabled={!open}
       onClick={find}
     >
-      <Search className="panel__icon" />
+      <SearchIcon className="panel__icon" />
     </button>
   );
 };

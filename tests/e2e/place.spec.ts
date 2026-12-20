@@ -90,7 +90,7 @@ test.describe('<Transcript>', () => {
   test('the record on screen stays where it was when its details are saved', async ({ page }) => {
     const before = await deathsOnScreen(page);
     longerAboveOnDisk();
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     const form = page.locator('.details');
     const file = form.locator('[data-field="archive.file"] .details__input');
     await expect(file).toHaveValue('164');

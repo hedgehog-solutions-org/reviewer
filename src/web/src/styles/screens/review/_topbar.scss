@@ -52,6 +52,56 @@
     min-width: 0;
   }
 
+  // WHY: the separator, the book and its details stand close: they are one place, the folder's
+  &__trail {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    margin-left: -4px;
+  }
+
+  &__separator {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--muted);
+  }
+
+  &__details {
+    @include control(0, $radius-lg);
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: $tool-height;
+    height: $tool-height;
+    background: none;
+    border-color: transparent;
+    color: var(--muted);
+
+    &:hover:not(:disabled) {
+      background: var(--control-hover);
+      color: var(--text);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      opacity: $disabled-opacity;
+      cursor: default;
+    }
+  }
+
+  &__details-icon {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
   // WHY: with no repository bar before it, the bell takes the right edge for itself
   &__messages {
     flex: none;

@@ -1,11 +1,14 @@
-import Folder from '@components/icons/folder';
+import ChevronRightIcon from '@components/icons/chevron-right';
+import FolderIcon from '@components/icons/folder';
 import RepositoryMessagesBell from '@components/repository-messages-bell';
 import { useApp } from '@contexts/app';
 import { useRepositoryMessages } from '@contexts/repository-messages';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
 import { tip } from '@components/tooltip/tip';
+import BookSwitcher from '../book-switcher';
 import RepositoryBar from '../repository-bar';
+import DetailsButton from './details-button';
 
 const Topbar = () => {
   const i18n = useTranslator();
@@ -30,8 +33,13 @@ const Topbar = () => {
       <span className="topbar__name wordmark wordmark--small">Reviewer</span>
       <span className="topbar__dot" aria-hidden="true">·</span>
       <span className="topbar__folder" {...tip(state.folder)}>
-        <Folder className="topbar__folder-icon" />
+        <FolderIcon className="topbar__folder-icon" />
         <span className="topbar__folder-name">{state.name ?? ''}</span>
+      </span>
+      <span className="topbar__trail">
+        <ChevronRightIcon className="topbar__separator" />
+        <BookSwitcher />
+        <DetailsButton />
       </span>
       <RepositoryBar />
       <RepositoryMessagesBell className="topbar__messages" hidden={rows.length === 0} />

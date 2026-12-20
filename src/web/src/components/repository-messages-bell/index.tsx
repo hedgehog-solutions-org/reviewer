@@ -1,4 +1,4 @@
-import Bell from '@components/icons/bell';
+import BellIcon from '@components/icons/bell';
 import { labelTip } from '@components/tooltip/tip';
 import { useRepositoryMessages } from '@contexts/repository-messages';
 import { useTranslator } from '@i18n/provider';
@@ -29,7 +29,7 @@ const RepositoryMessagesBell = ({ className, hidden = false }: Props) => {
       onMouseDown={(event) => event.preventDefault()}
       onClick={open}
     >
-      <Bell className="messages-bell__icon" />
+      <BellIcon className="messages-bell__icon" />
       <span className="messages-bell__dot" hidden={unseen === 0} />
     </button>
   );

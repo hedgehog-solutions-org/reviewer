@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
-import Gear from '@components/icons/gear';
+import GearIcon from '@components/icons/gear';
 import { useDetails } from '@contexts/details';
 import { useReview } from '@contexts/review';
 import { useSync } from '@contexts/sync';
@@ -27,16 +27,18 @@ const DetailsButton = () => {
   return (
     <button
       ref={buttonRef}
-      className="panel__button panel__button--icon panel__button--details"
+      className="topbar__details"
       type="button"
       {...labelTip(i18n.t('detailsOpen'))}
       disabled={!open || busy}
+      // WHY: a button pressed must not take the focus and the selection away from the transcript.
+      onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         returnRef.current = document.activeElement === buttonRef.current;
         edit();
       }}
     >
-      <Gear className="panel__icon" />
+      <GearIcon className="topbar__details-icon" />
     </button>
   );
 };

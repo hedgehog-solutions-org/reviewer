@@ -1,0 +1,164 @@
+@use "sass:math";
+@use "../../abstracts/variables" as *;
+@use "../../abstracts/mixins" as *;
+
+$letter-pitch: $letter-key-width + $letter-key-gap;
+
+// WHY: drawn over the page at the caret or under its button; placed by the table itself
+.letters {
+  @include enters;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: $z-dialog;
+  width: max-content;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: $radius-dialog;
+  background: var(--card);
+  box-shadow: $popover-shadow;
+  color: var(--text);
+  font: #{$text-sm} $font-ui;
+
+  &__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 8px 2px;
+  }
+
+  &__title {
+    @include no-select;
+    color: var(--muted);
+    font: $weight-semibold #{$text-xs}/1.3 $font-ui;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+
+  &__keys {
+    display: flex;
+    flex-direction: column;
+    gap: $letter-key-gap;
+  }
+
+  &__row {
+    display: flex;
+    gap: $letter-key-gap;
+
+    // WHY: as the rows of a keyboard stand, so up and down go where the eye expects (letter-sets)
+    &--home {
+      margin-left: math.round(.3 * $letter-pitch);
+    }
+
+    &--bottom {
+      margin-left: math.round(.75 * $letter-pitch);
+    }
+  }
+
+  &__key {
+    @include control(0, $radius-lg);
+    position: relative;
+    width: $letter-key-width;
+    height: $letter-key-height;
+
+    // WHY: the key Enter would type is always shown, however the table was opened
+    &:focus {
+      outline: 2px solid var(--selected-edge);
+      outline-offset: 1px;
+    }
+  }
+
+  &__cap {
+    @include no-select;
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    color: var(--muted);
+    font: $weight-semibold 9px/10px $font-ui;
+  }
+
+  &__letter {
+    position: absolute;
+    right: 0;
+    bottom: 5px;
+    left: 0;
+    font: 18px/20px $font-text;
+    text-align: center;
+  }
+
+  &__foot {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    margin: 10px 0 0 2px;
+    color: var(--muted);
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  &__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  &__kbd {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    border: 1px solid var(--control-line);
+    border-radius: $radius-sm;
+    background: var(--control);
+    color: var(--text);
+    font: $weight-semibold 11px $font-ui;
+    white-space: nowrap;
+
+    &--held {
+      border-color: var(--selected-edge);
+      background: var(--selected);
+    }
+  }
+}
+
+// WHY: the word that a letter was copied, under its button, gone in a moment
+.letter-copied {
+  @include enters;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: $radius-lg;
+  background: var(--text);
+  box-shadow: $letter-copied-shadow;
+  color: var(--page);
+  font: #{$text-sm} $font-ui;
+  white-space: nowrap;
+
+  &__letter {
+    font: $weight-semibold #{$text-lg}/18px $font-text;
+  }
+
+  &__keys {
+    display: inline-flex;
+    gap: 3px;
+  }
+
+  &__kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border: 1px solid var(--muted);
+    border-radius: $radius-sm;
+    font: $weight-semibold 11px $font-ui;
+  }
+}

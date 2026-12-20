@@ -9,6 +9,7 @@ import { EditingProvider } from '@contexts/editing';
 import { FindProvider } from '@contexts/find';
 import { HistoryProvider } from '@contexts/history';
 import { IssuesProvider } from '@contexts/issues';
+import { LettersProvider } from '@contexts/letters';
 import { NoticeProvider } from '@contexts/notice';
 import { PublishProvider } from '@contexts/publish';
 import { ReviewProvider } from '@contexts/review';
@@ -91,7 +92,9 @@ const ReviewPage = () => (
                     <DiscussionProvider>
                       <IssuesProvider>
                         <FindProvider>
-                          <Frame />
+                          <LettersProvider>
+                            <Frame />
+                          </LettersProvider>
                         </FindProvider>
                       </IssuesProvider>
                     </DiscussionProvider>

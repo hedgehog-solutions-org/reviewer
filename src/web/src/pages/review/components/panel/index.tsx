@@ -1,7 +1,7 @@
-import BookList from './book-list';
-import DetailsButton from './details-button';
 import FindButton from './find-button';
 import IssueButtons from './issue-buttons';
+import LettersButton from './letters-button';
+import MarkButtons from './mark-buttons';
 import Progress from './progress';
 
 // WHY: a button pressed must not take the focus and the selection away from the transcript.
@@ -13,15 +13,14 @@ const keepFocus = (event: MouseEvent) => {
 
 const Panel = () => (
   <div className="panel" onMouseDown={keepFocus} role="presentation">
-    <div className="panel__row">
-      <BookList />
-      <DetailsButton />
-    </div>
-    <div className="panel__row">
-      <Progress />
-      <IssueButtons />
+    <Progress />
+    <span className="panel__separator" aria-hidden="true" />
+    <IssueButtons />
+    <MarkButtons />
+    <span className="panel__end">
+      <LettersButton />
       <FindButton />
-    </div>
+    </span>
   </div>
 );
 

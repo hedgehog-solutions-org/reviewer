@@ -1,5 +1,5 @@
 import type { Match } from '@domain/search';
-import Approx from '@components/icons/approx';
+import ApproxIcon from '@components/icons/approx';
 import { useTranslator } from '@i18n/provider';
 import { labelTip, tip } from '@components/tooltip/tip';
 import type { ResultHit } from '@typings/search-context';
@@ -40,7 +40,7 @@ const RecordHit = ({
 
             {lines.close && (
               <span className="browse__close-sign" role="img" {...labelTip(i18n.t('searchCloseTip'))}>
-                <Approx className="browse__close-icon" />
+                <ApproxIcon className="browse__close-icon" />
               </span>
             )}
 

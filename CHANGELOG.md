@@ -3,6 +3,20 @@
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The version
 is the one in `src/reviewer/version.py`.
 
+## [1.2.2] - 2026-12-20
+
+### Added
+
+- A table of early Cyrillic letters (ѣ, ъ, ѳ and others) on the review screen.
+
+### Changed
+
+- Review screen's UI/UX issues
+
+### Fixed
+
+- Esc closes the find bar wherever the caret is, not only in the find field.
+
 ## [1.2.1] - 2026-12-19
 
 ### Fixed

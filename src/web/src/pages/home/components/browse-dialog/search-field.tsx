@@ -1,8 +1,8 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import Approx from '@components/icons/approx';
-import ChevronDown from '@components/icons/chevron-down';
-import Search from '@components/icons/search';
+import ApproxIcon from '@components/icons/approx';
+import ChevronDownIcon from '@components/icons/chevron-down';
+import SearchIcon from '@components/icons/search';
 import PLAIN_TEXT from '@components/plain-text';
 import { PopoverRole } from '@components/popover';
 import { useSearch } from '@contexts/search';
@@ -36,7 +36,7 @@ const SearchField = ({ matchRef, matchOpen, onMatch }: Props) => {
   return (
     <div className="browse__field">
       <label className="browse__field-label" htmlFor="browse-search">
-        <Search className="browse__field-icon" />
+        <SearchIcon className="browse__field-icon" />
 
         <input
           ref={fieldRef}
@@ -63,9 +63,9 @@ const SearchField = ({ matchRef, matchOpen, onMatch }: Props) => {
         disabled={busy}
         onClick={onMatch}
       >
-        <Approx className="browse__match-icon" />
+        <ApproxIcon className="browse__match-icon" />
         <span className="browse__match-text">{i18n.t('searchMatch', { match: filters.match })}</span>
-        <ChevronDown className="browse__match-down" />
+        <ChevronDownIcon className="browse__match-down" />
       </button>
     </div>
   );

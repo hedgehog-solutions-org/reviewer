@@ -1,5 +1,5 @@
 import SearchAsk from '@domain/search';
-import Search from '@components/icons/search';
+import SearchIcon from '@components/icons/search';
 import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
 
@@ -24,7 +24,7 @@ const NothingFound = () => {
 
   return (
     <div className="browse__nothing" role="status">
-      <Search className="browse__nothing-icon" />
+      <SearchIcon className="browse__nothing-icon" />
       <p className="browse__nothing-title">{i18n.t('searchNothingTitle', { match: filters.match })}</p>
       <p className="browse__nothing-text">{i18n.t(nothingKey(asked !== '', filtered), { query: asked })}</p>
 

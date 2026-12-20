@@ -1,4 +1,4 @@
-import ArchiveBox from '@components/icons/archive-box';
+import ArchiveBoxIcon from '@components/icons/archive-box';
 import type { ArchiveReference } from '@models/search/book-summary-text';
 import TermMarks from '@models/search/term-marks';
 import { Pieces } from './marked-value';
@@ -11,7 +11,7 @@ interface Props {
 // WHY: which archive file a book is: the archive's name, then its reference, never cut short.
 const ReferencePill = ({ archive, terms }: Props) => (
   <span className="browse__reference">
-    <ArchiveBox className="browse__reference-icon" />
+    <ArchiveBoxIcon className="browse__reference-icon" />
     <span className="browse__reference-archive">{archive.name}</span>
 
     {archive.reference && (

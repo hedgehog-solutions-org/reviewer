@@ -1,4 +1,4 @@
-import { fireEvent, waitFor } from '@testing-library/preact';
+import { fireEvent } from '@testing-library/preact';
 import type { ComponentChildren } from 'preact';
 import { describe, expect, it } from 'vitest';
 import type { BookEntry } from '@typings/book';
@@ -6,6 +6,7 @@ import { DetailsProvider } from '@contexts/details';
 import { EditingProvider } from '@contexts/editing';
 import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
+import { LettersProvider } from '@contexts/letters';
 import { SyncProvider } from '@contexts/sync';
 import ModKey from '@platform/mod-key';
 import Panel from '@pages/review/components/panel';
@@ -14,8 +15,8 @@ import { entry, onePart, payload } from '../../../../support/books';
 import { registers } from '../../../../support/registers';
 import fakeHttp, { type Route, ok } from '../../../../support/fake-http';
 import renderApp from '../../../../support/render-app';
-import { ReviewProbe, ReviewProviders, press } from '../../../../support/review-probe';
-import { allElements, getElement } from '../../../../support/elements';
+import { ReviewProbe, ReviewProviders } from '../../../../support/review-probe';
+import { getElement } from '../../../../support/elements';
 import { findProbeReading } from '../../../../support/probe-reading';
 import tipOf from '../../../../support/tips';
 import { t, tc } from '../../../../support/words';
@@ -24,7 +25,9 @@ const WithIssues = ({ children }: { children: ComponentChildren }) => (
   <EditingProvider>
     <SyncProvider>
       <DetailsProvider>
-        <IssuesProvider><FindProvider>{children}</FindProvider></IssuesProvider>
+        <IssuesProvider>
+          <FindProvider><LettersProvider>{children}</LettersProvider></FindProvider>
+        </IssuesProvider>
       </DetailsProvider>
     </SyncProvider>
   </EditingProvider>
@@ -36,14 +39,7 @@ const BOOKS = [
   entry('c', { title: 'Marriages' }),
 ];
 
-const OPEN_TITLE = 'Births 1946';
-const REFUSAL = 'Broken.';
-
-const optionText = (name: string, title: string, done: number, issues: number) => (
-  t('bookOption', {
-    name, title, done, records: 3, issues: `${issues} ${tc(issues, 'issue')}`,
-  })
-);
+const ALL_DONE = ['r1', 'r2', 'r3'];
 
 const mount = async (books: readonly BookEntry[] = BOOKS, more: Record<string, Route> = {}) => {
   const http = fakeHttp({
@@ -66,68 +62,36 @@ const mount = async (books: readonly BookEntry[] = BOOKS, more: Record<string, R
   return { http, ...rendered };
 };
 
-const list = () => getElement<HTMLSelectElement>('.panel__books');
-const options = () => allElements<HTMLOptionElement>('option', list());
+const count = () => getElement('.panel__count');
 const previous = () => getElement('.panel__button--prev-issue');
 const next = () => getElement('.panel__button--next-issue');
 const dismiss = () => getElement('.panel__button--dismiss');
-const MARRIAGES = '2';
 const keys = (key: string) => ({ keys: ModKey.label(key) });
 
 describe('<Panel>', () => {
-  describe('the list of books', () => {
-    it('names each book of the folder, the open one chosen and counted by the issues its values hold now, one that cannot be read not to be chosen', async () => {
-      await mount();
-
-      expect(options().map((option) => option.textContent)).toEqual([
-        optionText('a', OPEN_TITLE, 0, 3),
-        t('bookUnreadable', { name: 'b' }),
-        optionText('c', 'Marriages', 0, 0),
-      ]);
-
-      expect(list()).toHaveAccessibleName(t('book'));
-      expect(list().value).toBe('0');
-      expect(options()[1]).toBeDisabled();
-      expect(options()[0]).toBeEnabled();
-    });
-
-    it('choosing a book in the list opens it', async () => {
-      const { user } = await mount();
-      await user.selectOptions(list(), MARRIAGES);
-      await findProbeReading('book', 'c at 2');
-      expect(list().value).toBe(MARRIAGES);
-    });
-
-    it('a book chosen that does not open leaves the list on the open book', async () => {
-      const refused = { status: 422, payload: { error: REFUSAL } };
-      const { user } = await mount(BOOKS, { 'GET /api/books/c': refused });
-      await user.selectOptions(list(), MARRIAGES);
-      await findProbeReading('notice', `${t('cannotOpen', { name: 'c', reason: REFUSAL })} (error)`);
-      await waitFor(() => expect(list().value).toBe('0'));
-    });
-
-    it('the list waits while an action holds the transcript', async () => {
-      await mount();
-      press('lock');
-      await waitFor(() => expect(list()).toBeDisabled());
-    });
-  });
-
   describe('the progress', () => {
-    it('says how many records of the open book are done, and shows a book with every record done complete', async () => {
-      const { user } = await mount();
+    it('says how many records of the open book are done', async () => {
+      await mount();
       const progress = getElement('.panel__progress');
       expect(tipOf(progress)).toBe(t('progressTitle'));
       expect(progress.textContent).toBe(t('progress', { done: '0', total: '3' }));
       expect(progress).not.toHaveClass('panel__progress--complete');
-      await user.selectOptions(list(), MARRIAGES);
-      await findProbeReading('book', 'c at 2');
-      expect(tipOf(progress)).toBe(t('progressTitle'));
-      expect(progress.textContent).toBe(t('progress', { done: '2', total: '2' }));
+    });
+
+    it('a book with every record done is shown complete', async () => {
+      await mount(BOOKS, { 'GET /api/books/a': ok(payload(registers(), { done: ALL_DONE })) });
+      const progress = getElement('.panel__progress');
+      expect(progress.textContent).toBe(t('progress', { done: '3', total: '3' }));
       expect(progress).toHaveClass('panel__progress--complete');
     });
 
-    it('no progress is shown while no book is open', async () => {
+    it('the ring is drawn as far as the records are done', async () => {
+      await mount(BOOKS, { 'GET /api/books/a': ok(payload(registers(), { done: ['r1'] })) });
+      const [drawn, whole] = getElement('.panel__ring-arc').style.strokeDasharray.split(' ').map(Number);
+      expect(drawn).toBeCloseTo((whole ?? 0) / 3);
+    });
+
+    it('no progress is shown, and the table of letters waits, while no book is open', async () => {
       const http = fakeHttp({ 'GET /api/books': ok([]) });
 
       const ui = (
@@ -140,20 +104,33 @@ describe('<Panel>', () => {
       renderApp(ui, { http, state: reviewingAppState() });
       await findProbeReading('listed', 'yes');
       expect(getElement('.panel__progress')).not.toBeVisible();
+      expect(getElement('.panel__button--letters')).toBeDisabled();
     });
   });
 
   describe('the issue buttons', () => {
-    it('previous and next issue, glyphs named by their tips, keys and all, can be pressed when a book of the folder has issues', async () => {
+    it('says how many issues the open book holds now, and is muted when it holds none', async () => {
+      await mount();
+      expect(count().textContent).toBe(`3 ${tc(3, 'issue')}`);
+      expect(count()).not.toHaveClass('panel__count--none');
+    });
+
+    it('a book with no issue says none, muted', async () => {
+      await mount(BOOKS, { 'GET /api/books/a': ok(payload()) });
+      expect(count().textContent).toBe(`0 ${tc(0, 'issue')}`);
+      expect(count()).toHaveClass('panel__count--none');
+    });
+
+    it('previous and next issue, drawn as arrows and named by their tips, keys and all, can be pressed when a book of the folder has issues', async () => {
       await mount();
       expect(previous()).toBeEnabled();
       expect(next()).toBeEnabled();
       expect(tipOf(previous())).toBe(t('issuePrev'));
       expect(previous()).toHaveAccessibleName(t('issuePrev'));
-      expect(previous()).toHaveTextContent('▲');
+      expect(previous().textContent).toBe('');
       expect(tipOf(next())).toBe(t('issueNext'));
       expect(next()).toHaveAccessibleName(t('issueNext'));
-      expect(next()).toHaveTextContent('▼');
+      expect(next().textContent).toBe('');
     });
 
     it('previous and next issue wait when no readable book has an issue, the open one counted as it is now', async () => {
@@ -204,8 +181,10 @@ describe('<Panel>', () => {
 
     it('pressing a panel button leaves the focus and the selection where they were', async () => {
       await mount();
+      expect(getElement('.panel__button--letters')).toBeEnabled();
+      expect(fireEvent.mouseDown(getElement('.panel__button--letters'))).toBe(false);
       expect(fireEvent.mouseDown(next())).toBe(false);
-      expect(fireEvent.mouseDown(list())).toBe(true);
+      expect(fireEvent.mouseDown(count())).toBe(true);
     });
   });
 });

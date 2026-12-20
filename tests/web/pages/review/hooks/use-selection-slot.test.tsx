@@ -5,6 +5,7 @@ import {
 import { DetailsProvider } from '@contexts/details';
 import { FindProvider } from '@contexts/find';
 import { IssuesProvider, useIssues } from '@contexts/issues';
+import { LettersProvider } from '@contexts/letters';
 import { SyncProvider } from '@contexts/sync';
 import type { Book } from '@typings/book';
 import Panel from '@pages/review/components/panel';
@@ -55,9 +56,11 @@ const mount = async () => {
       <DetailsProvider>
         <IssuesProvider>
           <FindProvider>
-            <Panel />
-            <Transcript />
-            <Follower />
+            <LettersProvider>
+              <Panel />
+              <Transcript />
+              <Follower />
+            </LettersProvider>
           </FindProvider>
         </IssuesProvider>
       </DetailsProvider>
