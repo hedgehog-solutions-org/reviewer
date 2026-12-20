@@ -1,7 +1,7 @@
-import Check from '@components/icons/check';
-import EyeOff from '@components/icons/eye-off';
-import Question from '@components/icons/question';
-import Waves from '@components/icons/waves';
+import CheckIcon from '@components/icons/check';
+import EyeOffIcon from '@components/icons/eye-off';
+import QuestionIcon from '@components/icons/question';
+import WavesIcon from '@components/icons/waves';
 import { useIssues } from '@contexts/issues';
 import { useReview } from '@contexts/review';
 import Direction from '@domain/direction';
@@ -35,16 +35,16 @@ const IssueButtons = () => {
         ▼
       </button>
       <button className={`${ICON} panel__button--dismiss`} type="button" {...labelTip(unreadable ? i18n.t('dismissUnreadable') : i18n.t('dismissTitle', keys('D')))} disabled={!currentMark || unreadable} onClick={dismiss}>
-        <Check className="panel__icon" />
+        <CheckIcon className="panel__icon" />
       </button>
       <button className={`${ICON} panel__button--uncertain`} type="button" {...labelTip(i18n.t('markUncertainTitle', keys('U')))} disabled={!canWrap} onClick={() => mark(MarkKind.Uncertain)}>
-        <Question className="panel__icon" />
+        <QuestionIcon className="panel__icon" />
       </button>
       <button className={`${ICON} panel__button--guess`} type="button" {...labelTip(i18n.t('markGuessTitle', keys('G')))} disabled={!canWrap} onClick={() => mark(MarkKind.Guess)}>
-        <Waves className="panel__icon" />
+        <WavesIcon className="panel__icon" />
       </button>
       <button className={`${ICON} panel__button--unreadable`} type="button" {...labelTip(i18n.t('markUnreadableTitle', keys('R')))} disabled={!canMark} onClick={() => mark(MarkKind.Unreadable)}>
-        <EyeOff className="panel__icon" />
+        <EyeOffIcon className="panel__icon" />
       </button>
     </>
   );

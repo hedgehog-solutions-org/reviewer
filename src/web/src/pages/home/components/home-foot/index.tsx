@@ -1,8 +1,8 @@
 import { useState } from 'preact/hooks';
 import { useApp } from '@contexts/app';
 import { useUpdate } from '@contexts/update';
-import Gear from '@components/icons/gear';
-import GitHub from '@components/icons/github';
+import GearIcon from '@components/icons/gear';
+import GitHubIcon from '@components/icons/github';
 import RepositoryMessagesBell from '@components/repository-messages-bell';
 import GITHUB_URL from '@domain/github-url';
 import { useTranslator } from '@i18n/provider';
@@ -47,7 +47,7 @@ const HomeFoot = () => {
         {...labelTip(i18n.t('githubOpenTitle'))}
         onClick={() => openExternal(GITHUB_URL)}
       >
-        <GitHub className="home-foot__icon" />
+        <GitHubIcon className="home-foot__icon" />
       </button>
 
       <button
@@ -60,7 +60,7 @@ const HomeFoot = () => {
           setSettingsShown(true);
         }}
       >
-        <Gear className="home-foot__icon" />
+        <GearIcon className="home-foot__icon" />
         <span>{i18n.t('settings')}</span>
       </button>
 

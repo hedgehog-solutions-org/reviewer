@@ -1,6 +1,6 @@
 import type { RefObject } from 'preact';
 import { useLayoutEffect } from 'preact/hooks';
-import Pin from '@components/icons/pin';
+import PinIcon from '@components/icons/pin';
 import PLAIN_TEXT from '@components/plain-text';
 import Popover, { PopoverRole } from '@components/popover';
 import MenuItem, { MenuItemKind } from '@components/popover/menu-item';
@@ -64,7 +64,7 @@ const PlacePopover = ({ anchorRef, onClose }: Props) => {
               note={rest}
               count={choice.books}
               checked={filters.place === choice.name}
-              lead={<Pin className="popover__icon" />}
+              lead={<PinIcon className="popover__icon" />}
               className="browse__place-choice"
               onChoose={() => {
                 filter({ place: choice.name });

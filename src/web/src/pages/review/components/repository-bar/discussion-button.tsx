@@ -1,4 +1,4 @@
-import Chat from '@components/icons/chat';
+import ChatIcon from '@components/icons/chat';
 import { useDiscussionBadge } from '@contexts/discussion';
 import { useTranslator } from '@i18n/provider';
 import { labelTip } from '@components/tooltip/tip';
@@ -33,7 +33,7 @@ const DiscussionButton = ({ shown }: Props) => {
       onMouseDown={(event) => event.preventDefault()}
       onClick={toggle}
     >
-      <Chat className="repository-bar__icon" />
+      <ChatIcon className="repository-bar__icon" />
       <span className="repository-bar__talk-count" hidden={count === 0}>{count}</span>
       <span className="repository-bar__dot" hidden={unread === 0} />
     </button>

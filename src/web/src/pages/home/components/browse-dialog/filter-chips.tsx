@@ -1,11 +1,11 @@
 import Chip from '@components/chip';
-import ArchiveBox from '@components/icons/archive-box';
-import Calendar from '@components/icons/calendar';
-import Cloud from '@components/icons/cloud';
-import Globe from '@components/icons/globe';
-import Layers from '@components/icons/layers';
-import Monitor from '@components/icons/monitor';
-import Pin from '@components/icons/pin';
+import ArchiveBoxIcon from '@components/icons/archive-box';
+import CalendarIcon from '@components/icons/calendar';
+import CloudIcon from '@components/icons/cloud';
+import GlobeIcon from '@components/icons/globe';
+import LayersIcon from '@components/icons/layers';
+import MonitorIcon from '@components/icons/monitor';
+import PinIcon from '@components/icons/pin';
 import { PopoverRole } from '@components/popover';
 import { useSearch } from '@contexts/search';
 import { useTranslator } from '@i18n/provider';
@@ -28,8 +28,8 @@ const FilterChips = ({ open, anchors, onToggle }: Props) => {
 
   const words = new FilterWords(i18n);
   const only = chosen.length === 1 ? places.find((place) => place.id === chosen[0]) : undefined;
-  const OnlyIcon = only?.local ? Monitor : Cloud;
-  const WhereIcon = only ? OnlyIcon : Globe;
+  const OnlyIcon = only?.local ? MonitorIcon : CloudIcon;
+  const WhereIcon = only ? OnlyIcon : GlobeIcon;
 
   const chip = (popover: FilterPopover, value: string | null) => ({
     value,
@@ -53,7 +53,7 @@ const FilterChips = ({ open, anchors, onToggle }: Props) => {
 
       <Chip
         {...chip(FilterPopover.Type, words.types(filters.types))}
-        icon={<Layers className="chip__glyph" />}
+        icon={<LayersIcon className="chip__glyph" />}
         label={i18n.t('searchAnyType')}
         popup={PopoverRole.Menu}
         onClear={() => filter({ types: [] })}
@@ -61,7 +61,7 @@ const FilterChips = ({ open, anchors, onToggle }: Props) => {
 
       <Chip
         {...chip(FilterPopover.Years, words.years(filters))}
-        icon={<Calendar className="chip__glyph" />}
+        icon={<CalendarIcon className="chip__glyph" />}
         label={i18n.t('searchAnyYear')}
         popup={PopoverRole.Dialog}
         onClear={() => filter({ yearFrom: null, yearTo: null })}
@@ -69,7 +69,7 @@ const FilterChips = ({ open, anchors, onToggle }: Props) => {
 
       <Chip
         {...chip(FilterPopover.Place, FilterWords.place(filters))}
-        icon={<Pin className="chip__glyph" />}
+        icon={<PinIcon className="chip__glyph" />}
         label={i18n.t('searchAnyPlace')}
         popup={PopoverRole.Dialog}
         onClear={() => filter({ place: '' })}
@@ -77,7 +77,7 @@ const FilterChips = ({ open, anchors, onToggle }: Props) => {
 
       <Chip
         {...chip(FilterPopover.Archive, FilterWords.archive(filters))}
-        icon={<ArchiveBox className="chip__glyph" />}
+        icon={<ArchiveBoxIcon className="chip__glyph" />}
         label={i18n.t('searchAnyArchive')}
         popup={PopoverRole.Dialog}
         onClear={() => filter({ archive: '', reference: '' })}

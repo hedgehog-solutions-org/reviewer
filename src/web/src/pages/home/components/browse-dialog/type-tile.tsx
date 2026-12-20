@@ -1,14 +1,14 @@
 import { RecordType } from '@domain/book';
-import Asterisk from '@components/icons/asterisk';
-import Document from '@components/icons/document';
-import Gravestone from '@components/icons/gravestone';
-import Rings from '@components/icons/rings';
+import AsteriskIcon from '@components/icons/asterisk';
+import DocumentIcon from '@components/icons/document';
+import GravestoneIcon from '@components/icons/gravestone';
+import RingsIcon from '@components/icons/rings';
 
 const ICONS = {
-  [RecordType.Birth]: Asterisk,
-  [RecordType.Marriage]: Rings,
-  [RecordType.Death]: Gravestone,
-  [RecordType.Other]: Document,
+  [RecordType.Birth]: AsteriskIcon,
+  [RecordType.Marriage]: RingsIcon,
+  [RecordType.Death]: GravestoneIcon,
+  [RecordType.Other]: DocumentIcon,
 };
 
 // WHY: the type of a record at a glance: a birth, a marriage, a death, or any other.

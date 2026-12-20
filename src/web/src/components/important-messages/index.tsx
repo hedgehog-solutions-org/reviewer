@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import Dialog from '@components/dialog';
-import Bell from '@components/icons/bell';
+import BellIcon from '@components/icons/bell';
 import { useRepositoryMessages } from '@contexts/repository-messages';
 import { useTranslator } from '@i18n/provider';
 import type { MessageRow } from '@models/repository-messages/message-rows';
@@ -27,7 +27,7 @@ const Alerts = ({ alerts }: { alerts: readonly MessageRow[] }) => {
         {alerts.map((row) => (
           <li key={row.key} className="important__item">
             <p className="important__from">
-              <Bell className="important__icon" />
+              <BellIcon className="important__icon" />
               <span className="important__mark">{i18n.t('repositoryMessageImportant')}</span>
               <span className="important__repository">{row.repository}</span>
               <span className="important__date">{row.date}</span>

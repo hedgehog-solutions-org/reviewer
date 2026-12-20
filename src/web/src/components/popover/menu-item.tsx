@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import Check from '@components/icons/check';
+import CheckIcon from '@components/icons/check';
 
 export enum MenuItemKind {
   Checkbox = 'menuitemcheckbox',
@@ -34,7 +34,7 @@ const MenuItem = ({
       onClick={onChoose}
     >
       <span className={`${mark}${checked ? ` ${mark}--on` : ''}`} aria-hidden="true">
-        {checked && kind === MenuItemKind.Checkbox && <Check className="popover__tick" />}
+        {checked && kind === MenuItemKind.Checkbox && <CheckIcon className="popover__tick" />}
       </span>
 
       {lead}

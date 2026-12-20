@@ -2,11 +2,11 @@ interface Props {
   className?: string;
 }
 
-const Pin = ({ className }: Props) => (
+const PinIcon = ({ className }: Props) => (
   <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M12 21s6.5-5.6 6.5-11a6.5 6.5 0 0 0-13 0c0 5.4 6.5 11 6.5 11z" />
     <circle cx="12" cy="10" r="2.3" />
   </svg>
 );
 
-export default Pin;
+export default PinIcon;

@@ -1,6 +1,6 @@
 import type { ComponentChildren, Ref } from 'preact';
-import ChevronDown from '@components/icons/chevron-down';
-import Cross from '@components/icons/cross';
+import ChevronDownIcon from '@components/icons/chevron-down';
+import CrossIcon from '@components/icons/cross';
 import type { PopoverRole } from '@components/popover';
 import { labelTip } from '@components/tooltip/tip';
 
@@ -41,7 +41,7 @@ const Chip = ({
       >
         <span className="chip__icon" aria-hidden="true">{icon}</span>
         <span className="chip__text">{value ?? label}</span>
-        {!set && <ChevronDown className="chip__down" />}
+        {!set && <ChevronDownIcon className="chip__down" />}
       </button>
 
       {set && (
@@ -52,7 +52,7 @@ const Chip = ({
           disabled={disabled}
           onClick={onClear}
         >
-          <Cross className="chip__cross" />
+          <CrossIcon className="chip__cross" />
         </button>
       )}
     </span>

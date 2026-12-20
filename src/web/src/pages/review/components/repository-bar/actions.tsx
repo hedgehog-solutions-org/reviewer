@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef } from 'preact/hooks';
-import Log from '@components/icons/log';
-import Pull from '@components/icons/pull';
-import Push from '@components/icons/push';
+import LogIcon from '@components/icons/log';
+import PullIcon from '@components/icons/pull';
+import PushIcon from '@components/icons/push';
 import Spinner from '@components/spinner';
 import { useBookLogOpen } from '@contexts/book-log';
 import { SyncAction } from '@contexts/sync';
@@ -67,7 +67,7 @@ const Actions = ({ model, bar }: Props) => {
         said={i18n.t('logOpenTitle')}
         onPress={openLog}
       >
-        <Log className="repository-bar__icon" />
+        <LogIcon className="repository-bar__icon" />
       </BarButton>
       <BarButton
         kind="icon"
@@ -78,7 +78,7 @@ const Actions = ({ model, bar }: Props) => {
         onPress={(button) => press(button, pull)}
       >
         {pulling && <Spinner className="repository-bar__spinner" />}
-        <Pull className="repository-bar__icon" />
+        <PullIcon className="repository-bar__icon" />
       </BarButton>
       <BarButton
         kind="conflicts"
@@ -100,7 +100,7 @@ const Actions = ({ model, bar }: Props) => {
         onPress={(button) => press(button, push)}
       >
         {pushing && <Spinner className="repository-bar__spinner" />}
-        <Push className="repository-bar__icon" />
+        <PushIcon className="repository-bar__icon" />
       </BarButton>
       <BarButton
         kind="publish"

@@ -1,24 +1,24 @@
 import { render } from '@testing-library/preact';
 import type { ComponentType } from 'preact';
 import { describe, expect, it } from 'vitest';
-import Bell from '@components/icons/bell';
-import Chat from '@components/icons/chat';
-import Check from '@components/icons/check';
-import EyeOff from '@components/icons/eye-off';
-import Folder from '@components/icons/folder';
-import Gear from '@components/icons/gear';
-import Log from '@components/icons/log';
-import Pull from '@components/icons/pull';
-import Push from '@components/icons/push';
-import Question from '@components/icons/question';
-import Search from '@components/icons/search';
-import Waves from '@components/icons/waves';
+import BellIcon from '@components/icons/bell';
+import ChatIcon from '@components/icons/chat';
+import CheckIcon from '@components/icons/check';
+import EyeOffIcon from '@components/icons/eye-off';
+import FolderIcon from '@components/icons/folder';
+import GearIcon from '@components/icons/gear';
+import LogIcon from '@components/icons/log';
+import PullIcon from '@components/icons/pull';
+import PushIcon from '@components/icons/push';
+import QuestionIcon from '@components/icons/question';
+import SearchIcon from '@components/icons/search';
+import WavesIcon from '@components/icons/waves';
 import { getElement } from '../../support/elements';
 
 const ICONS: readonly (readonly [string, ComponentType<{ className?: string }>])[] = [
-  ['Bell', Bell], ['Chat', Chat], ['Check', Check], ['EyeOff', EyeOff], ['Folder', Folder], ['Gear', Gear],
-  ['Log', Log], ['Pull', Pull], ['Push', Push], ['Question', Question], ['Search', Search],
-  ['Waves', Waves],
+  ['BellIcon', BellIcon], ['ChatIcon', ChatIcon], ['CheckIcon', CheckIcon], ['EyeOffIcon', EyeOffIcon], ['FolderIcon', FolderIcon], ['GearIcon', GearIcon],
+  ['LogIcon', LogIcon], ['PullIcon', PullIcon], ['PushIcon', PushIcon], ['QuestionIcon', QuestionIcon], ['SearchIcon', SearchIcon],
+  ['WavesIcon', WavesIcon],
 ];
 
 describe('icons', () => {

@@ -1,7 +1,7 @@
 import type { RefObject } from 'preact';
-import Cloud from '@components/icons/cloud';
-import Globe from '@components/icons/globe';
-import Monitor from '@components/icons/monitor';
+import CloudIcon from '@components/icons/cloud';
+import GlobeIcon from '@components/icons/globe';
+import MonitorIcon from '@components/icons/monitor';
 import Popover, { PopoverRole } from '@components/popover';
 import MenuItem, { MenuItemKind } from '@components/popover/menu-item';
 import { useSearch } from '@contexts/search';
@@ -42,14 +42,14 @@ const WhereMenu = ({ anchorRef, onClose }: Props) => {
         kind={MenuItemKind.Checkbox}
         label={i18n.t('searchAllPlaces')}
         checked={chosen.length === 0}
-        lead={<Globe className="popover__icon" />}
+        lead={<GlobeIcon className="popover__icon" />}
         count={total}
         className="popover__item--all browse__where-all"
         onChoose={() => choose([])}
       />
 
       {places.map((place) => {
-        const Icon = place.local ? Monitor : Cloud;
+        const Icon = place.local ? MonitorIcon : CloudIcon;
 
         return (
           <MenuItem

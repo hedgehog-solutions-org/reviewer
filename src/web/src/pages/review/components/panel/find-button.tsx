@@ -1,4 +1,4 @@
-import Search from '@components/icons/search';
+import SearchIcon from '@components/icons/search';
 import { useFind } from '@contexts/find';
 import { useReview } from '@contexts/review';
 import { useTranslator } from '@i18n/provider';
@@ -20,7 +20,7 @@ const FindButton = () => {
       disabled={!open}
       onClick={find}
     >
-      <Search className="panel__icon" />
+      <SearchIcon className="panel__icon" />
     </button>
   );
 };

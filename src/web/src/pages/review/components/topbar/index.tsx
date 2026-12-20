@@ -1,4 +1,4 @@
-import Folder from '@components/icons/folder';
+import FolderIcon from '@components/icons/folder';
 import RepositoryMessagesBell from '@components/repository-messages-bell';
 import { useApp } from '@contexts/app';
 import { useRepositoryMessages } from '@contexts/repository-messages';
@@ -30,7 +30,7 @@ const Topbar = () => {
       <span className="topbar__name wordmark wordmark--small">Reviewer</span>
       <span className="topbar__dot" aria-hidden="true">·</span>
       <span className="topbar__folder" {...tip(state.folder)}>
-        <Folder className="topbar__folder-icon" />
+        <FolderIcon className="topbar__folder-icon" />
         <span className="topbar__folder-name">{state.name ?? ''}</span>
       </span>
       <RepositoryBar />

@@ -1,7 +1,7 @@
 import Skeleton from '@components/skeleton';
-import BookCover from '@components/icons/book-cover';
-import Cloud from '@components/icons/cloud';
-import Monitor from '@components/icons/monitor';
+import BookCoverIcon from '@components/icons/book-cover';
+import CloudIcon from '@components/icons/cloud';
+import MonitorIcon from '@components/icons/monitor';
 import { useTranslator } from '@i18n/provider';
 import type { PlaceResults } from '@typings/search-context';
 import BookCard from './book-card';
@@ -23,7 +23,7 @@ const PlaceSection = ({ results, busy }: Props) => {
   } = results;
 
   const hits = groups.flatMap((group) => group.hits);
-  const Icon = place.local ? Monitor : Cloud;
+  const Icon = place.local ? MonitorIcon : CloudIcon;
 
   return (
     <section
@@ -77,7 +77,7 @@ const PlaceSection = ({ results, busy }: Props) => {
           {groups.map((group) => (
             <li key={group.key} className="browse__group">
               <div className="browse__group-head">
-                <BookCover className="browse__group-icon" />
+                <BookCoverIcon className="browse__group-icon" />
                 <span className="browse__group-title">{group.title}</span>
                 {group.detail && <span className="browse__group-detail">{group.detail}</span>}
                 {group.archive && <ReferencePill archive={group.archive} terms={terms} />}
