@@ -99,4 +99,17 @@ test.describe('<FindBar>', () => {
     expect(await page.evaluate(() => getSelection()?.toString())).toBe(GIVEN_NAME);
     expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
   });
+
+  test('Escape with the caret in a value closes the bar, the typed text kept', async ({ page }) => {
+    await page.keyboard.press('ControlOrMeta+f');
+    await page.keyboard.type(GIVEN_NAME);
+    await expect(count(page)).toHaveText(t('findCount', { at: 1, count: 1 }));
+    await valueOf(page, 0).click();
+    await page.keyboard.type(NUMBER_SLOT);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.find')).toHaveCount(0);
+    await expect(valueOf(page, 0)).toBeFocused();
+    await expect(valueOf(page, 0)).toContainText(NUMBER_SLOT);
+    expect(await page.evaluate(() => CSS.highlights.size)).toBe(0);
+  });
 });

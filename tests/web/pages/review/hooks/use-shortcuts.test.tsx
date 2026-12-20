@@ -34,6 +34,7 @@ import deferred from '../../../support/deferred';
 import flush from '../../../support/flush';
 
 const SURNAME = 'Petrenko';
+const TYPED = 'Kovalenko';
 
 const PANE = {
   left: 0, top: 0, width: 800, height: 400,
@@ -508,6 +509,39 @@ describe('useShortcuts()', () => {
       await found('petr');
       key({ code: 'KeyG', ctrlKey: true, repeat: true });
       await counted(2);
+    });
+
+    it('Escape in a value closes the find bar and leaves the value as typed, the caret in it', async () => {
+      const { http } = await found('petr');
+      const father = value(0, 'fields.father');
+      father.textContent = TYPED;
+      fireEvent.input(father);
+      expect(key({ code: 'Escape', key: 'Escape' })).toBe(false);
+      await waitFor(() => expect(queryElement('.find')).toBeNull());
+      expect(father).toHaveFocus();
+      expect(father.textContent).toBe(TYPED);
+      expect(puts(http)).toEqual([]);
+    });
+
+    it('Escape with the caret nowhere closes the find bar', async () => {
+      await found('petr');
+      (document.activeElement as HTMLElement).blur();
+      key({ code: 'Escape', key: 'Escape' });
+      await waitFor(() => expect(queryElement('.find')).toBeNull());
+    });
+
+    it('with no find bar, Escape in a value puts back what it held', async () => {
+      await mount();
+      key({ code: 'ArrowDown', altKey: true });
+      await landed();
+      const father = value(0, 'fields.father');
+      const before = father.textContent;
+      select(father, 0, 5);
+      father.textContent = TYPED;
+      fireEvent.input(father);
+      expect(key({ code: 'Escape', key: 'Escape' })).toBe(false);
+      expect(father.textContent).toBe(before);
+      expect(father).not.toHaveFocus();
     });
   });
 

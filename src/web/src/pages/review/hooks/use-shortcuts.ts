@@ -17,6 +17,7 @@ export enum Keys {
   Review = 'review',
   Alt = 'alt',
   Find = 'find',
+  Bare = 'bare',
 }
 
 interface RepositoryCommands {
@@ -28,6 +29,7 @@ interface RepositoryCommands {
 interface FindCommands {
   readonly shown: boolean;
   open(): void;
+  close(): void;
   step(direction: Direction): void;
 }
 
@@ -46,6 +48,13 @@ export interface Shortcut {
   matches(event: KeyboardEvent, commands: Commands): boolean;
   readonly run: Run;
 }
+
+// WHY: Safari sends the key that ends a composition after it ends, marked only by 229.
+const IME_KEY_CODE = 229;
+
+const composing = (event: KeyboardEvent): boolean => (
+  event.isComposing || event.keyCode === IME_KEY_CODE
+);
 
 const ZOOM_OUT = 0.8;
 const ZOOM_IN = 1.25;
@@ -88,6 +97,12 @@ export const SHORTCUTS: readonly Shortcut[] = [
     name: 'G',
     matches: (event, { find }) => event.code === 'KeyG' && find.shown,
     run: ({ find }, event) => find.step(event.shiftKey ? Direction.Back : Direction.Forward),
+  },
+  {
+    keys: Keys.Bare,
+    name: 'Esc',
+    matches: (event, { find }) => event.key === 'Escape' && find.shown && !composing(event),
+    run: ({ find }) => find.close(),
   },
   {
     keys: Keys.Own, name: 'D', matches: code('KeyD'), run: ({ issues }) => issues.dismiss(),
@@ -158,6 +173,7 @@ const HELD: Readonly<Record<Keys, (event: KeyboardEvent) => boolean>> = {
   [Keys.Review]: (event) => !scanHeld(event),
   [Keys.Alt]: (event) => event.altKey && !event.metaKey && !event.ctrlKey,
   [Keys.Find]: (event) => ModKey.own(event),
+  [Keys.Bare]: (event) => !(event.ctrlKey || event.metaKey || event.altKey || event.shiftKey),
 };
 
 const REPEATED: ReadonlySet<Keys> = new Set([Keys.Scan, Keys.Find]);
@@ -172,6 +188,11 @@ export const press = (event: KeyboardEvent, commands: Commands): void => {
   }
 
   event.preventDefault();
+
+  // WHY: Escape closes one thing at a time: the value the caret is in keeps what was typed.
+  if (found.keys === Keys.Bare) {
+    event.stopPropagation();
+  }
 
   // WHY: a held key repeats a scan step, a zoom or a match, but must not dismiss issue after issue.
   if (!event.repeat || REPEATED.has(found.keys)) {
