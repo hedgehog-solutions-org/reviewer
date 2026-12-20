@@ -4,25 +4,35 @@ import type { Translator } from '@i18n/translator';
 
 export interface ProgressView {
   readonly text: string;
+  readonly share: number;
   readonly complete: boolean;
 }
 
 class PanelModel {
-  static bookLabel(book: BookEntry, spec: string, i18n: Translator): string {
-    const name = { name: book.name };
+  static bookTitle(book: BookEntry): string {
+    return book.title || book.name;
+  }
 
+  static bookReason(book: BookEntry, spec: string, i18n: Translator): string | null {
     if (book.unusable) {
-      return i18n.t('bookBadIds', name);
+      return i18n.t('bookBadIds');
     }
 
     if (book.spec !== undefined) {
       const supported = spec.split('.')[0] ?? '';
 
-      return i18n.t('bookNewerSpec', { ...name, spec: book.spec, supported });
+      return i18n.t('bookNewerSpec', { spec: book.spec, supported });
     }
 
-    if (book.error) {
-      return i18n.t('bookUnreadable', name);
+    return book.error ? i18n.t('bookUnreadable') : null;
+  }
+
+  static bookLabel(book: BookEntry, spec: string, i18n: Translator): string {
+    const name = { name: book.name };
+    const reason = PanelModel.bookReason(book, spec, i18n);
+
+    if (reason !== null) {
+      return i18n.t('bookRefused', { ...name, reason });
     }
 
     const linked = book.repository ? '⇅ ' : '';
@@ -46,6 +56,7 @@ class PanelModel {
 
     return {
       text: i18n.t('progress', { done, total: records }),
+      share: records > 0 ? done / records : 0,
       complete: records > 0 && done === records,
     };
   }

@@ -4,21 +4,26 @@ import { describe, expect, it } from 'vitest';
 import BellIcon from '@components/icons/bell';
 import ChatIcon from '@components/icons/chat';
 import CheckIcon from '@components/icons/check';
+import ChevronRightIcon from '@components/icons/chevron-right';
+import ChevronUpIcon from '@components/icons/chevron-up';
 import EyeOffIcon from '@components/icons/eye-off';
 import FolderIcon from '@components/icons/folder';
 import GearIcon from '@components/icons/gear';
+import LinkedIcon from '@components/icons/linked';
 import LogIcon from '@components/icons/log';
 import PullIcon from '@components/icons/pull';
 import PushIcon from '@components/icons/push';
 import QuestionIcon from '@components/icons/question';
 import SearchIcon from '@components/icons/search';
+import WarningIcon from '@components/icons/warning';
 import WavesIcon from '@components/icons/waves';
 import { getElement } from '../../support/elements';
 
 const ICONS: readonly (readonly [string, ComponentType<{ className?: string }>])[] = [
-  ['BellIcon', BellIcon], ['ChatIcon', ChatIcon], ['CheckIcon', CheckIcon], ['EyeOffIcon', EyeOffIcon], ['FolderIcon', FolderIcon], ['GearIcon', GearIcon],
-  ['LogIcon', LogIcon], ['PullIcon', PullIcon], ['PushIcon', PushIcon], ['QuestionIcon', QuestionIcon], ['SearchIcon', SearchIcon],
-  ['WavesIcon', WavesIcon],
+  ['BellIcon', BellIcon], ['ChatIcon', ChatIcon], ['CheckIcon', CheckIcon], ['ChevronRightIcon', ChevronRightIcon],
+  ['ChevronUpIcon', ChevronUpIcon], ['EyeOffIcon', EyeOffIcon], ['FolderIcon', FolderIcon], ['GearIcon', GearIcon],
+  ['LinkedIcon', LinkedIcon], ['LogIcon', LogIcon], ['PullIcon', PullIcon], ['PushIcon', PushIcon], ['QuestionIcon', QuestionIcon],
+  ['SearchIcon', SearchIcon], ['WarningIcon', WarningIcon], ['WavesIcon', WavesIcon],
 ];
 
 describe('icons', () => {

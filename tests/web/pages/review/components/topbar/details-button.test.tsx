@@ -5,7 +5,7 @@ import { SyncProvider } from '@contexts/sync';
 import type { RawAnswer } from '@api/answer';
 import { DetailsField } from '@models/details/details-model';
 import DetailsDialog from '@pages/review/components/details-dialog';
-import DetailsButton from '@pages/review/components/panel/details-button';
+import DetailsButton from '@pages/review/components/topbar/details-button';
 import { details } from '../../../../support/book-details';
 import deferred from '../../../../support/deferred';
 import { inputOf } from '../../../../support/details-fields';
@@ -34,7 +34,7 @@ const mount = (routes: Readonly<Record<string, Route>> = {}) => mountReview(
   },
 );
 
-const button = () => getElement('.panel__button--details');
+const button = () => getElement('.topbar__details');
 const title = () => inputOf(DetailsField.Title);
 
 describe('<DetailsButton>', () => {

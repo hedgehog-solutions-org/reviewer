@@ -158,7 +158,7 @@ test.describe('<Skeleton>', () => {
     await page.goto('/');
     await expect(page.locator('.record[data-record="0"]')).toBeVisible();
     await held(page, /\/details$/);
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     const skeleton = page.locator('.details__skeleton');
     await expect(skeleton).not.toHaveClass(/skeleton--waiting/);
     await expect(skeleton).toHaveText(t('detailsLoading'));

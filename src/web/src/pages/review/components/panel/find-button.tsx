@@ -13,7 +13,7 @@ const FindButton = () => {
 
   return (
     <button
-      className="panel__button panel__button--icon panel__button--find"
+      className="panel__button panel__button--find"
       type="button"
       {...labelTip(title)}
       aria-pressed={shown}

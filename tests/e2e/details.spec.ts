@@ -18,7 +18,7 @@ test.describe('<DetailsDialog>', () => {
   });
 
   test('the details button has the focus again once its form is closed', async ({ page }) => {
-    const button = page.locator('.panel__button--details');
+    const button = page.locator('.topbar__details');
     await button.focus();
     await page.keyboard.press('Enter');
     const form = page.locator('.details');
@@ -29,7 +29,7 @@ test.describe('<DetailsDialog>', () => {
   });
 
   test('a value the form cannot save is brought into sight, the focus in it', async ({ page }) => {
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     const form = page.locator('.details');
     const title = form.locator('.details__part[data-part="deaths"] .details__input').first();
     await title.fill('');

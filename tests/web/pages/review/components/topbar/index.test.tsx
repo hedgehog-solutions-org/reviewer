@@ -1,6 +1,8 @@
 import { fireEvent, waitFor } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
+import { DetailsProvider } from '@contexts/details';
 import { EditingProvider } from '@contexts/editing';
+import { IssuesProvider } from '@contexts/issues';
 import { SyncProvider } from '@contexts/sync';
 import Topbar from '@pages/review/components/topbar';
 import { appState, reviewingAppState } from '../../../../support/app-state';
@@ -19,6 +21,7 @@ import { t, tc } from '../../../../support/words';
 
 const FOLDER_PATH = '/books/1946';
 const FOLDER_NAME = '1946';
+const BOOK_TITLE = 'Births 1946';
 const SYNC_CHECK = '/api/books/a/sync/check';
 
 const mount = (routes: Record<string, Route> = {}) => {
@@ -35,7 +38,11 @@ const mount = (routes: Record<string, Route> = {}) => {
     <ReviewProviders>
       <EditingProvider>
         <SyncProvider>
-          <Topbar />
+          <DetailsProvider>
+            <IssuesProvider>
+              <Topbar />
+            </IssuesProvider>
+          </DetailsProvider>
           <ReviewProbe />
         </SyncProvider>
       </EditingProvider>
@@ -61,6 +68,18 @@ describe('<Topbar>', () => {
     expect(folder.firstElementChild?.tagName).toBe('svg');
     expect(getElement('.topbar__folder-name', folder).textContent).toBe(FOLDER_NAME);
     expect(tipOf(folder)).toBe(FOLDER_PATH);
+  });
+
+  it('names the open book after the folder, then holds the button of its details, and the repository\'s bar after both', async () => {
+    mount();
+    const trail = getElement('.topbar__trail');
+    expect(getElement('.topbar__folder').nextElementSibling).toBe(trail);
+
+    expect([...trail.children].map((child) => child.classList[0]))
+      .toEqual(['topbar__separator', 'book-switcher', 'topbar__details']);
+
+    expect(trail.nextElementSibling).toBe(getElement('.topbar .repository-bar'));
+    await waitFor(() => expect(getElement('.book-switcher__title').textContent).toBe(BOOK_TITLE));
   });
 
   it('holds the bar of the open book\'s repository', async () => {

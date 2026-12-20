@@ -29,7 +29,7 @@ const SHOW_TIP_MS = 500;
 const MARGIN = 8;
 // WHY: the gap of 6 between a tip and its control, and the part of a pixel each may be placed at.
 const BESIDE = 10;
-const DETAILS = '.panel__button--details';
+const DETAILS = '.topbar__details';
 
 // WHY: a fade is over in a fifth of a second: the page itself notes the tip in every frame.
 const watchTips = (page: Page, turn = Turn.None) => page.evaluate(({ turnAt, selector }) => {
@@ -192,7 +192,7 @@ test.describe('<Tooltip>', () => {
 
     const middle = await placed(page.locator('.panel__button--uncertain'));
     expect(Math.abs((middle.left + middle.right) / 2 - middle.centre)).toBeLessThanOrEqual(1);
-    const edge = await placed(page.locator('.panel__button--details'));
+    const edge = await placed(page.locator('.panel__button--find'));
     expect(edge.right).toBeLessThanOrEqual(1100 - MARGIN);
     expect(edge.right).toBeGreaterThan(1100 - MARGIN - 1);
   });
@@ -344,7 +344,7 @@ test.describe('<Tooltip>', () => {
 
   test('Escape takes a tip in a dialog away and leaves the dialog open', async ({ page }) => {
     await openBook(page);
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     const form = page.locator('.details');
     await form.locator('.details__select--license').selectOption('');
     const other = form.locator('.details__input--license');
@@ -389,9 +389,9 @@ test.describe('<Tooltip>', () => {
     page, request,
   }) => {
     await openBook(page);
-    await expect(page.locator('.panel__button--details')).toBeEnabled();
+    await expect(page.locator('.topbar__details')).toBeEnabled();
     await expect(page.locator('[title]')).toHaveCount(0);
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     await expect(page.locator('.details')).toBeVisible();
     await expect(page.locator('[title]')).toHaveCount(0);
     await page.keyboard.press('Escape');

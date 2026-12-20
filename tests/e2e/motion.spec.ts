@@ -120,7 +120,7 @@ test.describe('<App>', () => {
   test('with reduced motion a dialog only fades, in and out', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openBook(page, 500);
-    await page.locator('.panel__button--details').click();
+    await page.locator('.topbar__details').click();
     await expect(page.locator('.details')).toBeVisible();
     expect(await animationOf(page, '.details')).toBe('fade-in');
     expect(await animationOf(page, '.details .dialog__box')).toBe('none');

@@ -3,46 +3,126 @@
 
 .panel {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
   font-size: $text-sm;
 
-  &__row {
-    display: flex;
+  &__progress {
+    flex: none;
+    display: inline-flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    height: $tool-height;
+    padding: 0 2px;
+    font-weight: $weight-semibold;
+    white-space: nowrap;
+  }
 
-    & + & {
-      margin-top: 6px;
+  &__ring {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  &__ring-track,
+  &__ring-arc {
+    stroke-width: 2.5;
+  }
+
+  &__ring-track {
+    stroke: var(--control-line);
+  }
+
+  &__ring-arc {
+    stroke: var(--ok-strong);
+  }
+
+  &__separator {
+    flex: none;
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    background: var(--line);
+  }
+
+  // WHY: the cells of a group are one piece: each takes the border of the one before it
+  &__group {
+    flex: none;
+    display: inline-flex;
+    align-items: stretch;
+    height: $tool-height;
+
+    & > * + * {
+      margin-left: -1px;
+    }
+
+    & > :first-child {
+      border-radius: $radius-lg 0 0 $radius-lg;
+    }
+
+    & > :last-child {
+      border-radius: 0 $radius-lg $radius-lg 0;
+    }
+  }
+
+  &__count {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 10px;
+    border: 1px solid var(--control-line);
+    background: var(--control);
+    font-weight: $weight-semibold;
+    white-space: nowrap;
+
+    &--none {
+      color: var(--muted);
+      font-weight: $weight-medium;
     }
   }
 
   &__button {
-    @include control(3px 9px);
+    @include control(0, $radius-lg);
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-width: 30px;
     font: inherit;
 
+    // WHY: a tinted button that waits keeps its tint: only its icon is dimmed
     &:disabled {
-      opacity: .4;
       cursor: default;
+
+      .panel__icon {
+        opacity: .35;
+      }
     }
 
-    &--icon {
-      flex: none;
-      padding: 4px;
+    &--prev-issue:disabled,
+    &--next-issue:disabled {
+      color: var(--muted);
     }
 
-    // WHY: it stands at the row's end, under the details button of the row above.
     &--find {
+      flex: none;
+      width: $tool-height;
+      min-width: $tool-height;
       margin-left: auto;
+      border-radius: $radius-lg;
+
+      &[aria-pressed="true"],
+      &[aria-pressed="true"]:hover:not(:disabled) {
+        background: var(--selected);
+        border-color: var(--selected-edge);
+      }
     }
 
     &--dismiss {
       @include tinted(ok, var(--ok-strong));
-      margin-left: 8px;
     }
 
     &--uncertain {
@@ -62,26 +142,5 @@
     width: 16px;
     height: 16px;
     flex: none;
-  }
-
-  &__books {
-    font: inherit;
-    max-width: 100%;
-    min-width: 0;
-    flex: 1;
-    padding: 3px 4px;
-  }
-
-  &__progress {
-    font-weight: $weight-semibold;
-    white-space: nowrap;
-    padding: 1px 7px;
-    border-radius: $radius-pill;
-    background: var(--chip);
-
-    &--complete {
-      background: var(--ok);
-      color: var(--ok-text);
-    }
   }
 }

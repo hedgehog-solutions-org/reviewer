@@ -20,7 +20,8 @@ import { LOCAL, linked } from '../../support/sync-views';
 
 const REJECTED_R2 = withChanges([edited('r1'), edited('r2', { state: ChangeState.Rejected })]);
 
-const books = () => getElement<HTMLSelectElement>('.panel__books');
+const switcher = () => getElement('.book-switcher__button');
+const OPEN_TITLE = 'Births 1946';
 
 // WHY: a bar button the view has not shown yet is in the page, hidden.
 const shown = (selector: string) => waitFor(() => {
@@ -30,7 +31,9 @@ const shown = (selector: string) => waitFor(() => {
   return found;
 });
 
-const openedBook = () => waitFor(() => expect(books()).toHaveValue('0'));
+const openedBook = () => waitFor(() => (
+  expect(getElement('.book-switcher__title').textContent).toBe(OPEN_TITLE)
+));
 
 const openPart = () => fireEvent.click(getElement('.part[data-part="p1"] .part__head'));
 
@@ -68,12 +71,13 @@ describe('<ReviewPage>', () => {
     await openedBook();
     openPart();
     typedInto();
-    fireEvent.change(books(), { target: { value: '1' } });
+    fireEvent.click(switcher());
+    fireEvent.click(getElement('.book-switcher__item:not(.popover__item--on)'));
     const dialog = await findElement('.dialog--leave');
     expect(getElement('.dialog__title', dialog).textContent).toBe(t('leaveTitle'));
     fireEvent.click(getElement('.leave__back', dialog));
     await noDialog();
-    expect(books()).toHaveValue('0');
+    expect(getElement('.book-switcher__title').textContent).toBe(OPEN_TITLE);
   });
 
   it('Publish on a local book checks its details first, then asks where to publish it', async () => {
