@@ -15,7 +15,8 @@ export interface FocusTarget {
 }
 
 class PendingEdits {
-  static readonly ACTION_AREAS = '.repository-bar, .dialog';
+  // WHY: a value left for these is not done with: the table of letters gives it the focus back.
+  static readonly ACTION_AREAS = '.repository-bar, .dialog, .letters';
 
   static savesOnLeaving(target: FocusTarget | null): boolean {
     return target === null || target.closest(PendingEdits.ACTION_AREAS) === null;

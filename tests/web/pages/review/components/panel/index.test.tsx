@@ -6,6 +6,7 @@ import { DetailsProvider } from '@contexts/details';
 import { EditingProvider } from '@contexts/editing';
 import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
+import { LettersProvider } from '@contexts/letters';
 import { SyncProvider } from '@contexts/sync';
 import ModKey from '@platform/mod-key';
 import Panel from '@pages/review/components/panel';
@@ -24,7 +25,9 @@ const WithIssues = ({ children }: { children: ComponentChildren }) => (
   <EditingProvider>
     <SyncProvider>
       <DetailsProvider>
-        <IssuesProvider><FindProvider>{children}</FindProvider></IssuesProvider>
+        <IssuesProvider>
+          <FindProvider><LettersProvider>{children}</LettersProvider></FindProvider>
+        </IssuesProvider>
       </DetailsProvider>
     </SyncProvider>
   </EditingProvider>
@@ -88,7 +91,7 @@ describe('<Panel>', () => {
       expect(drawn).toBeCloseTo((whole ?? 0) / 3);
     });
 
-    it('no progress is shown while no book is open', async () => {
+    it('no progress is shown, and the table of letters waits, while no book is open', async () => {
       const http = fakeHttp({ 'GET /api/books': ok([]) });
 
       const ui = (
@@ -101,6 +104,7 @@ describe('<Panel>', () => {
       renderApp(ui, { http, state: reviewingAppState() });
       await findProbeReading('listed', 'yes');
       expect(getElement('.panel__progress')).not.toBeVisible();
+      expect(getElement('.panel__button--letters')).toBeDisabled();
     });
   });
 
@@ -177,6 +181,8 @@ describe('<Panel>', () => {
 
     it('pressing a panel button leaves the focus and the selection where they were', async () => {
       await mount();
+      expect(getElement('.panel__button--letters')).toBeEnabled();
+      expect(fireEvent.mouseDown(getElement('.panel__button--letters'))).toBe(false);
       expect(fireEvent.mouseDown(next())).toBe(false);
       expect(fireEvent.mouseDown(count())).toBe(true);
     });

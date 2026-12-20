@@ -8,6 +8,7 @@ import ImportantMessages from '@components/important-messages';
 import RepositoryMessagesDialog from '@components/repository-messages-dialog';
 import { UpdateProvider } from '@contexts/update';
 import Tooltip from '@components/tooltip';
+import useLetterKeys from '@hooks/use-letter-keys';
 import { ServicesProvider } from '@contexts/services';
 import { I18nProvider } from '@i18n/provider';
 import HomePage from '@pages/home';
@@ -64,11 +65,15 @@ export const Screen = () => {
 };
 
 // WHY: first, so its keys are heard before any dialog's: Escape over a tip takes only the tip.
-const App = () => (
-  <AppProviders>
-    <Tooltip />
-    <Screen />
-  </AppProviders>
-);
+const App = () => {
+  useLetterKeys();
+
+  return (
+    <AppProviders>
+      <Tooltip />
+      <Screen />
+    </AppProviders>
+  );
+};
 
 export default App;

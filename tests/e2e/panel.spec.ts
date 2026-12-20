@@ -32,4 +32,27 @@ test.describe('<Panel>', () => {
     expect(Number(drawn.icon)).toBeCloseTo(MARK_ICON_OPACITY);
     expect(drawn.tint).not.toBe('rgba(0, 0, 0, 0)');
   });
+
+  test('the cells of a group are one piece: only its two ends are rounded', async ({ page }) => {
+    const groups = page.locator('.panel__group');
+
+    const corners = await groups.evaluateAll((found) => found.map((group) => (
+      [...group.children].map((cell) => {
+        const style = getComputedStyle(cell);
+
+        return [style.borderTopLeftRadius, style.borderTopRightRadius].map(parseFloat);
+      })
+    )));
+
+    expect(corners.length).toBeGreaterThan(0);
+
+    corners.forEach((cells) => {
+      const last = cells.length - 1;
+
+      cells.forEach(([left, right], at) => {
+        expect(left! > 0).toBe(at === 0);
+        expect(right! > 0).toBe(at === last);
+      });
+    });
+  });
 });

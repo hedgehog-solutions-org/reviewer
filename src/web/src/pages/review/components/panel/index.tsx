@@ -1,5 +1,6 @@
 import FindButton from './find-button';
 import IssueButtons from './issue-buttons';
+import LettersButton from './letters-button';
 import MarkButtons from './mark-buttons';
 import Progress from './progress';
 
@@ -16,7 +17,10 @@ const Panel = () => (
     <span className="panel__separator" aria-hidden="true" />
     <IssueButtons />
     <MarkButtons />
-    <FindButton />
+    <span className="panel__end">
+      <LettersButton />
+      <FindButton />
+    </span>
   </div>
 );
 

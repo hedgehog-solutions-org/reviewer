@@ -8,11 +8,13 @@ import type { RawAnswer } from '@api/answer';
 import dialogStack from '@hooks/dialog-stack';
 import { FindProvider } from '@contexts/find';
 import { IssuesProvider } from '@contexts/issues';
+import { LettersProvider } from '@contexts/letters';
 import { SyncProvider, useSync } from '@contexts/sync';
 import type { Book } from '@typings/book';
 import { ChangeState } from '@domain/sync';
 import type { SyncView } from '@typings/sync';
 import FindBar from '@pages/review/components/find-bar';
+import LettersButton from '@pages/review/components/panel/letters-button';
 import Scan from '@pages/review/components/scan';
 import Transcript from '@pages/review/components/transcript';
 import {
@@ -31,6 +33,7 @@ import { registers } from '../../../support/registers';
 import mountReview from '../../../support/mount-review';
 import { type Route, ok } from '../../../support/fake-http';
 import deferred from '../../../support/deferred';
+import { dropInsertText, fakeInsertText } from '../../../support/insert-text';
 import flush from '../../../support/flush';
 
 const SURNAME = 'Petrenko';
@@ -61,11 +64,14 @@ const Page = () => {
     <SyncProvider>
       <IssuesProvider>
         <FindProvider>
-          <Scan paneRef={paneRef} share={0.5} commandsRef={commandsRef} />
-          <FindBar />
-          <Transcript />
-          <Keys scanRef={commandsRef} />
-          <PushAsked />
+          <LettersProvider>
+            <Scan paneRef={paneRef} share={0.5} commandsRef={commandsRef} />
+            <LettersButton />
+            <FindBar />
+            <Transcript />
+            <Keys scanRef={commandsRef} />
+            <PushAsked />
+          </LettersProvider>
         </FindProvider>
       </IssuesProvider>
     </SyncProvider>
@@ -545,6 +551,56 @@ describe('useShortcuts()', () => {
     });
   });
 
+  describe('the table of letters', () => {
+    let noRects: () => void;
+
+    beforeEach(() => {
+      noRects = rangeRects({ top: 0, bottom: 0 });
+      fakeInsertText();
+    });
+
+    afterEach(() => {
+      noRects();
+      dropInsertText();
+    });
+
+    const firstKey = () => getElement('.letters__key[data-code="KeyQ"]');
+
+    it('Ctrl+L with the caret in a value opens the table, and pressed again closes it, the caret back', async () => {
+      await mount();
+      fireEvent.click(getElement('.part[data-part="p1"] .part__head'));
+      const father = value(0, 'fields.father');
+      select(father, 1, 1);
+      expect(key({ code: 'KeyL', key: 'l', ctrlKey: true })).toBe(false);
+      await waitFor(() => expect(firstKey()).toHaveFocus());
+      expect(key({ code: 'KeyL', key: 'l', ctrlKey: true })).toBe(false);
+      await waitFor(() => expect(queryElement('.letters')).toBeNull());
+      expect(father).toHaveFocus();
+    });
+
+    it('Ctrl+L works in the find field, whose keys are its own, and the letter goes into the search', async () => {
+      await mount();
+      key({ code: 'KeyF', key: 'f', ctrlKey: true });
+      const field = getElement<HTMLInputElement>('.find__field');
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(key({ code: 'KeyL', key: 'l', ctrlKey: true })).toBe(false);
+      await waitFor(() => expect(firstKey()).toHaveFocus());
+      key({ code: 'KeyQ', key: 'q' });
+      expect(field).toHaveFocus();
+      expect(field.value).toBe('ѣ');
+    });
+
+    it('Ctrl+Shift+L is left to the browser', async () => {
+      await mount();
+
+      expect(key({
+        code: 'KeyL', key: 'L', ctrlKey: true, shiftKey: true,
+      })).toBe(true);
+
+      expect(queryElement('.letters')).toBeNull();
+    });
+  });
+
   it('no shortcut fires while a dialog is open', async () => {
     const { image } = await mount();
 
@@ -554,9 +610,11 @@ describe('useShortcuts()', () => {
 
     key({ code: 'ArrowDown', altKey: true });
     key({ code: 'ArrowRight', ctrlKey: true });
+    key({ code: 'KeyL', ctrlKey: true });
     await flush();
     leave();
     expect(queryElement('.mark--current')).toBeNull();
+    expect(queryElement('.letters')).toBeNull();
     expect(image).toHaveAttribute('src', '/scans/a/r1.jpg');
   });
 

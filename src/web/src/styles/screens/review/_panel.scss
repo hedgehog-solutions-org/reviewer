@@ -21,6 +21,10 @@
     padding: 0 2px;
     font-weight: $weight-semibold;
     white-space: nowrap;
+
+    &--complete {
+      color: var(--ok-strong);
+    }
   }
 
   &__ring {
@@ -59,6 +63,10 @@
 
     & > * + * {
       margin-left: -1px;
+    }
+
+    & > :not(:first-child):not(:last-child) {
+      border-radius: 0;
     }
 
     & > :first-child {
@@ -107,15 +115,18 @@
       color: var(--muted);
     }
 
-    &--find {
+    &--find,
+    &--letters {
       flex: none;
       width: $tool-height;
       min-width: $tool-height;
-      margin-left: auto;
+      height: $tool-height;
       border-radius: $radius-lg;
 
       &[aria-pressed="true"],
-      &[aria-pressed="true"]:hover:not(:disabled) {
+      &[aria-pressed="true"]:hover:not(:disabled),
+      &[aria-expanded="true"],
+      &[aria-expanded="true"]:hover:not(:disabled) {
         background: var(--selected);
         border-color: var(--selected-edge);
       }
@@ -142,5 +153,30 @@
     width: 16px;
     height: 16px;
     flex: none;
+  }
+
+  // WHY: the letters and find stay together at the right end, on whatever row they wrap to
+  &__end {
+    flex: none;
+    display: inline-flex;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  &__letters {
+    position: relative;
+    display: inline-flex;
+  }
+
+  &__glyph {
+    margin-top: -1px;
+    font: $weight-semibold #{$text-lg}/1 $font-text;
+  }
+
+  &__status {
+    position: absolute;
+    top: calc(100% + #{$letters-gap});
+    right: 0;
+    z-index: $z-popover;
   }
 }
